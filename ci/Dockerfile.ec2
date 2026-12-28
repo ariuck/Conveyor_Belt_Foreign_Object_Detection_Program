@@ -1,0 +1,36 @@
+# EC2 용 AI 서버 이미지 — CPU 전용 PyTorch + 모델(exp050) 포함
+#
+# ai-server/Dockerfile 과 다른 점 두 가지
+#   1. PyTorch 를 CPU 판으로 설치한다. (EC2 에는 GPU 가 없다. PC 의 GPU 실행은 기존 Dockerfile 을 계속 쓴다)
+#   2. 모델 파일을 이미지에 넣는다.     (EC2 에는 PC 의 모델 폴더가 없다)
+#
+# 빌드 (저장소 맨 위 폴더에서):
+#   docker build --platform linux/amd64 -f ci/Dockerfile.ec2 \
+#     --build-context model=ai/subject8/models/final -t kimchi-ai-ec2:test ai-server
+FROM python:3.14-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+# OpenCV(cv2) 실행에 필요한 최소 시스템 라이브러리
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 \
+    && rm -rf /var/lib/apt/lists/*
+
+# PyTorch 만 CPU 전용 주소에서 먼저 설치한다. 버전은 requirements.txt 에 적힌 것을 그대로 쓴다.
+COPY requirements.txt .
+RUN grep -E '^torch(vision)?==' requirements.txt > /tmp/torch.txt \
+    && pip install --no-cache-dir -r /tmp/torch.txt --index-url https://download.pytorch.org/whl/cpu \
+    && pip install --no-cache-dir -r requirements.txt
+
+# FastAPI 소스 (.env · 가상환경은 ai-server/.dockerignore 가 제외한다)
+COPY . .
+
+# 모델 파일. model 은 빌드 명령의 --build-context 로 넘긴 폴더다.
+COPY --from=model final_best.pt /app/models/best.pt
+
+EXPOSE 8001
+
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8001"]
