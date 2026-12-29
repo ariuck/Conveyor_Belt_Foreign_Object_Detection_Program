@@ -36,5 +36,4 @@ tar -cf - "${FILES[@]}" | ssh "$PI_HOST" "set -e
   if [ -d kimchi-light ]; then mv kimchi-light kimchi-light-old; fi
   mv kimchi-light-new kimchi-light"
 
-echo "[light] 완료. Raspberry Pi 터미널에서 아래 명령으로 실행하세요."
-echo "cd ~/kimchi-light && python3 signal_light.py --device LINE1-CAM01 --user 신호등계정"
+echo "[light] 완료. 신호등을 켜려면: bash deploy/run_light.sh"
