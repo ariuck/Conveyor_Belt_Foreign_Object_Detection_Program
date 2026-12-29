@@ -8,19 +8,19 @@ document.addEventListener("DOMContentLoaded", () => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("expired") === "1") {
       clearTokens();
-      setMsg(loginMsg, "로그인이 만료되었습니다. 다시 로그인하세요.");
+      setMsg(loginMsg, "로그인 만료, 다시 로그인 필요");
     } else if (localStorage.getItem(ACCESS_TOKEN_KEY) || localStorage.getItem(REFRESH_TOKEN_KEY)) {
       // 이미 로그인한 상태로 /login/ 에 오면 검사 화면으로 (토큰이 유효한지는 /me 로 확인)
       getCurrentUser().then(() => window.location.replace(safeNextPath(params.get("next")))).catch(() => {});
     }
         if (params.get("registered") === "1") {
-      setMsg(loginMsg, "가입 신청이 접수되었습니다. 관리자 승인 후 로그인할 수 있습니다.", true);
+      setMsg(loginMsg, "가입 신청 완료, 관리자 승인 후 로그인 가능", true);
     }
   }
 
   if (forgotBtn) {
     forgotBtn.addEventListener("click", () => {
-      setMsg(loginMsg, "관리자에게 비밀번호 초기화를 요청하세요.", false);
+      setMsg(loginMsg, "비밀번호 초기화는 관리자에게 요청", false);
     });
   }
 
@@ -31,7 +31,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const username = document.getElementById("login-username").value.trim();
       const password = document.getElementById("login-password").value;
       if (!username || !password) {
-        setMsg(loginMsg, "아이디와 비밀번호를 모두 입력하세요.");
+        setMsg(loginMsg, "아이디와 비밀번호 모두 입력");
         return;
       }
       btn.disabled = true;
@@ -63,7 +63,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const password2 = document.getElementById("signup-password2").value;
 
       if (password !== password2) {
-        setMsg(signupMsg, "비밀번호 확인이 일치하지 않습니다.");
+        setMsg(signupMsg, "비밀번호 확인 불일치");
         return;
       }
       btn.disabled = true;

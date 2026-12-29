@@ -20,12 +20,12 @@ class SignupSerializer(serializers.Serializer):
 
     def validate_username(self, value):
         if User.objects.filter(username=value).exists():
-            raise serializers.ValidationError("이미 사용 중인 아이디입니다.")
+            raise serializers.ValidationError("이미 사용 중인 아이디")
         return value
 
     def validate(self, attrs):
         if attrs["password"] != attrs["password2"]:
-            raise serializers.ValidationError({"password2": "비밀번호가 일치하지 않습니다."})
+            raise serializers.ValidationError({"password2": "비밀번호 불일치"})
         try:
             validate_password(attrs["password"], user=User(username=attrs.get("username", "")))
         except DjangoValidationError as exc:

@@ -34,23 +34,23 @@ class CaptureView(APIView):
     def handle_exception(self, exc):
         if isinstance(exc, RedisError):
             log_event(logger, "capture.store.fail", logging.ERROR, error=type(exc).__name__)
-            return error_response("CAPTURE_UNAVAILABLE", "촬영 요청을 처리하지 못했습니다. 잠시 후 다시 시도하세요.",
+            return error_response("CAPTURE_UNAVAILABLE", "촬영 요청 실패, 잠시 후 다시 시도",
                                   status.HTTP_503_SERVICE_UNAVAILABLE)
         return super().handle_exception(exc)
 
     def check_device(self, device):
         """촬영할 수 없는 장치면 오류 응답, 괜찮으면 None."""
         if not has_device_access(self.request.user, device.id):
-            return error_response("NOT_ASSIGNED_LINE", "담당 라인이 아닙니다.", status.HTTP_403_FORBIDDEN)
+            return error_response("NOT_ASSIGNED_LINE", "담당 라인 아님", status.HTTP_403_FORBIDDEN)
         if not device.is_active:
-            return error_response("LINE_DISABLED", "사용 중지된 라인입니다.", status.HTTP_403_FORBIDDEN)
+            return error_response("LINE_DISABLED", "사용 중지된 라인", status.HTTP_403_FORBIDDEN)
         return None
 
     def find_capture(self, capture_id):
         """(요청, 장치, 오류 응답). 오류가 있으면 앞의 둘은 쓰지 않는다."""
         capture = captures.get(capture_id)
         if capture is None:
-            return None, None, error_response("CAPTURE_NOT_FOUND", "없거나 지난 촬영 요청입니다.",
+            return None, None, error_response("CAPTURE_NOT_FOUND", "없거나 지난 촬영 요청",
                                               status.HTTP_404_NOT_FOUND)
         device = get_object_or_404(Device, pk=capture["device_pk"])
         return capture, device, self.check_device(device)
@@ -65,11 +65,11 @@ class CaptureCreateView(CaptureView):
         if error:
             return error
         if not captures.is_camera_online(device):
-            return error_response("CAMERA_OFFLINE", "카메라 프로그램이 연결되어 있지 않습니다. 카메라 PC 를 확인하세요.",
+            return error_response("CAMERA_OFFLINE", "카메라 프로그램 연결 안 됨, 카메라 PC 확인 필요",
                                   status.HTTP_409_CONFLICT)
         capture = captures.create(device, request.user)
         if capture is None:
-            return error_response("CAPTURE_IN_PROGRESS", "이 장치에서 이미 촬영하고 있습니다.", status.HTTP_409_CONFLICT)
+            return error_response("CAPTURE_IN_PROGRESS", "이미 촬영 중인 장치", status.HTTP_409_CONFLICT)
         log_event(logger, "capture.requested", capture_id=capture["capture_id"], device=device.device_id,
                   user_id=request.user.id)
         return Response(_capture_body(capture), status=status.HTTP_202_ACCEPTED)
@@ -108,7 +108,7 @@ class CapturePhotoView(CaptureView):
         if error:
             return error
         if capture["status"] == captures.TIMEOUT:
-            return error_response("CAPTURE_EXPIRED", "촬영 시간이 지나 사진을 받지 않습니다.", status.HTTP_409_CONFLICT)
+            return error_response("CAPTURE_EXPIRED", "촬영 시간이 지난 사진", status.HTTP_409_CONFLICT)
         if not captures.claim_photo(capture_id):
             return Response(_capture_body(captures.get(capture_id)))   # 같은 사진을 다시 보낸 것 — 처음 결과를 돌려준다
 
@@ -118,9 +118,9 @@ class CapturePhotoView(CaptureView):
         if reported:
             problem = f"CAMERA_ERROR: {reported}"
         elif uploaded is None or not uploaded.size:
-            problem = "IMAGE_REQUIRED: 사진이 없거나 비어 있습니다."
+            problem = "IMAGE_REQUIRED: 사진이 없거나 비어 있음"
         elif uploaded.size > MAX_INSPECTION_IMAGE_BYTES:
-            problem = "IMAGE_TOO_LARGE: 검사 사진은 20MB 이하만 가능합니다."
+            problem = "IMAGE_TOO_LARGE: 검사 사진은 20MB 이하만 가능"
         if problem:
             captures.finish(capture, error_message=problem)
             log_event(logger, "capture.failed", logging.WARNING, capture_id=capture_id, error=problem.split(":")[0])

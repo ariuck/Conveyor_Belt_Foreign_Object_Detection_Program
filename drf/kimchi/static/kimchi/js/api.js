@@ -108,7 +108,7 @@ async function apiFetch(url, options = {}, retried = false) {
       return apiFetch(url, options, true);
     }
     goLogin();
-    const err = new Error("로그인이 만료되었습니다. 다시 로그인하세요.");
+    const err = new Error("로그인 만료, 다시 로그인 필요");
     err.status = 401;
     throw err;
   }

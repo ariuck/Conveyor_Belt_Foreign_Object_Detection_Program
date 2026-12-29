@@ -57,7 +57,7 @@ def get(capture_id):
     capture = _cache().get(f"capture:{capture_id}")
     if capture and capture["status"] in (WAITING, SHOOTING) and time.time() - capture["created"] > WAIT_SECONDS:
         capture["status"] = TIMEOUT
-        capture["error_message"] = f"CAMERA_TIMEOUT: {WAIT_SECONDS}초 안에 사진이 오지 않았습니다."
+        capture["error_message"] = f"CAMERA_TIMEOUT: {WAIT_SECONDS}초 안에 사진이 오지 않음"
     return capture
 
 

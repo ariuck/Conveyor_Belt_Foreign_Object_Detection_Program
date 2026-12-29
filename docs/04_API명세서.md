@@ -120,7 +120,7 @@
 - **교대 `?shift=OFF_SHIFT|DAY|NIGHT`**: `D-03` ~ `D-06` 에 같은 뜻으로 적용된다. 잘못된 값 → `400 INVALID_SHIFT`.
   - `D-07` 은 `mart_model` 에 교대 열이 없어 기간만 적용한다. 응답의 `shift_applied` 가 `false` 로 알려 준다.
   - `D-08` 은 운영 DB 실시간 목록이라 교대로 거르지 않는다.
-- **`D-08` `open_count`**: 실패 작업 중 아직 재시도하지 않은 건수. 대시보드 "확인이 필요해요" 안내에 쓴다.
+- **`D-08` `open_count`**: 실패 작업 중 아직 재시도하지 않은 건수. 대시보드 "확인 필요" 안내에 쓴다.
 
 ---
 
@@ -136,7 +136,7 @@
 - **Response (`200 OK`)**: `{ "access": "<JWT>", "refresh": "<JWT>", "user": { "id": 3, "username": "worker01", "is_staff": false, "approval_status": "APPROVED", "assigned_lines": [...] } }` (세션 쿠키는 만들지 않는다)
 - **브라우저 저장**: `auth.js` → `saveTokens()` 가 `localStorage` 의 `access_token` · `refresh_token` 에 저장 (교육용 저장 방식 — 운영은 HttpOnly 쿠키 검토)
 - **구현**: 승인 대기 · 반려 사유를 구분하려고 `TokenObtainPairView` 대신 기존 `LoginView` 에서 `RefreshToken.for_user()` 로 발급. 세션 `login()` 이 해 주던 마지막 로그인 시각(`last_login`) 갱신은 `update_last_login()` 으로 직접 한다
-- **오류**: 아이디/비밀번호 불일치(`401`), `PENDING`/`REJECTED`/비활성 계정(`403`, 사유별 메시지 구분), 같은 IP 에서 1분에 10번 넘게 시도(`429` "로그인 시도가 너무 많습니다. N초 뒤 다시 시도하세요." + `Retry-After` 헤더, 비율은 `.env` `LOGIN_RATE`)
+- **오류**: 아이디/비밀번호 불일치(`401`), `PENDING`/`REJECTED`/비활성 계정(`403`, 사유별 메시지 구분), 같은 IP 에서 1분에 10번 넘게 시도(`429` "로그인 시도 초과, N초 뒤 다시 시도" + `Retry-After` 헤더, 비율은 `.env` `LOGIN_RATE`)
 
 ### `A-05` 내 정보 조회 (`GET /api/v1/auth/me/`) & `A-06` 로그아웃 (`POST /api/v1/auth/logout/`)
 - **내 정보 (`A-05`)**: JWT 로 인증된 사용자의 `id`, `username`, `is_staff`, 담당 라인 목록 반환 (토큰 없음 · 만료 · 위조 시 `401`, 로그인 뒤 반려 · 비활성화된 계정의 토큰도 `401`)
@@ -191,7 +191,7 @@
 - **참조 기능 ID**: `F-003` (AI 검사 시작)
 - **Request**: `multipart/form-data`, `file` 필드에 검사 사진 1장 (JPEG/PNG/WEBP, 20MB 이하 — 실제 촬영본 4848×2704 약 3MB)
 - **추론 설정 (학습 확정값, 임의 변경 금지)**: 모델 `exp050`(YOLO11s) · `imgsz 2240` · `conf 0.25` · `iou` 기본값 0.7 — 근거 `ai/subject8/reports/final_model_selection.md`. 서버 시작 시 모델을 한 번 로딩·예열하고 요청마다 재사용한다.
-- **조합 검출기 (선택)**: 서버를 `AI_ENSEMBLE_CONFIG=../ai/subject8/configs/best_model_v10_2.yaml` 로 켜면 모델 여러 개를 합친 최종 모델 `ens_v10_2` 로 추론한다. 요청·응답 형식은 같고 `model_version` 이 `ens_v10_2` 다. 갈변은 `confidence >= 0.35`, 나머지 Class 는 `>= 0.25` 만 반환한다. 설정을 읽지 못하면 `exp050` 으로 바꾸지 않고 `503` 을 낸다.
+- **조합 검출기 (선택)**: 서버를 `AI_ENSEMBLE_CONFIG=../ai/subject8/configs/best_model_v11_2.yaml` 로 켜면 모델 여러 개를 합친 최종 모델 `ens_v11_2` 로 추론한다. 요청·응답 형식은 같고 `model_version` 이 `ens_v11_2` 다. 갈변은 `confidence >= 0.2`, 나머지 Class 는 `>= 0.25` 만 반환한다. 설정을 읽지 못하면 `exp050` 으로 바꾸지 않고 `503` 을 낸다.
 - **Response (`200 OK`)**:
   ```json
   {
@@ -516,7 +516,7 @@
 큐 등록 실패 (`503`):
 
 ```json
-{ "code": "QUEUE_UNAVAILABLE", "message": "검사 작업을 접수하지 못했습니다. 잠시 후 다시 시도하세요.", "job_id": "05d81129-a523-4199-9da0-5734b0c91cab" }
+{ "code": "QUEUE_UNAVAILABLE", "message": "검사 작업 접수 실패, 잠시 후 다시 시도", "job_id": "05d81129-a523-4199-9da0-5734b0c91cab" }
 ```
 
 요청:
@@ -699,7 +699,7 @@
 ```json
 {
   "code": "IMAGE_NOT_FOUND",
-  "message": "저장된 검사 사진이 없습니다."
+  "message": "저장된 검사 사진 없음"
 }
 ```
 
@@ -1214,7 +1214,7 @@
       "device_id": "LINE1-CAM01",
       "line_name": "LINE1",
       "error_code": "AI_INVALID_IMAGE",
-      "error_message": "AI_INVALID_IMAGE: FastAPI HTTP 400: 유효한 이미지 파일이 아닙니다.",
+      "error_message": "AI_INVALID_IMAGE: FastAPI HTTP 400: 유효하지 않거나 손상된 이미지 파일",
       "request_id": "5d9dbd93-f6e6-459f-9100-a906b13bf0d2",
       "retried": false
     },

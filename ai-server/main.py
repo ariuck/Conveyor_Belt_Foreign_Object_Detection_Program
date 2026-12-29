@@ -5,7 +5,7 @@
     uvicorn main:app --host 127.0.0.1 --port 8001
 
 최고 성능 조합으로 실행 (GPU 필요, 사진 한 장 약 3초):
-    AI_ENSEMBLE_CONFIG=../ai/subject8/configs/best_model_v10_2.yaml uvicorn main:app --host 127.0.0.1 --port 8001
+    AI_ENSEMBLE_CONFIG=../ai/subject8/configs/best_model_v11_2.yaml uvicorn main:app --host 127.0.0.1 --port 8001
 
 Jetson 에서는 deploy/Dockerfile.jetson 이 같은 파일을 ONNX 모델로 실행한다 (AI_WEIGHT_PATH 가 .onnx 로 끝나면 자동 선택).
 """
@@ -37,7 +37,7 @@ MODEL_VERSION = os.environ.get("AI_MODEL_VERSION", "exp050")
 CONF_THRESHOLD = float(os.environ.get("AI_CONF", "0.25"))
 # 최종 모델(exp050) 학습·평가 조건과 같은 입력 크기 (ai/subject8/reports/final_model_selection.md)
 IMGSZ = int(os.environ.get("AI_IMGSZ", "2240"))
-# 모델 여러 개를 합친 검출기 설정 파일 (ai/subject8/configs/best_model_v10_2.yaml). 비어 있으면 위 단일 모델.
+# 모델 여러 개를 합친 검출기 설정 파일 (ai/subject8/configs/best_model_v11_2.yaml). 비어 있으면 위 단일 모델.
 # 켜면 AI_WEIGHT_PATH · AI_MODEL_VERSION · AI_CONF · AI_IMGSZ 대신 설정 파일의 값을 쓴다 (다른 모델 이름으로 기록되지 않도록).
 ENSEMBLE_CONFIG = os.environ.get("AI_ENSEMBLE_CONFIG", "").strip()
 # 12-5 실험 C · 12-6 알림 검증용 인위적 지연(초). 평소 0 (미적용)
@@ -91,7 +91,7 @@ class ModelState:
         chosen = next((p for p in candidates if p and p.exists()), None)
         if chosen is None:
             self.ready = False
-            self.error = f"모델 가중치 파일을 찾을 수 없습니다: {candidates}"
+            self.error = f"모델 가중치 파일 없음: {candidates}"
             logger.error(self.error)
             return
         try:
@@ -119,7 +119,7 @@ class ModelState:
 
         detector = OnnxDetector(path, IMGSZ, CONF_THRESHOLD)
         if detector.names != CLASS_NAMES:
-            raise ValueError(f"모델 Class 가 서비스 기준과 다릅니다: {detector.names}")
+            raise ValueError(f"모델 Class 가 서비스 기준과 다름: {detector.names}")
         detector.predict(np.zeros((2704, 4848, 3), np.uint8))   # 예열 (실제 촬영 크기)
         self.model, self.runtime = detector, "onnx"
 
@@ -137,7 +137,7 @@ class ModelState:
 
             detector = EnsembleDetector.from_config(path)
             if dict(detector.names) != CLASS_NAMES:
-                raise ValueError(f"모델 Class 가 서비스 기준과 다릅니다: {detector.names}")
+                raise ValueError(f"모델 Class 가 서비스 기준과 다름: {detector.names}")
             if detector.device.type != "cuda":
                 logger.warning("GPU 가 없어 CPU 로 추론합니다. 사진 한 장에 수십 초가 걸려 Django timeout 을 넘을 수 있습니다.")
             detector.predict(np.zeros((2704, 4848, 3), np.uint8))   # 예열 (실제 촬영 크기)
@@ -147,7 +147,7 @@ class ModelState:
             logger.info("조합 검출기 로딩 완료 (%s %s)", MODEL_KEY, self.version)
         except Exception as exc:
             self.ready = False
-            self.error = f"조합 검출기를 불러오지 못했습니다: {exc}"
+            self.error = f"조합 검출기 불러오기 실패: {exc}"
             logger.exception("조합 검출기 로딩 실패")
 
     def detect(self, img):
@@ -195,7 +195,7 @@ def health():
             content={
                 "status": "unavailable",
                 "model_ready": False,
-                "error": state.error or "모델이 아직 준비되지 않았습니다.",
+                "error": state.error or "모델 준비 중",
             },
         )
     return {
@@ -226,16 +226,16 @@ def predict(
     t_recv = time.perf_counter()
     logger.info("event=predict.received job_id=%s", job_id)
     if not state.ready or state.model is None:
-        raise HTTPException(status_code=503, detail="AI 모델이 준비되지 않았습니다.")
+        raise HTTPException(status_code=503, detail="AI 모델 준비 안 됨")
 
     if (x_experiment_delay_ms is not None or x_experiment_force_error) and not ALLOW_EXPERIMENT_OPTIONS:
-        raise HTTPException(status_code=403, detail="실험 옵션이 꺼져 있습니다 (AI_ALLOW_EXPERIMENT_OPTIONS=0).")
+        raise HTTPException(status_code=403, detail="실험 옵션 꺼짐 (AI_ALLOW_EXPERIMENT_OPTIONS=0).")
 
     raw = file.file.read(MAX_UPLOAD_BYTES + 1)
     if not raw:
-        raise HTTPException(status_code=400, detail="빈 파일입니다.")
+        raise HTTPException(status_code=400, detail="빈 파일")
     if len(raw) > MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=413, detail="이미지 파일이 20MB를 초과합니다.")
+        raise HTTPException(status_code=413, detail="이미지 파일 20MB 초과")
 
     try:
         img = decode_uploaded_image(raw)

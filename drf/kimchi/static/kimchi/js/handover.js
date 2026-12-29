@@ -96,7 +96,7 @@ async function loadHandover(preserveMsg = false) {
       const td = document.createElement("td");
       td.colSpan = 3;
       td.className = "muted";
-      td.textContent = "검출된 확정 이물이 없습니다.";
+      td.textContent = "확정 이물 없음";
       tr.appendChild(td);
       topBody.appendChild(tr);
     } else {
@@ -119,7 +119,7 @@ async function loadHandover(preserveMsg = false) {
       const td = document.createElement("td");
       td.colSpan = 5;
       td.className = "muted";
-      td.textContent = "특이사항이 없습니다.";
+      td.textContent = "특이사항 없음";
       tr.appendChild(td);
       issBody.appendChild(tr);
     } else {
@@ -173,12 +173,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     const btn = e.currentTarget;
     // 조건만 바꾸고 조회하지 않은 채 저장하면, 보고 있던 메모가 다른 날짜 · 교대 · 라인의 메모를 덮어쓴다
     if (handoverKey() !== loadedKey) {
-      setMsg(msg, "조회 조건이 바뀌었습니다. 원래 조건으로 되돌리거나 [조회] 후 다시 작성하세요.");
+      setMsg(msg, "조회 조건 변경됨, 원래 조건으로 되돌리거나 [조회] 후 다시 작성");
       return;
     }
     const note = document.getElementById("handover-note-input").value.trim();
     if (!note) {
-      setMsg(msg, "인수인계 메모 내용을 입력하세요.");
+      setMsg(msg, "인수인계 메모 입력 필요");
       return;
     }
     btn.disabled = true;
@@ -193,7 +193,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           note,
         }),
       });
-      setMsg(msg, "인수인계 메모가 저장되었습니다.", true);
+      setMsg(msg, "인수인계 메모 저장 완료", true);
       await loadHandover(true);
     } catch (err) {
       setMsg(msg, err.message);
@@ -210,7 +210,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       setMsg(msg, "");
       try {
         await apiFetch(`/api/v1/handover/${currentNoteId}/confirm/`, { method: "POST" });
-        setMsg(msg, "관리자 확인이 기록되었습니다.", true);
+        setMsg(msg, "관리자 확인 기록 완료", true);
         await loadHandover(true);
       } catch (err) {
         setMsg(msg, err.message);

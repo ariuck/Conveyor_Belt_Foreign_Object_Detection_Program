@@ -40,7 +40,7 @@ async function loadEventDetail(eventId) {
     }
     panel.appendChild(ul);
   } catch (err) {
-    panel.replaceChildren(mutedText("검사 기록을 찾을 수 없습니다."));
+    panel.replaceChildren(mutedText("검사 기록 없음"));
     setMsg(msg, err.message);
   }
 }
@@ -95,7 +95,7 @@ async function loadHistory(filters, page) {
       const td = document.createElement("td");
       td.colSpan = 7;
       td.className = "muted";
-      td.textContent = "조회된 검사 이력이 없습니다.";
+      td.textContent = "조회된 검사 이력 없음";
       tr.appendChild(td);
       tbody.appendChild(tr);
       return;

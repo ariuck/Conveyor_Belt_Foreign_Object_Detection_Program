@@ -1,6 +1,6 @@
 # 갈변 2단계 이물 Veto 실험 · 단일 vs 다중 모델 · Jetson 32GB 최적화 검토
 
-> 2026-12-29. 이 문서의 갈변 개선 실험(Exp 1~14) 점수는 Test 를 본 뒤 만든 **참고 점수**이며, 공식 배포 모델과 공식 점수는 `ens_v10_2` (Test 81장 전체 73.7% · 이물 5종 87.3% · 갈변 5.6%) 그대로 유지한다.
+> 2026-12-29. 이 문서의 갈변 개선 실험(Exp 1~14) 점수는 Test 를 본 뒤 만든 **참고 점수**다. 최종 모델은 표의 `relabel1` 을 쓰는 `ens_v11_2` (Test 81장 전체 74.3% · 이물 5종 87.3% · 갈변 9.5%) 이고, 표의 "공식"은 이전 최종 `ens_v10_2` 를 뜻한다.
 
 ---
 
@@ -60,7 +60,7 @@
 | 공식 서버 (다중 12개) | `ens_v10_2` | **73.7% / 79.0%** | **92.5%** | **65.2%** | **91.9%** | **5.60%** | ~2,070ms |
 
 - **2-Tier 아키텍처 역할 분담**:
-  - **1차 엣지 (Jetson Orin Nano Super)**: 저장공간(32GB microSD, 여유 ~4.4GB)과 실시간 제약 때문에 **단일 모델 1개**(`exp050` → 향후 `soup3_v6_cp3` 또는 `soup_v8_samebasin_263_266`으로 교체 시 속도·용량 증가 0%로 `+1.8%p` 무료 업그레이드).
+  - **1차 엣지 (Jetson Orin Nano Super)**: 저장공간(32GB microSD, 여유 ~4.4GB)과 실시간 제약 때문에 **단일 모델 1개**(`exp050` → 향후 `soup3_v6_cp3` 또는 `soup_v8_samebasin_263_266`으로 바꾸는 안을 검토했으나, Val 에서는 이물 점수가 88.1 ~ 88.2%로 `exp050` 87.9%와 비슷해 바꾸지 않는다).
   - **2차 정밀 서버 (PC/GPU)**: 다중 모델(`ens_v10_2` · `Exp 14` 3-아키텍처 5-검증기 + 60뷰 합의)로 정밀 재검수·라벨 정제(Teacher) 담당.
 
 ---
@@ -69,10 +69,9 @@
 
 ### 현재 파이프라인 (`origin/main` · `deploy/Dockerfile.jetson`)
 - PyTorch·Ultralytics를 제외한 멀티스테이지 ONNX Runtime CPU 이미지(~0.5GB)로 4.4GB microSD에서 안전하게 자동 배포·롤백 가능.
-- `ai-server/onnx_detector.py`에 `SessionOptions` (`ORT_ENABLE_ALL`, `OMP_NUM_THREADS` 연동) 및 `cv2.dnn.blobFromImage` 전처리 최적화를 적용해 CPU 메모리 피크와 추론 지연을 개선.
 
 ### TensorRT FP16 도입 검토 (장단점)
-- **장점**: Jetson Orin Nano Super 호스트에 CUDA 12.6 + TensorRT 10.3.0이 이미 설치되어 있어, FP16 엔진 변환 시 CPU 대비 **10~30배 가속** 가능.
+- **장점**: Jetson Orin Nano Super 호스트에 CUDA 12.6 + TensorRT 10.3.0이 이미 설치되어 있어, FP16 엔진으로 바꾸면 CPU 보다 빨라질 것으로 본다. 얼마나 빨라지는지는 재지 않았다 (`⏳ 예정`).
 - **Docker CI/CD에 바로 넣기 어려운 이유 4가지**:
   1. **디스크 용량**: `l4t-tensorrt` 베이스 이미지가 수 GB로 4.4GB 여유 공간에서 디스크 부족 위험.
   2. **CI 빌드 불가**: `.engine`은 실물 Jetson GPU 종속이라 GPU 없는 GitHub Actions에서 사전 빌드 불가(현장 최초 기동 시 3~8분 소요 → `probe.py` 타임아웃 위험).

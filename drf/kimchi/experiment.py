@@ -27,15 +27,15 @@ def read_experiment_options(headers):
     if raw_delay is None and raw_error is None:
         return None
     if not settings.AI_ALLOW_EXPERIMENT_OPTIONS:
-        raise ExperimentOptionError("EXPERIMENT_DISABLED", "실험 옵션을 사용할 수 없는 서버입니다.")
+        raise ExperimentOptionError("EXPERIMENT_DISABLED", "실험 옵션을 사용할 수 없는 서버")
 
     delay_ms = None
     if raw_delay is not None:
         delay_ms = int(raw_delay) if raw_delay.isascii() and raw_delay.isdigit() and len(raw_delay) <= 4 else -1
     if delay_ms is not None and not 0 <= delay_ms <= MAX_DELAY_MS:
-        raise ExperimentOptionError("INVALID_EXPERIMENT", f"{DELAY_HEADER} 는 0~{MAX_DELAY_MS} 정수여야 합니다.")
+        raise ExperimentOptionError("INVALID_EXPERIMENT", f"{DELAY_HEADER} 는 0~{MAX_DELAY_MS} 정수만 가능")
     if raw_error not in (None, "0", "1"):
-        raise ExperimentOptionError("INVALID_EXPERIMENT", f"{ERROR_HEADER} 는 0 또는 1 이어야 합니다.")
+        raise ExperimentOptionError("INVALID_EXPERIMENT", f"{ERROR_HEADER} 는 0 또는 1 만 가능")
     return {"delay_ms": delay_ms, "force_error": raw_error == "1"}
 
 

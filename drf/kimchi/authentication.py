@@ -21,7 +21,7 @@ class ApprovedJWTAuthentication(JWTAuthentication):
     def get_user(self, validated_token):
         user = super().get_user(validated_token)   # 없는 사용자 · 비활성 계정은 여기서 401
         if not can_use_token(user):
-            raise AuthenticationFailed("승인되지 않은 계정입니다.", code="user_not_approved")
+            raise AuthenticationFailed("승인되지 않은 계정", code="user_not_approved")
         return user
 
 
