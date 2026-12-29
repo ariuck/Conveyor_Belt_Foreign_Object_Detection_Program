@@ -1,11 +1,19 @@
-# AI 서버 이미지를 만들고 실제 추론까지 검사한 뒤, 통과한 이미지만 배포 파일(Artifact)로 보관한다.
+# AI 서버 이미지를 만들고 실제 추론까지 검사한다. main 에서 통과한 이미지만 배포 파일(Artifact)로 보관한다.
 # 코드 단위 테스트는 ci.yml 이 맡는다. EC2 배포는 내 PC 의 deploy/watch.sh 가 이어받는다.
 name: AI 이미지 CI
 
-# main 에 올라오고, 이미지에 들어가는 파일이나 배포 파일이 바뀐 경우에만 실행
+# 이미지에 들어가는 파일이나 배포 파일이 바뀐 경우에만 실행
 on:
   push:
     branches: [main]
+    paths:
+      - 'ai-server/**'
+      - 'ai/subject8/models/final/final_best.pt'
+      - 'ci/**'
+      - 'deploy/**'
+      - '.github/workflows/ai-ci.yml'
+  # 합치기 전에도 검사한다 (배포 파일은 만들지 않는다). 경로는 위 목록과 똑같이 적는다
+  pull_request:
     paths:
       - 'ai-server/**'
       - 'ai/subject8/models/final/final_best.pt'
@@ -62,8 +70,9 @@ jobs:
         if: failure()
         run: docker logs --tail 100 kimchi-test || true
 
-      # 테스트한 이미지를 다시 빌드하지 않고 그대로 저장
+      # 여기부터는 main 에서만 실행한다. 테스트한 이미지를 다시 빌드하지 않고 그대로 저장
       - name: 배포 파일 준비
+        if: github.event_name == 'push'
         run: |
           mkdir -p release
           docker save "kimchi-ai-cpu:$TAG" | gzip > release/image.tar.gz
@@ -72,6 +81,7 @@ jobs:
           ls -lh release
 
       - name: Artifact 저장
+        if: github.event_name == 'push'
         uses: actions/upload-artifact@v7
         with:
           name: kimchi-ai-${{ env.TAG }}
