@@ -24,6 +24,7 @@
   const kst = (iso, opts = {}) => new Date(iso).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", hour12: false, ...opts });
 
   const hasChartLib = typeof window.Chart !== "undefined";   // CDN 을 못 받으면 표로 보여 준다
+  if (hasChartLib) Object.assign(Chart.defaults.font, { family: getComputedStyle(document.body).fontFamily, size: 13 });
   const charts = {};
   const state = { seq: 0, failPage: 1 };
 
@@ -64,7 +65,7 @@
   }
   const get = (path, extra) => apiFetch(`${API}${path}?${query(extra)}`);   // 실패 시 Error(message · code · status)
 
-  // ── 차트 공통: 가는 막대 · 둥근 끝 · 막대 사이 2px · 흐린 격자 ──
+  // ── 차트 공통: 가는 막대 · 막대 사이 2px · 흐린 격자 ──
   function baseOptions({ horizontal = true, stacked = false, legend = false } = {}) {
     const ink = css("--text-secondary");
     const valueAxis = { stacked, beginAtZero: true, grid: { color: css("--grid") }, border: { display: false },
@@ -75,7 +76,7 @@
       interaction: { mode: "index", intersect: false },
       plugins: {
         legend: { display: legend, position: "top", align: "start",
-                  labels: { color: css("--text-primary"), boxWidth: 10, boxHeight: 10, useBorderRadius: true, borderRadius: 3, padding: 14 } },
+                  labels: { color: css("--text-primary"), boxWidth: 12, boxHeight: 12, useBorderRadius: true, borderRadius: 2, padding: 16 } },
         tooltip: { callbacks: { label: (c) => ` ${c.dataset.label}: ${num(c.raw)}` } },
       },
       scales: horizontal ? { x: valueAxis, y: catAxis } : { x: catAxis, y: valueAxis },
@@ -83,7 +84,7 @@
   }
   function bars(fill, label, data, maxBarThickness = 22) {
     return { label, data, backgroundColor: css(fill), borderColor: css("--surface-1"), borderWidth: 2,
-             borderSkipped: false, borderRadius: 4, maxBarThickness };
+             borderSkipped: false, borderRadius: 2, maxBarThickness };
   }
   // 막대 수에 맞춰 높이를 정한다 (막대 1개에 280px 를 쓰지 않는다)
   function fitHeight(key, count, legend) {
@@ -143,6 +144,10 @@
   }
 
   // ── 2. 확인할 일 ───────────────────────────────────
+  const ICON = {
+    check: '<svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="m6.5 10.2 2.4 2.4 4.6-5"/></svg>',
+    alert: '<svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 18.5 17h-17zM10 8v4M10 14.4v.1"/></svg>',
+  };
   function renderAttention(s, fails, stale, shift) {
     const items = [];
     if (s && s.unknown > 0) items.push(`판정보류 <b>${num(s.unknown)}</b>건`);
@@ -153,11 +158,11 @@
     const staleNote = stale ? `<span class="muted">집계한 뒤 새 실패가 생겼어요. [데이터 갱신]을 누르면 위 숫자에도 반영돼요.</span>` : "";
     if (!items.length) {
       box.className = "attention";
-      box.innerHTML = `<span class="icon" aria-hidden="true">✓</span><span>확인이 필요한 판정보류 · 실패 작업이 없어요.</span>${staleNote}`;
+      box.innerHTML = `${ICON.check}<span>확인이 필요한 판정보류 · 실패 작업이 없어요.</span>${staleNote}`;
       return;
     }
     box.className = "attention todo";
-    box.innerHTML = `<span class="icon" aria-hidden="true">!</span><span>확인이 필요해요</span>` +
+    box.innerHTML = `${ICON.alert}<strong>확인이 필요해요</strong>` +
       items.map((i) => `<span class="item">${i}</span>`).join("") + staleNote +
       `<span class="spacer"></span><a class="link-btn" href="/review/">판정 검토로 이동</a>`;
   }

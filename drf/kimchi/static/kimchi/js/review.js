@@ -11,7 +11,7 @@ function renderDetail(item) {
   panel.textContent = "";
 
   if (!item) {
-    panel.textContent = "왼쪽 목록에서 항목을 선택하세요.";
+    panel.appendChild(mutedText("목록에서 항목을 선택하세요."));
     unkBox.style.display = "none";
     failBox.style.display = "none";
     return;
@@ -20,34 +20,25 @@ function renderDetail(item) {
   if (activeTab === "unknown") {
     unkBox.style.display = "block";
     failBox.style.display = "none";
-    [
-      `결과 ID: ${item.event_id}`,
-      `장치 / 라인: ${item.device_id} (${item.line_name})`,
-      `촬영시각: ${formatKst(item.captured_at)}`,
-      `AI 판정: ${item.decision} (확신도: ${item.confidence != null ? item.confidence.toFixed(2) : "-"})`,
-      `사유: ${(item.reasons || []).join(", ") || "-"}`,
-      `이미지: ${item.input_ref || "-"}`,
-    ].forEach((t) => {
-      const p = document.createElement("p");
-      p.style.margin = "6px 0";
-      p.textContent = t;
-      panel.appendChild(p);
-    });
+    panel.append(verdictBlock(item.decision), factList([
+      ["확신도", item.confidence != null ? item.confidence.toFixed(2) : "-"],
+      ["사유", (item.reasons || []).join(", ") || "-"],
+      ["촬영시각", formatKst(item.captured_at)],
+      ["장치 / 라인", `${item.device_id} (${item.line_name})`],
+      ["결과 ID", item.event_id],
+      ["이미지", item.input_ref || "-"],
+    ]));
   } else {
     unkBox.style.display = "none";
     failBox.style.display = "block";
-    [
-      `작업 ID: ${item.id}`,
-      `장치 / 라인: ${item.device_id} (${item.line_name})`,
-      `발생시각: ${formatKst(item.created_at)}`,
-      `오류 메시지: ${item.error_message || "-"}`,
-      `이미지: ${item.input_ref || "-"}`,
-    ].forEach((t) => {
-      const p = document.createElement("p");
-      p.style.margin = "6px 0";
-      p.textContent = t;
-      panel.appendChild(p);
-    });
+    panel.append(verdictBlock("작업 실패"), factList([
+      ["오류 메시지", item.error_message || "-"],
+      ["발생시각", formatKst(item.created_at)],
+      ["장치 / 라인", `${item.device_id} (${item.line_name})`],
+      ["작업 ID", item.id],
+      ["이미지", item.input_ref || "-"],
+    ]));
+    panel.querySelector(".verdict span").remove();
   }
 }
 
@@ -55,8 +46,11 @@ async function loadQueue(type, preserveMsg = false) {
   activeTab = type;
   const msg = document.getElementById("review-message");
   const list = document.getElementById("review-queue-list");
-  document.getElementById("tab-unknown").classList.toggle("primary", type === "unknown");
-  document.getElementById("tab-failed").classList.toggle("primary", type === "failed");
+  ["unknown", "failed"].forEach((name) => {
+    const tab = document.getElementById(`tab-${name}`);
+    tab.classList.toggle("primary", type === name);
+    tab.setAttribute("aria-pressed", String(type === name));
+  });
   if (!preserveMsg) setMsg(msg, "");
   renderDetail(null);
 
@@ -75,12 +69,18 @@ async function loadQueue(type, preserveMsg = false) {
 
     queueItems.forEach((item) => {
       const li = document.createElement("li");
-      if (type === "unknown") {
-        li.textContent = `[판정보류] ${item.event_id} · ${item.device_id} · ${(item.reasons || []).join(", ") || "-"}`;
-      } else {
-        li.textContent = `[실패] ${item.id.slice(0, 8)}… · ${item.device_id} · ${item.error_message || "FAILED"}`;
-      }
-      li.addEventListener("click", () => {
+      const btn = document.createElement("button");
+      const reason = document.createElement("strong");
+      const where = document.createElement("span");
+      btn.type = "button";
+      where.className = "muted";
+      reason.textContent = type === "unknown"
+        ? (item.reasons || []).join(", ") || "사유 없음"
+        : item.error_message || "FAILED";
+      where.textContent = `${item.device_id} · ${formatKst(type === "unknown" ? item.captured_at : item.created_at)}`;
+      btn.append(reason, where);
+      li.appendChild(btn);
+      btn.addEventListener("click", () => {
         list.querySelectorAll("li").forEach((el) => el.classList.remove("selected"));
         li.classList.add("selected");
         renderDetail(item);

@@ -156,7 +156,63 @@ function formatKst(iso) {
   if (!iso) return "-";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString("ko-KR", { hour12: false });
+  return d.toLocaleString("sv-SE", { timeZone: "Asia/Seoul" });   // 2026-12-29 20:42:23 — 표에서 자리가 맞는다
+}
+
+/* 판정 표시 — 검사 · 검사 이력 · 판정 검토 화면이 같은 모양을 쓴다 */
+const VERDICT_KO = { OK: "정상", NG: "불량", UNKNOWN: "판정보류" };
+
+// 표의 작은 판정 표시. 화면에는 UNKNOWN 대신 표준 용어 "판정보류"를 쓴다
+function decisionText(decision) {
+  return decision === "UNKNOWN" ? VERDICT_KO.UNKNOWN : decision;
+}
+
+// 큰 판정 면: <div class="verdict NG"><strong>불량</strong><span>NG</span></div>
+function verdictBlock(decision) {
+  const box = document.createElement("div");
+  box.className = `verdict ${decision}`;
+  const name = document.createElement("strong");
+  name.textContent = VERDICT_KO[decision] || decision;
+  box.appendChild(name);
+  if (decision !== "UNKNOWN") {
+    const code = document.createElement("span");
+    code.textContent = decision;
+    box.appendChild(code);
+  }
+  return box;
+}
+
+// [이름, 값] 목록을 <dl class="facts"> 로 만든다. 값은 글자 또는 요소
+function factList(rows) {
+  const dl = document.createElement("dl");
+  dl.className = "facts";
+  rows.forEach(([name, value]) => {
+    const dt = document.createElement("dt");
+    const dd = document.createElement("dd");
+    dt.textContent = name;
+    dd.append(value);
+    dl.append(dt, dd);
+  });
+  return dl;
+}
+
+// 이물 한 줄: 이름과 확신도(%). NG 기준 이상이면 빨강, 판정보류 범위면 노랑
+function foundItem(d) {
+  const li = document.createElement("li");
+  const name = document.createElement("span");
+  const conf = document.createElement("b");
+  name.textContent = d.class_label_ko;
+  conf.className = `badge ${d.display_status === "NG" ? "NG" : "UNKNOWN"}`;
+  conf.textContent = `${(d.confidence * 100).toFixed(1)}%`;
+  li.append(name, conf);
+  return li;
+}
+
+function mutedText(text) {
+  const p = document.createElement("p");
+  p.className = "muted";
+  p.textContent = text;
+  return p;
 }
 
 /* 화면 접근 확인 — 로그인 사용자 · 관리자만 보는 화면 (body data-auth) */

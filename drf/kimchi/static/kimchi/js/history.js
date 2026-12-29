@@ -2,50 +2,45 @@
 async function loadEventDetail(eventId) {
   const panel = document.getElementById("event-detail-panel");
   const msg = document.getElementById("history-message");
-  panel.textContent = "상세 불러오는 중...";
+  panel.replaceChildren(mutedText("상세 불러오는 중..."));
   try {
     const ev = await apiFetch(`/api/v1/events/${encodeURIComponent(eventId)}/`);
     panel.textContent = "";
     const dec = ev.effective_decision || ev.decision;
 
-    const badge = document.createElement("span");
-    badge.className = `badge ${dec}`;
-    badge.textContent = dec;
-    panel.appendChild(badge);
+    panel.append(verdictBlock(dec), factList([
+      ["촬영시각", formatKst(ev.captured_at)],
+      ["장치 / 라인", `${ev.device_id} (${ev.line_name})`],
+      ["결과 ID", ev.event_id],
+      ["이미지", ev.input_ref || "-"],
+      ["모델 / 기준", `${ev.ai_model || "-"} / ${ev.decision_rule_version || "-"}`],
+      ["판정 사유", (ev.reasons || []).join(", ") || "-"],
+      ["최종 확정", ev.final_decision ? `${ev.final_decision} (${ev.review_reason || "-"})` : "-"],
+      ["NG 조치", { REMOVED: "제거", REINSERTED: "재투입" }[ev.action_type] || ev.action_type || "-"],
+    ]));
 
-    const lines = [
-      `결과 ID: ${ev.event_id}`,
-      `장치 / 라인: ${ev.device_id} (${ev.line_name})`,
-      `촬영시각: ${formatKst(ev.captured_at)}`,
-      `이미지: ${ev.input_ref || "-"}`,
-      `모델 / 기준: ${ev.ai_model || "-"} / ${ev.decision_rule_version || "-"}`,
-      `판정 사유: ${(ev.reasons || []).join(", ") || "-"}`,
-      `최종 확정: ${ev.final_decision || "-"} (${ev.review_reason || "-"})`,
-      `NG 조치: ${ev.action_type || "-"}`,
-    ];
-    lines.forEach((t) => {
-      const p = document.createElement("p");
-      p.style.margin = "6px 0";
-      p.textContent = t;
-      panel.appendChild(p);
-    });
-
+    const title = document.createElement("h2");
+    title.className = "section";
+    title.textContent = "찾은 이물 목록";
+    panel.appendChild(title);
     const ul = document.createElement("ul");
+    ul.className = "found";
     const dets = ev.detections || [];
     if (!dets.length) {
       const li = document.createElement("li");
-      li.textContent = "검출된 이물 객체 없음";
+      li.className = "none";
+      li.textContent = "검출된 이물 없음";
       ul.appendChild(li);
     } else {
       dets.forEach((d) => {
-        const li = document.createElement("li");
-        li.textContent = `${d.class_label_ko} (확신도 ${(d.confidence * 100).toFixed(1)}%, bbox: ${(d.bbox || []).map((v) => v.toFixed(2)).join(", ")})`;
+        const li = foundItem(d);
+        li.title = `bbox ${(d.bbox || []).map((v) => v.toFixed(2)).join(", ")}`;
         ul.appendChild(li);
       });
     }
     panel.appendChild(ul);
   } catch (err) {
-    panel.textContent = "검사 기록을 찾을 수 없습니다.";
+    panel.replaceChildren(mutedText("검사 기록을 찾을 수 없습니다."));
     setMsg(msg, err.message);
   }
 }
@@ -110,6 +105,7 @@ async function loadHistory(filters, page) {
       const tr = document.createElement("tr");
       const effective = ev.effective_decision || ev.decision;
       const tdTime = document.createElement("td");
+      tdTime.className = "nowrap";
       tdTime.textContent = formatKst(ev.captured_at);
       const tdShift = document.createElement("td");
       tdShift.textContent = shiftLabel(ev.captured_at);
@@ -118,7 +114,7 @@ async function loadHistory(filters, page) {
       const tdDec = document.createElement("td");
       const sp = document.createElement("span");
       sp.className = `badge ${effective}`;
-      sp.textContent = effective;
+      sp.textContent = decisionText(effective);
       tdDec.appendChild(sp);
       const tdCount = document.createElement("td");
       tdCount.textContent = String((ev.detections || []).length);   // 상세 패널의 검출 목록과 같은 개수
@@ -128,8 +124,12 @@ async function loadHistory(filters, page) {
       const viewBtn = document.createElement("button");
       viewBtn.type = "button";
       viewBtn.textContent = "보기";
-      viewBtn.style.whiteSpace = "nowrap";
-      viewBtn.addEventListener("click", () => loadEventDetail(ev.event_id));
+      viewBtn.className = "small";
+      viewBtn.setAttribute("aria-label", `${ev.event_id} 상세 보기`);
+      viewBtn.addEventListener("click", () => {
+        tbody.querySelectorAll("tr").forEach((row) => row.classList.toggle("selected", row === tr));
+        loadEventDetail(ev.event_id);
+      });
       tdBtn.appendChild(viewBtn);
 
       tr.append(tdTime, tdShift, tdDev, tdDec, tdCount, tdConf, tdBtn);
