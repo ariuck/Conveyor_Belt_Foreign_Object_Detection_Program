@@ -1,5 +1,5 @@
 from django.urls import path
-from . import api_dashboard, api_views
+from . import api_captures, api_dashboard, api_views
 
 urlpatterns = [
     # 03. 인증 (A-01 · A-02 · A-03 · A-05 · A-06)
@@ -9,7 +9,7 @@ urlpatterns = [
     path("auth/me/", api_views.MeView.as_view(), name="api-auth-me"),
     path("auth/logout/", api_views.LogoutView.as_view(), name="api-auth-logout"),
 
-    # 04. 라인 · 검사 (L-01~03 · I-01~03 · I-05~07)
+    # 04. 라인 · 검사 (L-01~03 · I-01~03 · I-05~08)
     path("lines/", api_views.LineListView.as_view(), name="api-line-list"),
     path("lines/<int:pk>/start/", api_views.LineStartView.as_view(), name="api-line-start"),
     path("lines/<int:pk>/stop/", api_views.LineStopView.as_view(), name="api-line-stop"),
@@ -20,6 +20,13 @@ urlpatterns = [
     path("events/<str:event_id>/", api_views.EventDetailView.as_view(), name="api-event-detail"),
     path("events/<str:event_id>/image/", api_views.EventImageView.as_view(), name="api-event-image"),   # I-07 검사 사진
     path("jobs/<uuid:job_id>/", api_views.JobDetailView.as_view(), name="api-job-detail"),
+    path("jobs/latest/", api_views.LatestJobView.as_view(), name="api-job-latest"),   # I-08 신호등
+
+    # 04-1. 카메라 촬영 검사 (C-01 ~ C-04)
+    path("captures/", api_captures.CaptureCreateView.as_view(), name="api-capture-create"),
+    path("captures/take/", api_captures.CaptureTakeView.as_view(), name="api-capture-take"),
+    path("captures/<uuid:capture_id>/", api_captures.CaptureDetailView.as_view(), name="api-capture-detail"),
+    path("captures/<uuid:capture_id>/photo/", api_captures.CapturePhotoView.as_view(), name="api-capture-photo"),
 
     # 04-2. 판정 검토 · 재시도 (R-01 ~ R-03)
     path("review/", api_views.ReviewListView.as_view(), name="api-review-list"),

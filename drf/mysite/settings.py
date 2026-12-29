@@ -147,6 +147,17 @@ CELERY_WORKER_PREFETCH_MULTIPLIER = 1         # 추론은 오래 걸리므로 Wo
 CELERY_TASK_ALWAYS_EAGER = TESTING            # 테스트: Redis · Worker 없이 apply_async 가 바로 실행됨
 CELERY_TASK_EAGER_PROPAGATES = TESTING
 
+# 카메라 촬영 요청 보관 (kimchi/captures.py). Django 가 여러 개여도 같은 요청을 보도록 Redis 에 둔다.
+# 기본 캐시는 그대로 둔다. Redis 없이 도는 동기 모드 · 테스트에서는 메모리를 쓴다.
+CACHES = {
+    'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'},
+    'captures': (
+        {'BACKEND': 'django.core.cache.backends.redis.RedisCache', 'LOCATION': CELERY_BROKER_URL, 'KEY_PREFIX': 'captures'}
+        if INSPECTION_ASYNC and not TESTING
+        else {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache', 'LOCATION': 'captures'}
+    ),
+}
+
 # 파이프라인 로그: 콘솔(각 서버 터미널)에 한 줄씩 key=value 로 남긴다. 파일로 저장하지 않는다.
 LOG_LEVEL = os.environ.get('LOG_LEVEL', 'CRITICAL' if TESTING else 'INFO')   # 테스트는 실패 시나리오 로그를 숨김 (assertLogs 로 확인)
 LOGGING = {

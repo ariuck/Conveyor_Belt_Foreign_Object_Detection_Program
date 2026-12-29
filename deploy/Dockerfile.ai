@@ -1,0 +1,27 @@
+# EC2 배포용 AI 이미지 — CPU 전용 PyTorch 를 쓰고 모델 가중치를 이미지에 넣는다.
+# ai-server/Dockerfile 로 만든 이미지는 GPU 부품까지 들어 있어 약 10GB 라 작은 EC2 에 올릴 수 없다.
+# 빌드 (저장소 루트): docker build -f deploy/Dockerfile.ai -t kimchi-ai-cpu:test .
+FROM python:3.14-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+# OpenCV(cv2) 실행에 필요한 최소 시스템 라이브러리
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 \
+    && rm -rf /var/lib/apt/lists/*
+
+# 버전은 ai-server/requirements.txt 한 곳에서만 관리한다. PyTorch 만 CPU 전용 저장소에서 먼저 받는다.
+COPY ai-server/requirements.txt .
+RUN grep -E '^torch(vision)?==' requirements.txt > torch.txt \
+    && pip install --no-cache-dir -r torch.txt --index-url https://download.pytorch.org/whl/cpu \
+    && pip install --no-cache-dir -r requirements.txt
+
+COPY ai-server/*.py ./
+COPY ai/subject8/models/final/final_best.pt ./models/best.pt
+
+EXPOSE 8001
+
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8001"]

@@ -22,6 +22,10 @@ jobs:
       DJANGO_DEBUG: "1"   # 테스트용 개발 모드 (운영 키 없이 SQLite 로 돈다. Celery 는 테스트에서 즉시 실행)
     steps:
       - uses: actions/checkout@v4
+        with:
+          # 저장소에 모델 파일이 많아(약 5GB) 검사할 폴더만 받는다. 아래 작업도 같다
+          sparse-checkout: |
+            drf
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -40,24 +44,47 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            ai-server
+            ai/subject8/configs
+            ai/subject8/models/final
+            ai/subject8/scripts
+            ai/subject8/src
+            ai/subject8/tests
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
           cache: pip
           cache-dependency-path: |
-            ai-server/requirements.txt
+            ai-server/requirements*.txt
             ai/subject8/requirements.txt
       - name: OpenCV 가 쓰는 시스템 라이브러리
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0
       - name: PyTorch (CPU 판)
         run: pip install torch==2.14.1 torchvision==0.29.1 --index-url https://download.pytorch.org/whl/cpu
       - name: 나머지 패키지
-        run: pip install -r ai-server/requirements.txt -r ai/subject8/requirements.txt
+        run: pip install -r ai-server/requirements.txt -r ai-server/requirements-onnx.txt -r ai/subject8/requirements.txt
       - name: ai-server 테스트
         working-directory: ai-server
         run: |
-          python -m unittest test_ensemble_mode test_image_validation
+          python -m unittest test_ensemble_mode test_image_validation test_onnx_detector
           python test_server.py
       - name: ai/subject8 테스트
         working-directory: ai/subject8
         run: python -m unittest discover -s tests -p "test_*.py"
+
+  edge:
+    name: 장비 프로그램 (edge · deploy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            deploy
+            edge
+      - name: 카메라 · 신호등 테스트
+        working-directory: edge
+        run: python3 -m unittest
+      - name: 배포 스크립트 문법
+        run: shellcheck --severity=warning deploy/*.sh

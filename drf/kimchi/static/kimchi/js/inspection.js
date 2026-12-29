@@ -1,4 +1,4 @@
-/* SCR-03 메인 검사 (L-01~03, I-01~03, I-05~07) */
+/* SCR-03 메인 검사 (L-01~03, I-01~03, I-05~07, C-01~02) */
 let devices = [];
 let currentEvent = null;
 
@@ -271,6 +271,37 @@ async function pollJob(jobId, msg) {
   return null;
 }
 
+// 접수된 작업이 끝날 때까지 기다렸다가 결과를 보여 준다 (파일 검사 · 카메라 촬영 검사 공용)
+async function showJobResult(jobId, msg) {
+  const job = await pollJob(jobId, msg);
+  if (!job) {
+    setMsg(msg, `처리가 늦어지고 있습니다. 판정 이력에서 나중에 확인하세요. (작업 ${String(jobId).slice(0, 8)})`);
+  } else if (job.status === "FAILED") {
+    setMsg(msg, `작업 실패: ${job.error_message || "AI 추론 오류"}`);
+  } else if (job.event_id) {
+    const ev = await apiFetch(`/api/v1/events/${encodeURIComponent(job.event_id)}/`);
+    renderEventDetail(ev);
+    setMsg(msg, `검사 완료: ${ev.decision}`, true);
+  }
+}
+
+/* 카메라 촬영: 요청(C-01) 뒤 카메라 PC 가 사진을 올려 작업 번호가 생길 때까지 상태(C-02)를 조회한다.
+ * 시간 초과는 서버가 TIMEOUT 으로 알려 준다. */
+const CAPTURE_POLL_INTERVAL_MS = 500;
+
+async function captureAndGetJobId(dev) {
+  let capture = await apiFetch("/api/v1/captures/", {
+    method: "POST",
+    body: JSON.stringify({ device_id: dev.device_id }),
+  });
+  while (capture.status === "WAITING" || capture.status === "SHOOTING") {
+    await sleep(CAPTURE_POLL_INTERVAL_MS);
+    capture = await apiFetch(`/api/v1/captures/${capture.capture_id}/`);
+  }
+  if (!capture.job_id) throw new Error(`촬영 실패: ${capture.error_message || capture.status}`);
+  return capture.job_id;
+}
+
 function updateDeviceStatusBar() {
   const sel = document.getElementById("device-select");
   const bar = document.getElementById("line-status-bar");
@@ -381,17 +412,29 @@ document.addEventListener("DOMContentLoaded", () => {
         setMsg(msg, `작업 실패: ${res.error_message || "AI 추론 오류"}`);
       } else if (res.job_id) {
         // 비동기: 202 접수 → 작업 상태 반복 조회 → 완료되면 결과 조회
-        const job = await pollJob(res.job_id, msg);
-        if (!job) {
-          setMsg(msg, `처리가 늦어지고 있습니다. 판정 이력에서 나중에 확인하세요. (작업 ${String(res.job_id).slice(0, 8)})`);
-        } else if (job.status === "FAILED") {
-          setMsg(msg, `작업 실패: ${job.error_message || "AI 추론 오류"}`);
-        } else if (job.event_id) {
-          const ev = await apiFetch(`/api/v1/events/${encodeURIComponent(job.event_id)}/`);
-          renderEventDetail(ev);
-          setMsg(msg, `검사 완료: ${ev.decision}`, true);
-        }
+        await showJobResult(res.job_id, msg);
       }
+      const evRes = await apiFetch("/api/v1/events/");
+      renderRecent(evRes.results || []);
+    } catch (err) {
+      setMsg(msg, err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  document.getElementById("camera-run-btn").addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    const dev = devices.find((d) => String(d.id) === sel.value);
+    if (!dev) {
+      setMsg(msg, "검사할 장치를 선택하세요.");
+      return;
+    }
+    btn.disabled = true;
+    renderEventDetail(null);   // 이전 검사 결과가 새로 찍은 사진의 결과로 보이지 않게 비운다
+    setMsg(msg, "카메라 촬영 중...", true);
+    try {
+      await showJobResult(await captureAndGetJobId(dev), msg);
       const evRes = await apiFetch("/api/v1/events/");
       renderRecent(evRes.results || []);
     } catch (err) {

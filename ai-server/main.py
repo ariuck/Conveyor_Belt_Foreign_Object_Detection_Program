@@ -6,6 +6,8 @@
 
 최고 성능 조합으로 실행 (GPU 필요, 사진 한 장 약 3초):
     AI_ENSEMBLE_CONFIG=../ai/subject8/configs/best_model_v10_2.yaml uvicorn main:app --host 127.0.0.1 --port 8001
+
+Jetson 에서는 deploy/Dockerfile.jetson 이 같은 파일을 ONNX 모델로 실행한다 (AI_WEIGHT_PATH 가 .onnx 로 끝나면 자동 선택).
 """
 import logging
 import os
@@ -17,13 +19,11 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-import yaml
 from fastapi import FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.responses import JSONResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from metrics import STAGE
 from image_validation import ImageDimensionsTooLarge, ImageValidationError, decode_uploaded_image
-from ultralytics import YOLO
 
 logging.basicConfig(level=logging.INFO, format="[%(asctime)s] %(levelname)s %(message)s")
 logger = logging.getLogger("ai-server")
@@ -75,7 +75,7 @@ CLASS_NAMES = {
 class ModelState:
     def __init__(self):
         self.model = None
-        self.ensemble = False
+        self.runtime = "pytorch"   # pytorch(단일 모델) · onnx(Jetson) · ensemble(여러 모델 조합)
         self.weight_path = None
         self.version, self.imgsz, self.conf = MODEL_VERSION, IMGSZ, CONF_THRESHOLD
         self.ready = False
@@ -96,9 +96,14 @@ class ModelState:
             return
         try:
             logger.info("YOLO 모델 로딩 시작: %s", chosen)
-            self.model = YOLO(str(chosen))
-            # 예열: 첫 요청이 GPU 초기화 때문에 Django timeout(10초)을 넘지 않도록 미리 한 번 예측
-            self.model.predict(np.zeros((IMGSZ, IMGSZ, 3), np.uint8), imgsz=IMGSZ, verbose=False)
+            if chosen.suffix == ".onnx":
+                self.load_onnx(chosen)
+            else:
+                from ultralytics import YOLO   # ONNX 전용 이미지(Jetson)에는 설치하지 않는다
+
+                self.model = YOLO(str(chosen))
+                # 예열: 첫 요청이 GPU 초기화 때문에 Django timeout(10초)을 넘지 않도록 미리 한 번 예측
+                self.model.predict(np.zeros((IMGSZ, IMGSZ, 3), np.uint8), imgsz=IMGSZ, verbose=False)
             self.weight_path = str(chosen)
             self.ready = True
             self.error = ""
@@ -108,9 +113,21 @@ class ModelState:
             self.error = str(exc)
             logger.exception("YOLO 모델 로딩 실패")
 
+    def load_onnx(self, path):
+        """ONNX 모델 로딩 (CPU). Class 이름표가 서비스 기준과 다르면 쓰지 않는다."""
+        from onnx_detector import OnnxDetector
+
+        detector = OnnxDetector(path, IMGSZ, CONF_THRESHOLD)
+        if detector.names != CLASS_NAMES:
+            raise ValueError(f"모델 Class 가 서비스 기준과 다릅니다: {detector.names}")
+        detector.predict(np.zeros((2704, 4848, 3), np.uint8))   # 예열 (실제 촬영 크기)
+        self.model, self.runtime = detector, "onnx"
+
     def load_ensemble(self, path):
         """여러 모델을 합친 검출기 로딩. 실패하면 단일 모델로 몰래 바꾸지 않고 503 으로 남긴다."""
         try:
+            import yaml
+
             logger.info("조합 검출기 로딩 시작: %s", path)
             cfg = yaml.safe_load(path.read_text(encoding="utf-8"))
             root = str(path.parents[1])   # ai/subject8 (src/ensemble.py 와 models/ 가 있는 폴더)
@@ -124,7 +141,7 @@ class ModelState:
             if detector.device.type != "cuda":
                 logger.warning("GPU 가 없어 CPU 로 추론합니다. 사진 한 장에 수십 초가 걸려 Django timeout 을 넘을 수 있습니다.")
             detector.predict(np.zeros((2704, 4848, 3), np.uint8))   # 예열 (실제 촬영 크기)
-            self.model, self.ensemble, self.weight_path = detector, True, str(path)
+            self.model, self.runtime, self.weight_path = detector, "ensemble", str(path)
             self.version, self.imgsz, self.conf = str(cfg["version"]), detector.imgsz, detector.conf
             self.ready, self.error = True, ""
             logger.info("조합 검출기 로딩 완료 (%s %s)", MODEL_KEY, self.version)
@@ -135,7 +152,9 @@ class ModelState:
 
     def detect(self, img):
         """BGR 사진 → [(Class 번호, 신뢰도, 0~1 비율 [x1, y1, x2, y2])]. 신뢰도 높은 순"""
-        if self.ensemble:
+        if self.runtime == "onnx":
+            return self.model.predict(img)
+        if self.runtime == "ensemble":
             h, w = img.shape[:2]
             found = [(d["class_id"], d["confidence"], [d["box"][0] / w, d["box"][1] / h, d["box"][2] / w, d["box"][3] / h])
                      for d in self.model.predict(img)]
@@ -184,6 +203,7 @@ def health():
         "model_ready": True,
         "model_key": MODEL_KEY,
         "model_version": state.version,
+        "runtime": state.runtime,
         "weight_path": state.weight_path,
         "imgsz": state.imgsz,
         "conf": state.conf,

@@ -1,4 +1,4 @@
-"""REST API v1 뷰 (Figma 12_API명세서_전체판 v1.1 — 26개 엔드포인트 + 검사 사진 I-07 + 토큰 재발급, JWT 인증)."""
+"""REST API v1 뷰 (Figma 12_API명세서_전체판 v1.1 — 26개 엔드포인트 + 검사 사진 I-07 + 토큰 재발급, JWT 인증). 카메라 촬영은 api_captures.py."""
 
 import logging
 import math
@@ -266,6 +266,25 @@ class LineStopView(APIView):
         return Response(DeviceSerializer(device).data, status=status.HTTP_200_OK)
 
 
+def create_inspection_job(device, user, uploaded):
+    """검사 사진을 저장하고 Job(PENDING)을 만든다. 파일 업로드(I-01)와 카메라 촬영(C-04)이 같이 쓴다."""
+    request_id = uuid.uuid4()   # Job 이 생기기 전 로그를 잇는 값 (Job.request_id 로 저장)
+    log_event(logger, "inspection.received", request_id=request_id, user_id=user.id if user else None,
+              device=device.device_id, bytes=uploaded.size, mode="async" if settings.INSPECTION_ASYNC else "sync")
+    image_bytes = uploaded.read()
+    input_ref = save_inspection_image(device, image_bytes, uploaded.name)
+    # autocommit: create() 가 끝나면 DB 에 커밋돼 있다 → 그 뒤에 큐에 등록한다 (Worker 가 Job 을 못 찾는 일 방지)
+    job = InspectionJob.objects.create(
+        device=device,
+        user=user,
+        status=InspectionJob.Status.PENDING,
+        input_ref=input_ref,
+        request_id=request_id,
+    )
+    log_event(logger, "job.created", job_id=job.id, request_id=request_id, status=job.status)
+    return job, image_bytes
+
+
 class InspectionCreateView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -310,23 +329,9 @@ class InspectionCreateView(APIView):
                 experiment = read_experiment_options(request.headers)
             except ExperimentOptionError as exc:
                 return error_response(exc.code, exc.message, status.HTTP_400_BAD_REQUEST)
-            run_async = settings.INSPECTION_ASYNC
-            request_id = uuid.uuid4()   # Job 이 생기기 전 로그를 잇는 값 (Job.request_id 로 저장)
-            log_event(logger, "inspection.received", request_id=request_id, user_id=request.user.id,
-                      device=device.device_id, bytes=uploaded.size, mode="async" if run_async else "sync")
-            image_bytes = uploaded.read()
-            input_ref = save_inspection_image(device, image_bytes, uploaded.name)
-            # autocommit: create() 가 끝나면 DB 에 커밋돼 있다 → 그 뒤에 큐에 등록한다 (Worker 가 Job 을 못 찾는 일 방지)
-            job = InspectionJob.objects.create(
-                device=device,
-                user=request.user,
-                status=InspectionJob.Status.PENDING,
-                input_ref=input_ref,
-                request_id=request_id,
-            )
-            log_event(logger, "job.created", job_id=job.id, request_id=request_id, status=job.status)
+            job, image_bytes = create_inspection_job(device, request.user, uploaded)
 
-            if run_async:
+            if settings.INSPECTION_ASYNC:
                 if not enqueue_inspection_job(job, experiment=experiment):
                     log_event(logger, "inspection.rejected", logging.ERROR, job_id=job.id, http_status=503,
                               response_ms=ms_since(t0))
@@ -344,7 +349,7 @@ class InspectionCreateView(APIView):
                 return Response(
                     {
                         "job_id": str(job.id),
-                        "request_id": str(request_id),
+                        "request_id": str(job.request_id),
                         "status": job.status,
                         "status_url": f"/api/v1/jobs/{job.id}/",
                     },
@@ -353,7 +358,7 @@ class InspectionCreateView(APIView):
 
             job, event = execute_inspection(
                 device=device,
-                input_ref=input_ref,
+                input_ref=job.input_ref,
                 user=request.user,
                 job=job,
                 image_bytes=image_bytes,
@@ -500,6 +505,30 @@ class JobDetailView(APIView):
         # 화면이 202 접수 후 이 API 로 상태를 반복 조회한다 (I-05)
         log_event(logger, "job.status.poll", job_id=job.id, status=job.status)
         return Response(InspectionJobSerializer(job).data)
+
+
+class LatestJobView(APIView):
+    """I-08 장치의 가장 최근 검사 1건 (신호등이 1초마다 조회). 검사한 적이 없으면 204"""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        device = get_object_or_404(Device, device_id=request.query_params.get("device_id", ""))
+        if not has_device_access(request.user, device.id):
+            return error_response("NOT_ASSIGNED_LINE", "담당 라인이 아닙니다.", status.HTTP_403_FORBIDDEN)
+        job = InspectionJob.objects.filter(device=device).select_related("event").order_by("-created_at", "-id").first()
+        if job is None:
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        event = getattr(job, "event", None)
+        return Response({
+            "job_id": str(job.id),
+            "device_id": device.device_id,
+            "status": job.status,
+            "decision": event.decision if event else None,
+            "predicted_label": event.predicted_label if event else None,
+            "error_message": job.error_message,
+            "created_at": job.created_at,
+        })
 
 
 class EventActionView(APIView):
