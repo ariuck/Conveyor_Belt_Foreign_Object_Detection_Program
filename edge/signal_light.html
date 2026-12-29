@@ -3,187 +3,192 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#12302a">
 <title>컨베이어 검사 화면</title>
 <style>
-  * { box-sizing: border-box; }
+  /* 벨트 옆에서 몇 걸음 떨어져 보는 화면이다. 가장 큰 면 하나가 지금 상태를 색과 글자로 함께 알린다.
+     색은 웹 화면(common.css)과 같은 판정 색만 쓴다. 인터넷이 없어도 열리도록 이 파일 하나로 끝낸다. */
   :root {
-    --bg: #0f172a; --card: #1e293b; --border: #334155; --text: #f8fafc; --muted: #94a3b8;
-    --ok: #22c55e; --warn: #f59e0b; --ng: #ef4444; --info: #38bdf8;
+    color-scheme: light;
+    --shell: #12302a; --shell-line: #5b8074; --ground: #edf0ef; --paper: #fff; --line: #d6dcda; --line-strong: #84918c;
+    --ink: #14201d; --ink-2: #50605b;
+    --ok: #17734a; --hold: #f0b400; --ng: #bf281d; --off: #42514d;
   }
+  *, *::before, *::after { box-sizing: border-box; }
   body {
-    margin: 0; min-height: 100vh; padding: 20px; display: flex; justify-content: center; align-items: flex-start;
-    background: var(--bg); color: var(--text); font: 15px/1.5 "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+    margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+    background: var(--ground); color: var(--ink); word-break: keep-all; overflow-wrap: anywhere;
+    font: 17px/1.5 "Pretendard Variable", Pretendard, "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", system-ui, sans-serif;
   }
-  main { width: min(100%, 860px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
-  header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
-  h1 { margin: 0; font-size: 19px; display: flex; align-items: center; gap: 8px; }
-  .badge { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: #0f172a; border: 1px solid var(--border); color: var(--muted); }
-  .badge.live { color: var(--ok); border-color: rgba(34,197,94,.4); }
-  .badge.stop { color: var(--ng); border-color: rgba(239,68,68,.5); font-weight: 700; }
+  h1, h2, p, dl, dd { margin: 0; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+  ::selection { background: var(--shell); color: #fff; }
 
-  /* 신호등 + 상태 배너 */
-  .top-grid { display: grid; grid-template-columns: 240px 1fr; gap: 16px; align-items: stretch; }
-  @media (max-width: 680px) { .top-grid { grid-template-columns: 1fr; } }
-  .lamps {
-    display: flex; justify-content: space-evenly; align-items: center; gap: 10px;
-    padding: 20px 12px; background: #0b1120; border-radius: 12px; border: 1px solid var(--border);
-  }
-  .lamp { text-align: center; color: #64748b; font-size: 13px; }
-  .lamp i {
-    display: block; width: 58px; height: 58px; margin: 0 auto 8px; border-radius: 50%;
-    background: #1e293b; border: 2px solid #334155; transition: all .2s;
-  }
-  [data-status="OK"] .ok { color: #fff; font-weight: 700; }
-  [data-status="OK"] .ok i { background: var(--ok); box-shadow: 0 0 24px rgba(34,197,94,.75); border-color: #86efac; }
-  [data-status="UNKNOWN"] .unknown { color: #fff; font-weight: 700; }
-  [data-status="UNKNOWN"] .unknown i { background: var(--warn); box-shadow: 0 0 24px rgba(245,158,11,.75); border-color: #fde68a; }
-  [data-status="NG"] .ng { color: #fff; font-weight: 700; }
-  [data-status="NG"] .ng i {
-    background: var(--ng); box-shadow: 0 0 26px rgba(239,68,68,.9); border-color: #fca5a5; animation: blink .7s infinite alternate;
-  }
-  @keyframes blink { from { opacity: 1; } to { opacity: .45; } }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px; padding: 8px 32px; background: var(--shell); color: #eef5f1; }
+  h1 { font-size: 20px; letter-spacing: -0.01em; }
+  header :focus-visible { outline-color: #fff; }
 
-  .status-box { display: flex; flex-direction: column; justify-content: center; gap: 8px; }
-  .status-box h2 { margin: 0; font-size: 32px; line-height: 1.2; }
-  [data-status="OK"] .status-box h2 { color: var(--ok); }
-  [data-status="UNKNOWN"] .status-box h2 { color: var(--warn); }
-  [data-status="NG"] .status-box h2, [data-status="ERROR"] .status-box h2 { color: var(--ng); }
-  .status-box p { margin: 0; color: #cbd5e1; font-size: 15px; }
+  main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
 
-  /* 컨베이어 벨트 시뮬레이터 */
-  .belt-wrap {
-    position: relative; overflow: hidden; height: 92px; border-radius: 12px;
-    background: #0b1120; border: 1px solid var(--border); display: flex; align-items: center;
+  /* ── 상태 면 ── */
+  .signal {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 24px 40px;
+    min-height: 44vh; padding: 28px 32px 32px; background: var(--off); color: #fff; transition: background-color .2s;
   }
-  .belt-track {
-    position: absolute; bottom: 0; left: 0; right: 0; height: 22px;
-    background: repeating-linear-gradient(90deg, #334155 0 22px, #1e293b 22px 44px);
-    background-size: 44px 22px;
-  }
-  .belt-wrap.running .belt-track { animation: moveBelt 0.8s linear infinite; }
-  @keyframes moveBelt { from { background-position-x: 0; } to { background-position-x: 44px; } }
-  .cabbage-row {
-    position: relative; z-index: 2; display: flex; gap: 96px; padding-left: 24px;
-    font-size: 34px; user-select: none;
-  }
-  .belt-wrap.running .cabbage-row { animation: moveItems 4.5s linear infinite; }
-  @keyframes moveItems { from { transform: translateX(0); } to { transform: translateX(-260px); } }
-  .belt-overlay {
-    position: absolute; inset: 0; z-index: 3; display: none; align-items: center; justify-content: center;
-    flex-direction: column; padding: 0 12px; text-align: center;
-    background: rgba(127, 29, 29, 0.82); color: #fff; font-size: 15px;
-  }
-  .belt-overlay strong { font-size: 30px; line-height: 1.2; }
-  .belt-wrap.stopped .belt-overlay { display: flex; }
-  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+  [data-status="OK"] .signal { background: var(--ok); }
+  [data-status="UNKNOWN"] .signal { background: var(--hold); color: #2a1b00; }
+  [data-status="NG"] .signal { background: var(--ng); }
+  /* 빨강은 불량에만 쓴다. 손 · 비상정지 · 장애로 멈추면 검은 면에 사선 띠로 구분한다 */
+  .stopped .signal { background: linear-gradient(var(--ink), var(--ink)) 0 18px no-repeat, repeating-linear-gradient(-45deg, #fff 0 18px, var(--ink) 18px 36px); color: #fff; padding-top: 46px; }
+  .stopped[data-line="STOP_QUALITY"] .signal { background: var(--ng); padding-top: 28px; }
 
-  /* 제어 · 시나리오 버튼 */
-  .controls { display: flex; flex-wrap: wrap; gap: 8px; }
+  .headline { min-width: 0; }
+  .big { font-size: clamp(52px, 11vw, 168px); font-weight: 800; line-height: 1.06; letter-spacing: -0.04em; text-wrap: balance; }
+  .reason { margin-top: 14px; font-size: clamp(19px, 2vw, 28px); font-weight: 500; max-width: 38ch; }
+  /* 멈춘 동안에는 "왜 멈췄는지"가 먼저고, 검사 결과는 그 아래 한 줄로 내려간다 */
+  .stop { display: none; }
+  .stopped .stop { display: block; }
+  .stopped .result .big { font-size: 22px; letter-spacing: -0.01em; line-height: 1.4; }
+  .stopped .result { margin-top: 24px; padding-top: 16px; border-top: 1px solid rgb(255 255 255 / .45); }
+  .stopped .result .reason { margin-top: 0; font-size: 17px; font-weight: 400; }
+
+  /* 세 칸 표시등: 색을 못 가려도 자리로 읽는다 (위 정상, 가운데 판정보류, 아래 불량) */
+  .lamps { display: grid; gap: 6px; width: 132px; }
+  .lamp { padding: 9px 14px; border: 2px solid currentColor; border-radius: 4px; font-size: 17px; font-weight: 600; text-align: center; opacity: .7; }
+  [data-status="OK"] .lamp.ok, [data-status="UNKNOWN"] .lamp.unknown, [data-status="NG"] .lamp.ng { background: #fff; border-color: #fff; color: var(--ink); font-weight: 800; opacity: 1; }
+
+  /* ── 벨트: 최근 결과가 한 칸씩, 왼쪽이 방금 한 검사 ── */
+  .belt { background: #26332f; color: #dfe8e4; }
+  .cells { display: flex; align-items: flex-end; gap: 6px; height: 104px; margin: 0; padding: 0 32px; list-style: none; overflow: hidden; }
+  .cells li { flex: 0 1 132px; min-width: 0; padding: 6px 10px; border-radius: 3px 3px 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; font-variant-numeric: tabular-nums; background: #5a9f7e; color: #06170f; }
+  .cells li b { display: block; font-size: 16px; }
+  .cells li.ok { height: 56px; }
+  .cells li.unknown { height: 72px; background: var(--hold); color: #2a1b00; }
+  .cells li.ng { height: 90px; background: #cf3327; color: #fff; }
+  .cells li.error { height: 90px; background: #dfe5e3; color: var(--ink); }
+  .cells li.none { flex: 1 1 auto; height: auto; padding: 0 0 18px; background: none; color: #a9bbb4; font-size: 16px; }
+  .track { height: 16px; background: repeating-linear-gradient(90deg, #6d7f79 0 3px, #3a4a45 3px 40px); background-size: 40px 16px; }
+  .running .track { animation: move 1s linear infinite; }
+  @keyframes move { to { background-position-x: 40px; } }
+
+  /* ── 조작 ── */
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 40px; padding: 20px 32px; background: var(--paper); border-bottom: 1px solid var(--line); }
+  .group { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .group h2 { font-size: 15px; font-weight: 600; color: var(--ink-2); margin-right: 4px; }
   button {
-    cursor: pointer; border: 1px solid var(--border); border-radius: 10px; padding: 9px 14px;
-    background: #0f172a; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; transition: .15s;
+    min-height: 52px; padding: 0 20px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--paper);
+    color: var(--ink); font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background-color .15s, border-color .15s;
   }
-  button:hover { border-color: #64748b; background: #172554; }
-  button.danger { background: rgba(239,68,68,.18); border-color: rgba(239,68,68,.55); color: #fecaca; }
-  button.on { background: var(--ng); border-color: #fca5a5; color: #fff; }
-  button:disabled { opacity: .45; cursor: not-allowed; }
-  .hint { margin: 10px 0 0; min-height: 1.5em; font-size: 13px; color: #fecaca; }
-  .note { margin: 6px 0 0; font-size: 12.5px; color: var(--muted); }
-  button.danger:hover { background: rgba(239,68,68,.32); }
-  button.primary { background: rgba(34,197,94,.2); border-color: rgba(34,197,94,.55); color: #bbf7d0; }
-  button.primary:hover { background: rgba(34,197,94,.35); }
+  button:hover { background: var(--ground); border-color: var(--ink); }
+  button:active { background: var(--line); }
+  #btnMain { min-width: 196px; min-height: 64px; background: var(--shell); border-color: var(--shell); color: #fff; font-size: 20px; font-weight: 700; }
+  #btnMain:hover { background: #24564a; }
+  .running #btnMain { background: var(--paper); border: 2px solid var(--ng); color: var(--ng); }
+  .running #btnMain:hover { background: #fbe5e2; }
+  button.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+  button.on:hover { background: #35443f; }
+  button:disabled, #btnMain:disabled { background: var(--ground); border: 1px solid var(--line); color: #66746f; cursor: not-allowed; }
+  header button { min-height: 44px; background: none; border-color: var(--shell-line); color: inherit; }
+  header button:hover { background: #1f463d; border-color: #a9c2b8; }
+  kbd { margin-left: 8px; padding: 1px 7px; border: 1px solid currentColor; border-radius: 3px; font: 600 13px/1.4 inherit; font-family: inherit; opacity: .75; }
+  .hint { flex-basis: 100%; font-weight: 600; color: #8c1a11; }
+  .hint:empty { display: none; }
 
-  /* 메타 & 통계 & 로그 */
-  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-  @media (max-width: 600px) { .stats { grid-template-columns: repeat(2, 1fr); } }
-  .stat { background: #0b1120; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
-  .stat span { display: block; font-size: 12px; color: var(--muted); }
-  .stat strong { font-size: 22px; }
-  .bottom-grid { display: grid; grid-template-columns: 1fr 1.2fr; gap: 16px; }
-  @media (max-width: 680px) { .bottom-grid { grid-template-columns: 1fr; } }
-  dl { display: grid; grid-template-columns: 82px 1fr; gap: 6px 12px; margin: 0; font-size: 13px; }
-  dt { color: var(--muted); }
-  dd { margin: 0; overflow-wrap: anywhere; }
-  .log {
-    margin: 0; padding: 0; list-style: none; max-height: 150px; overflow-y: auto;
-    font-size: 12.5px; color: #cbd5e1; display: grid; gap: 4px;
+  /* ── 기록 ── */
+  .record { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px 56px; padding: 24px 32px; }
+  .counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .counts div { padding: 0 20px; border-left: 1px solid var(--line-strong); }
+  .counts div:first-child { padding-left: 0; border: 0; }
+  dt { font-size: 15px; color: var(--ink-2); }
+  .counts dd { font-size: 34px; line-height: 1.25; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .now { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 20px; align-content: start; font-size: 16px; }
+  .now dt { font-size: inherit; }
+
+  .note { margin-top: auto; padding: 16px 32px 24px; color: var(--ink-2); font-size: 15px; }
+
+  @media (max-width: 860px) {
+    header, .signal, .controls, .record, .note { padding-left: 18px; padding-right: 18px; }
+    .cells { padding: 0 18px; }
+    .signal { grid-template-columns: minmax(0, 1fr); min-height: 38vh; }
+    .lamps { order: -1; width: auto; grid-template-columns: repeat(3, minmax(0, 1fr)); align-self: start; }
+    .record { grid-template-columns: minmax(0, 1fr); }
+    .cells li:nth-child(n + 5) { display: none; }
   }
-  .log li { padding: 4px 8px; border-radius: 6px; background: #0b1120; }
-  .log li.ng { color: #fca5a5; }
-  .log li.ok { color: #86efac; }
-  .log li.unknown { color: #fde68a; }
+  @media (max-width: 520px) {
+    h1 { font-size: 18px; }
+    .group, .group button { width: 100%; }
+    .counts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .counts div { padding: 0; border: 0; }
+    kbd { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
+<header>
+  <h1>컨베이어 검사 화면</h1>
+  <button id="soundBtn" type="button" aria-pressed="false">경고음 꺼짐</button>
+</header>
 <main id="panel" data-status="START">
-  <section class="card">
-    <header>
-      <h1>컨베이어 검사 화면</h1>
-      <div style="display:flex;gap:8px;align-items:center;">
-        <span id="beltBadge" class="badge">벨트 대기</span>
-        <button id="soundBtn" type="button">🔇 경고음 꺼짐</button>
+  <section class="signal" aria-label="지금 상태">
+    <div class="headline">
+      <div class="stop" role="alert">
+        <p id="stopTitle" class="big"></p>
+        <p id="stopReason" class="reason"></p>
       </div>
-    </header>
-
-    <div class="top-grid" style="margin-top:14px;">
-      <div class="lamps">
-        <div class="lamp ok"><i></i>정상</div>
-        <div class="lamp unknown"><i></i>판정보류</div>
-        <div class="lamp ng"><i></i>불량</div>
-      </div>
-      <div class="status-box">
-        <h2 id="title" aria-live="polite">연결 중</h2>
-        <p id="detail"></p>
+      <div class="result">
+        <p id="title" class="big" aria-live="polite">연결 중</p>
+        <p id="detail" class="reason"></p>
       </div>
     </div>
-
-    <div id="belt" class="belt-wrap" style="margin-top:16px;">
-      <div class="cabbage-row" aria-hidden="true">
-        <span>🥬</span><span>🥬</span><span>🥬</span><span>🥬</span><span>🥬</span><span>🥬</span><span>🥬</span><span>🥬</span>
-      </div>
-      <div class="belt-track"></div>
-      <div class="belt-overlay" role="alert"><strong id="stopTitle"></strong><span id="stopReason"></span></div>
+    <div class="lamps" aria-hidden="true">
+      <div class="lamp ok">정상</div>
+      <div class="lamp unknown">판정보류</div>
+      <div class="lamp ng">불량</div>
     </div>
+  </section>
 
-    <div class="controls" style="margin-top:14px;">
-      <button id="btnMain" class="primary" type="button">▶ 시작</button>
-      <button id="btnHand" class="danger" type="button">🖐️ 손 가까이 (H)</button>
-      <button id="btnEmergency" class="danger" type="button">🛑 비상정지 (Space)</button>
-      <button id="btnPractice" type="button">🧪 불량 연습</button>
+  <section class="belt" aria-label="최근 결과">
+    <ul id="recent" class="cells"></ul>
+    <div class="track" aria-hidden="true"></div>
+  </section>
+
+  <section class="controls" aria-label="조작">
+    <div class="group">
+      <button id="btnMain" type="button">시작</button>
+      <span id="beltBadge">벨트 대기</span>
+    </div>
+    <div class="group">
+      <h2>연습 신호</h2>
+      <button id="btnHand" type="button"><span>손 가까이</span><kbd>H</kbd></button>
+      <button id="btnEmergency" type="button"><span>비상정지</span><kbd>Space</kbd></button>
+      <button id="btnPractice" type="button">불량 연습</button>
     </div>
     <p id="hint" class="hint" aria-live="polite"></p>
-    <p class="note">연습용 화면입니다. 실제 벨트를 멈추지 않으며 안전장치가 아닙니다. 화면이 멈추면 사람이 벨트를 멈춥니다.</p>
   </section>
 
-  <section class="stats">
-    <div class="stat"><span>정상</span><strong id="stOk" style="color:var(--ok)">0</strong></div>
-    <div class="stat"><span>판정보류</span><strong id="stUnknown" style="color:var(--warn)">0</strong></div>
-    <div class="stat"><span>불량</span><strong id="stNg" style="color:var(--ng)">0</strong></div>
-    <div class="stat"><span>벨트가 멈춘 횟수</span><strong id="stStops">0</strong></div>
-  </section>
-
-  <section class="bottom-grid">
-    <div class="card">
-      <h1 style="font-size:15px;margin-bottom:12px;">지금 검사</h1>
-      <dl>
-        <dt>장치</dt><dd id="device">-</dd>
-        <dt>검사 접수</dt><dd id="created">-</dd>
-        <dt>작업 ID</dt><dd id="job">-</dd>
-      </dl>
-    </div>
-    <div class="card">
-      <h1 style="font-size:15px;margin-bottom:10px;">최근 결과</h1>
-      <ul id="recent" class="log"></ul>
-    </div>
+  <section class="record" aria-label="기록">
+    <dl class="counts">
+      <div><dt>정상</dt><dd id="stOk">0</dd></div>
+      <div><dt>판정보류</dt><dd id="stUnknown">0</dd></div>
+      <div><dt>불량</dt><dd id="stNg">0</dd></div>
+      <div><dt>벨트가 멈춘 횟수</dt><dd id="stStops">0</dd></div>
+    </dl>
+    <dl class="now">
+      <dt>장치</dt><dd id="device">-</dd>
+      <dt>검사 접수</dt><dd id="created">-</dd>
+      <dt>작업 ID</dt><dd id="job">-</dd>
+    </dl>
   </section>
 </main>
+<p class="note">연습용 화면입니다. 실제 벨트를 멈추지 않으며 안전장치가 아닙니다. 화면이 멈추면 사람이 벨트를 멈춥니다.</p>
 <script>
 // 멈출지 말지는 Raspberry Pi 프로그램(line_rules.py)이 정한다. 이 화면은 보여 주고 버튼만 전달한다.
 const TITLES = {
   START: "연결 중", WAITING: "검사 대기", RUNNING: "검사 중",
   OK: "정상 (OK)", NG: "불량 (NG)", UNKNOWN: "판정보류", ERROR: "오류",
 };
+const SHORT = { OK: "정상", NG: "불량", UNKNOWN: "판정보류", ERROR: "오류" };
 const STOPS = { STOP_SAFETY: "멈췄습니다 · 안전", STOP_FAULT: "멈췄습니다 · 장애", STOP_QUALITY: "멈췄습니다 · 불량" };
 const $ = (id) => document.getElementById(id);
 const setText = (id, value) => { $(id).textContent = value ?? "-"; };
@@ -214,15 +219,16 @@ function drawLine(next) {
   const stopped = line.state in STOPS;
   if (stopped && lastState !== line.state) beep();
   lastState = line.state;
-  $("belt").className = "belt-wrap " + (stopped ? "stopped" : line.state === "RUN" ? "running" : "");
-  $("beltBadge").className = "badge " + (stopped ? "stop" : line.state === "RUN" ? "live" : "");
-  setText("beltBadge", stopped ? "■ 멈춤" : line.state === "RUN" ? "● 움직이는 중" : "벨트 대기");
+  $("panel").dataset.line = line.state;
+  $("panel").className = stopped ? "stopped" : line.state === "RUN" ? "running" : "";   // 색과 벨트 움직임은 CSS 가 정한다
+  setText("beltBadge", stopped ? "벨트 멈춤" : line.state === "RUN" ? "벨트 움직이는 중" : "벨트 대기");
   setText("stopTitle", STOPS[line.state] || "");
   setText("stopReason", line.reason);
-  setText("btnMain", stopped ? "✔ 확인하고 해제" : line.state === "RUN" ? "■ 정지" : "▶ 시작");
+  setText("btnMain", stopped ? "확인하고 해제" : line.state === "RUN" ? "정지" : "시작");
   $("btnMain").disabled = line.state !== "RUN" && Boolean(line.blocker);
-  setText("btnHand", line.hand ? "🖐️ 손 치우기 (H)" : "🖐️ 손 가까이 (H)");
-  setText("btnEmergency", line.emergency ? "🛑 비상정지 풀기" : "🛑 비상정지 (Space)");
+  $("btnHand").firstElementChild.textContent = line.hand ? "손 치우기" : "손 가까이";
+  $("btnEmergency").firstElementChild.textContent = line.emergency ? "비상정지 풀기" : "비상정지";
+  $("btnEmergency").lastElementChild.hidden = line.emergency;   // 키보드로는 켤 수만 있다
   $("btnHand").classList.toggle("on", line.hand);
   $("btnEmergency").classList.toggle("on", line.emergency);
   $("btnPractice").disabled = line.state !== "RUN";
@@ -232,11 +238,19 @@ function drawLine(next) {
   setText("stNg", line.counts.NG);
   setText("stStops", line.stops);
   $("recent").replaceChildren(...line.recent.map((item) => {
-    const li = document.createElement("li");
+    const li = document.createElement("li"), name = document.createElement("b");
     li.className = item.status.toLowerCase();
-    li.textContent = `${item.at}  ${TITLES[item.status]}  ${item.job_id.slice(0, 8)}`;
+    li.title = `작업 ID ${item.job_id}`;
+    name.textContent = SHORT[item.status];
+    li.append(name, item.at);
     return li;
   }));
+  if (!line.recent.length) {
+    const li = document.createElement("li");
+    li.className = "none";
+    li.textContent = "아직 검사 결과가 없습니다.";
+    $("recent").append(li);
+  }
 }
 
 function drawLost() {
@@ -266,7 +280,8 @@ $("btnEmergency").onclick = () => line && act(line.emergency ? "emergency_off" :
 $("btnPractice").onclick = () => act("practice_ng");
 $("soundBtn").onclick = () => {
   if (audio) { audio.close(); audio = null; } else { audio = new AudioContext(); beep(); }
-  setText("soundBtn", audio ? "🔊 경고음 켜짐" : "🔇 경고음 꺼짐");
+  setText("soundBtn", audio ? "경고음 켜짐" : "경고음 꺼짐");
+  $("soundBtn").setAttribute("aria-pressed", String(Boolean(audio)));
 };
 window.addEventListener("keydown", (event) => {
   if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
