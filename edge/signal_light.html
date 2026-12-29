@@ -3,71 +3,336 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>검사 신호등</title>
+<title>김치워리어 · 스마트 컨베이어 신호등 (Raspberry Pi HMI)</title>
 <style>
   * { box-sizing: border-box; }
-  body {
-    margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 20px;
-    background: #f6f7f9; color: #191919; font: 16px/1.5 "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  :root {
+    --bg: #0f172a; --card: #1e293b; --border: #334155; --text: #f8fafc; --muted: #94a3b8;
+    --ok: #22c55e; --warn: #f59e0b; --ng: #ef4444; --info: #38bdf8;
   }
-  main { width: min(100%, 640px); padding: 28px; background: #fff; border: 1px solid #e3e5e8; border-radius: 12px; }
-  h1 { margin: 0 0 16px; font-size: 18px; }
-  .lamps { display: flex; justify-content: space-evenly; gap: 12px; padding: 28px 12px; background: #191919; border-radius: 12px; }
-  .lamp { flex: 1; text-align: center; color: #b4b4b4; }
-  .lamp i { display: block; width: min(100%, 120px); aspect-ratio: 1; margin: 0 auto 10px; border-radius: 50%; background: #3a3a3a; }
-  [data-status="OK"] .ok, [data-status="UNKNOWN"] .unknown, [data-status="NG"] .ng { color: #fff; font-weight: 700; }
-  [data-status="OK"] .ok i { background: #22c55e; }
-  [data-status="UNKNOWN"] .unknown i { background: #fbb315; }
-  [data-status="NG"] .ng i { background: #ef3b3b; }
-  h2 { margin: 24px 0 4px; font-size: 36px; line-height: 1.2; }
-  [data-status="OK"] h2 { color: #15803d; }
-  [data-status="NG"] h2, [data-status="ERROR"] h2 { color: #b42318; }
-  [data-status="UNKNOWN"] h2 { color: #b45309; }
-  p { margin: 0 0 20px; }
-  dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; padding-top: 16px; border-top: 1px solid #e3e5e8; font-size: 14px; }
-  dt { color: #666; }
+  body {
+    margin: 0; min-height: 100vh; padding: 20px; display: flex; justify-content: center; align-items: flex-start;
+    background: var(--bg); color: var(--text); font: 15px/1.5 "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  }
+  main { width: min(100%, 860px); display: grid; gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
+  header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+  h1 { margin: 0; font-size: 19px; display: flex; align-items: center; gap: 8px; }
+  .badge { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: #0f172a; border: 1px solid var(--border); color: var(--muted); }
+  .badge.live { color: var(--ok); border-color: rgba(34,197,94,.4); }
+  .badge.stop { color: var(--ng); border-color: rgba(239,68,68,.5); font-weight: 700; }
+
+  /* 신호등 + 상태 배너 */
+  .top-grid { display: grid; grid-template-columns: 240px 1fr; gap: 16px; align-items: stretch; }
+  @media (max-width: 680px) { .top-grid { grid-template-columns: 1fr; } }
+  .lamps {
+    display: flex; justify-content: space-evenly; align-items: center; gap: 10px;
+    padding: 20px 12px; background: #0b1120; border-radius: 12px; border: 1px solid var(--border);
+  }
+  .lamp { text-align: center; color: #64748b; font-size: 13px; }
+  .lamp i {
+    display: block; width: 58px; height: 58px; margin: 0 auto 8px; border-radius: 50%;
+    background: #1e293b; border: 2px solid #334155; transition: all .2s;
+  }
+  [data-status="OK"] .ok { color: #fff; font-weight: 700; }
+  [data-status="OK"] .ok i { background: var(--ok); box-shadow: 0 0 24px rgba(34,197,94,.75); border-color: #86efac; }
+  [data-status="UNKNOWN"] .unknown { color: #fff; font-weight: 700; }
+  [data-status="UNKNOWN"] .unknown i { background: var(--warn); box-shadow: 0 0 24px rgba(245,158,11,.75); border-color: #fde68a; }
+  [data-status="NG"] .ng, [data-status="ESTOP"] .ng, [data-status="HAND"] .ng { color: #fff; font-weight: 700; }
+  [data-status="NG"] .ng i, [data-status="ESTOP"] .ng i, [data-status="HAND"] .ng i {
+    background: var(--ng); box-shadow: 0 0 26px rgba(239,68,68,.9); border-color: #fca5a5; animation: blink .7s infinite alternate;
+  }
+  @keyframes blink { from { opacity: 1; } to { opacity: .45; } }
+
+  .status-box { display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+  .status-box h2 { margin: 0; font-size: 32px; line-height: 1.2; }
+  [data-status="OK"] .status-box h2 { color: var(--ok); }
+  [data-status="UNKNOWN"] .status-box h2 { color: var(--warn); }
+  [data-status="NG"] .status-box h2, [data-status="ERROR"] .status-box h2,
+  [data-status="ESTOP"] .status-box h2, [data-status="HAND"] .status-box h2 { color: var(--ng); }
+  .status-box p { margin: 0; color: #cbd5e1; font-size: 15px; }
+  .alert-banner {
+    display: none; margin-top: 6px; padding: 10px 14px; border-radius: 10px;
+    background: rgba(239,68,68,.16); border: 1px solid rgba(239,68,68,.55); color: #fecaca; font-weight: 700; font-size: 14px;
+  }
+  .alert-banner.show { display: block; }
+
+  /* 컨베이어 벨트 시뮬레이터 */
+  .belt-wrap {
+    position: relative; overflow: hidden; height: 92px; border-radius: 12px;
+    background: #0b1120; border: 1px solid var(--border); display: flex; align-items: center;
+  }
+  .belt-track {
+    position: absolute; bottom: 0; left: 0; right: 0; height: 22px;
+    background: repeating-linear-gradient(90deg, #334155 0 22px, #1e293b 22px 44px);
+    background-size: 44px 22px;
+  }
+  .belt-wrap.running .belt-track { animation: moveBelt 0.8s linear infinite; }
+  .belt-wrap.slow .belt-track { animation: moveBelt 2.4s linear infinite; }
+  @keyframes moveBelt { from { background-position-x: 0; } to { background-position-x: 44px; } }
+  .cabbage-row {
+    position: relative; z-index: 2; display: flex; gap: 96px; padding-left: 24px;
+    font-size: 34px; user-select: none;
+  }
+  .belt-wrap.running .cabbage-row { animation: moveItems 4.5s linear infinite; }
+  .belt-wrap.slow .cabbage-row { animation: moveItems 11s linear infinite; }
+  @keyframes moveItems { from { transform: translateX(0); } to { transform: translateX(-260px); } }
+  .belt-overlay {
+    position: absolute; inset: 0; z-index: 3; display: none; align-items: center; justify-content: center;
+    background: rgba(127, 29, 29, 0.72); color: #fff; font-size: 20px; font-weight: 800; letter-spacing: .5px;
+  }
+  .belt-wrap.stopped .belt-overlay { display: flex; }
+
+  /* 제어 · 시나리오 버튼 */
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; }
+  button {
+    cursor: pointer; border: 1px solid var(--border); border-radius: 10px; padding: 9px 14px;
+    background: #0f172a; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; transition: .15s;
+  }
+  button:hover { border-color: #64748b; background: #172554; }
+  button.danger { background: rgba(239,68,68,.18); border-color: rgba(239,68,68,.55); color: #fecaca; }
+  button.danger:hover { background: rgba(239,68,68,.32); }
+  button.primary { background: rgba(34,197,94,.2); border-color: rgba(34,197,94,.55); color: #bbf7d0; }
+  button.primary:hover { background: rgba(34,197,94,.35); }
+
+  /* 메타 & 통계 & 로그 */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  @media (max-width: 600px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+  .stat { background: #0b1120; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+  .stat span { display: block; font-size: 12px; color: var(--muted); }
+  .stat strong { font-size: 22px; }
+  .bottom-grid { display: grid; grid-template-columns: 1fr 1.2fr; gap: 16px; }
+  @media (max-width: 680px) { .bottom-grid { grid-template-columns: 1fr; } }
+  dl { display: grid; grid-template-columns: 82px 1fr; gap: 6px 12px; margin: 0; font-size: 13px; }
+  dt { color: var(--muted); }
   dd { margin: 0; overflow-wrap: anywhere; }
+  .log {
+    margin: 0; padding: 0; list-style: none; max-height: 150px; overflow-y: auto;
+    font-size: 12.5px; color: #cbd5e1; display: grid; gap: 4px;
+  }
+  .log li { padding: 4px 8px; border-radius: 6px; background: #0b1120; }
+  .log li.ng { color: #fca5a5; }
+  .log li.ok { color: #86efac; }
 </style>
 </head>
 <body>
 <main id="panel" data-status="START">
-  <h1>검사 신호등</h1>
-  <div class="lamps">
-    <div class="lamp ok"><i></i>정상</div>
-    <div class="lamp unknown"><i></i>판정보류</div>
-    <div class="lamp ng"><i></i>불량</div>
-  </div>
-  <h2 id="title" aria-live="polite">연결 중</h2>
-  <p id="detail"></p>
-  <dl>
-    <dt>장치</dt><dd id="device"></dd>
-    <dt>검사 접수</dt><dd id="created"></dd>
-    <dt>작업 ID</dt><dd id="job"></dd>
-  </dl>
+  <section class="card">
+    <header>
+      <h1>🥬 김치워리어 컨베이어 관제 신호등 (Raspberry Pi)</h1>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <span id="beltBadge" class="badge">벨트 대기</span>
+        <button id="soundBtn" type="button" title="경고음 켜기/끄기">🔊 경고음 ON</button>
+      </div>
+    </header>
+
+    <div class="top-grid" style="margin-top:14px;">
+      <div class="lamps">
+        <div class="lamp ok"><i></i>정상</div>
+        <div class="lamp unknown"><i></i>보류</div>
+        <div class="lamp ng"><i></i>정지/불량</div>
+      </div>
+      <div class="status-box">
+        <h2 id="title" aria-live="polite">연결 중</h2>
+        <p id="detail">Django 검사 서버 응답을 기다리고 있습니다.</p>
+        <div id="streakAlert" class="alert-banner">🚨 연속 불량 3건 감지 — 원료/설비 점검이 필요합니다!</div>
+      </div>
+    </div>
+
+    <div id="belt" class="belt-wrap" style="margin-top:16px;">
+      <div class="cabbage-row">
+        <span>🥬</span><span>🥬</span><span>🥬</span><span>🥬</span><span>🥬</span><span>🥬</span>
+      </div>
+      <div class="belt-track"></div>
+      <div id="beltOverlay" class="belt-overlay">⛔ 컨베이어 정지됨 — 확인 후 [재가동]을 누르세요</div>
+    </div>
+
+    <div class="controls" style="margin-top:14px;">
+      <button id="btnReset" class="primary" type="button">▶ 컨베이어 재가동 (R)</button>
+      <button id="btnHand" class="danger" type="button">🖐️ 손 근접 안전정지 (H)</button>
+      <button id="btnEstop" class="danger" type="button">🛑 비상정지 E-STOP (Space)</button>
+      <button id="btnSimNg" type="button">🧪 NG 정지 시뮬레이션 (N)</button>
+    </div>
+  </section>
+
+  <section class="stats">
+    <div class="stat"><span>누적 검사</span><strong id="stTotal">0</strong></div>
+    <div class="stat"><span>정상 (OK)</span><strong id="stOk" style="color:var(--ok)">0</strong></div>
+    <div class="stat"><span>불량 (NG)</span><strong id="stNg" style="color:var(--ng)">0</strong></div>
+    <div class="stat"><span>라인 정지 횟수</span><strong id="stStops" style="color:var(--warn)">0</strong></div>
+  </section>
+
+  <section class="bottom-grid">
+    <div class="card">
+      <h1 style="font-size:15px;margin-bottom:12px;">최신 검사 정보</h1>
+      <dl>
+        <dt>장치</dt><dd id="device">-</dd>
+        <dt>검사 접수</dt><dd id="created">-</dd>
+        <dt>작업 ID</dt><dd id="job">-</dd>
+        <dt>벨트 상태</dt><dd id="beltState">대기</dd>
+      </dl>
+    </div>
+    <div class="card">
+      <h1 style="font-size:15px;margin-bottom:10px;">실시간 이벤트 로그</h1>
+      <ul id="eventLog" class="log"><li>시스템 시작 — 서버 폴링 대기 중</li></ul>
+    </div>
+  </section>
 </main>
 <script>
 const TITLES = {
   START: "연결 중", WAITING: "검사 대기", RUNNING: "검사 중",
-  OK: "정상 (OK)", NG: "불량 (NG)", UNKNOWN: "판정보류", ERROR: "오류",
+  OK: "정상 (OK)", NG: "불량 (NG) · 정지", UNKNOWN: "판정보류 · 감속",
+  ERROR: "통신 오류 · 안전정지", HAND: "손 근접 감지 · 비상정지", ESTOP: "비상 정지 (E-STOP)",
 };
-const setText = (id, value) => { document.getElementById(id).textContent = value || "-"; };
+const $ = (id) => document.getElementById(id);
+const setText = (id, v) => { $(id).textContent = v || "-"; };
 
-function draw(state) {
-  document.getElementById("panel").dataset.status = state.status;   // 불 색은 CSS 가 이 값을 보고 바꾼다
-  setText("title", TITLES[state.status]);
-  setText("detail", state.detail);
-  setText("device", state.device_id);
-  setText("created", state.created_at && new Date(state.created_at).toLocaleString("ko-KR"));
-  setText("job", state.job_id);
+let soundOn = true;
+let latchedStop = null;   // { status, reason } — 작업자가 [재가동] 누를 때까지 정지 유지
+let lastJobId = null;
+let counts = { total: 0, ok: 0, ng: 0, stops: 0, ngStreak: 0 };
+
+function beep(freq = 880, ms = 180) {
+  if (!soundOn) return;
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.type = "square"; osc.frequency.value = freq;
+    gain.gain.value = 0.08;
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(); setTimeout(() => { osc.stop(); ctx.close(); }, ms);
+  } catch {}
 }
+
+function addLog(msg, cls = "") {
+  const ul = $("eventLog");
+  const li = document.createElement("li");
+  if (cls) li.className = cls;
+  li.textContent = `[${new Date().toLocaleTimeString("ko-KR")}] ${msg}`;
+  ul.prepend(li);
+  while (ul.children.length > 20) ul.lastChild.remove();
+}
+
+function updateStats() {
+  setText("stTotal", String(counts.total));
+  setText("stOk", String(counts.ok));
+  setText("stNg", String(counts.ng));
+  setText("stStops", String(counts.stops));
+  $("streakAlert").classList.toggle("show", counts.ngStreak >= 3);
+}
+
+function setBelt(mode, overlayText = "") {
+  const belt = $("belt"), badge = $("beltBadge");
+  belt.className = "belt-wrap " + mode;
+  if (mode === "running") {
+    badge.className = "badge live"; badge.textContent = "● 벨트 정상 가동";
+    setText("beltState", "정상 가동 중");
+  } else if (mode === "slow") {
+    badge.className = "badge"; badge.textContent = "▲ 감속 / 확인 대기";
+    setText("beltState", "감속 운행 (관리자 확인)");
+  } else if (mode === "stopped") {
+    badge.className = "badge stop"; badge.textContent = "■ 컨베이어 정지";
+    $("beltOverlay").textContent = overlayText || "⛔ 컨베이어 정지됨 — 확인 후 [재가동]을 누르세요";
+    setText("beltState", "정지 (재가동 대기)");
+  } else {
+    badge.className = "badge"; badge.textContent = "벨트 대기";
+    setText("beltState", "대기");
+  }
+}
+
+function triggerStop(status, reason, overlay) {
+  if (!latchedStop || latchedStop.status !== status) {
+    counts.stops += 1;
+    updateStats();
+    beep(status === "HAND" || status === "ESTOP" ? 1100 : 660, 260);
+    addLog(`${TITLES[status]} — ${reason}`, "ng");
+  }
+  latchedStop = { status, reason, overlay };
+  renderEffective({ status, detail: reason });
+}
+
+function renderEffective(serverState) {
+  const eff = latchedStop
+    ? { ...serverState, status: latchedStop.status, detail: latchedStop.reason }
+    : serverState;
+
+  $("panel").dataset.status = eff.status;
+  setText("title", TITLES[eff.status] || eff.status);
+  setText("detail", eff.detail);
+  if (serverState.device_id !== undefined) setText("device", serverState.device_id);
+  if (serverState.created_at !== undefined) {
+    setText("created", serverState.created_at && new Date(serverState.created_at).toLocaleString("ko-KR"));
+  }
+  if (serverState.job_id !== undefined) setText("job", serverState.job_id);
+
+  if (latchedStop) {
+    setBelt("stopped", latchedStop.overlay);
+  } else if (eff.status === "OK" || eff.status === "RUNNING") {
+    setBelt("running");
+  } else if (eff.status === "UNKNOWN") {
+    setBelt("slow");
+  } else if (eff.status === "ERROR") {
+    setBelt("stopped", "⚠️ 서버 통신 두절 — Fail-Safe 자동 정지");
+  } else {
+    setBelt("");
+  }
+}
+
+function onServerState(state) {
+  // 새 완료 작업 집계
+  if (state.job_id && state.job_id !== lastJobId && (state.status === "OK" || state.status === "NG" || state.status === "UNKNOWN")) {
+    lastJobId = state.job_id;
+    counts.total += 1;
+    if (state.status === "OK") {
+      counts.ok += 1; counts.ngStreak = 0;
+      addLog(`정상(OK) job=${state.job_id.slice(0, 8)} → 통과`, "ok");
+    } else if (state.status === "NG") {
+      counts.ng += 1; counts.ngStreak += 1;
+      triggerStop("NG", state.detail || "이물을 찾았습니다. 제거 후 재가동하세요.", "⛔ 이물 검출(NG) — 컨베이어 자동 정지!");
+    } else {
+      counts.ngStreak = 0;
+      addLog(`판정보류(UNKNOWN) job=${state.job_id.slice(0, 8)} → 감속 확인`);
+    }
+    updateStats();
+  }
+  renderEffective(state);
+}
+
+$("soundBtn").onclick = () => {
+  soundOn = !soundOn;
+  $("soundBtn").textContent = soundOn ? "🔊 경고음 ON" : "🔇 경고음 OFF";
+};
+$("btnReset").onclick = () => {
+  if (latchedStop) {
+    latchedStop = null;
+    addLog("작업자 확인 완료 → 컨베이어 재가동 (RESET)", "ok");
+    beep(520, 100);
+    renderEffective({ status: "OK", detail: "컨베이어가 정상 재가동되었습니다." });
+  }
+};
+$("btnHand").onclick = () => triggerStop("HAND", "작업자 손 근접 감지 (안전거리 30cm 미만) — 즉시 정지!", "🖐️ 작업자 손 근접 감지 — 안전 비상정지!");
+$("btnEstop").onclick = () => triggerStop("ESTOP", "작업자가 비상정지(E-STOP) 버튼을 눌렀습니다.", "🛑 비상 정지 (E-STOP) 활성화");
+$("btnSimNg").onclick = () => {
+  counts.total += 1; counts.ng += 1; counts.ngStreak += 1; updateStats();
+  triggerStop("NG", "[시뮬레이션] 배추 이물 검출(NG) — 컨베이어 자동 정지", "⛔ [시뮬레이션] 이물 검출 — 컨베이어 정지!");
+};
+
+window.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT") return;
+  const k = e.key.toLowerCase();
+  if (k === "r") $("btnReset").click();
+  else if (k === "h") $("btnHand").click();
+  else if (e.code === "Space") { e.preventDefault(); $("btnEstop").click(); }
+  else if (k === "n") $("btnSimNg").click();
+});
 
 async function poll() {
   try {
     const res = await fetch("/api/status", { cache: "no-store", signal: AbortSignal.timeout(3000) });
     if (!res.ok) throw new Error();
-    draw(await res.json());
+    onServerState(await res.json());
   } catch {
-    draw({ status: "ERROR", detail: "신호등 프로그램에 연결하지 못했습니다." });
+    renderEffective({ status: "ERROR", detail: "신호등 프로그램 또는 서버에 연결하지 못했습니다." });
   }
   setTimeout(poll, 1000);
 }
