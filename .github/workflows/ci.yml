@@ -48,6 +48,7 @@ jobs:
           sparse-checkout: |
             ai-server
             ai/subject8/configs
+            ai/subject8/models/final
             ai/subject8/scripts
             ai/subject8/src
             ai/subject8/tests
