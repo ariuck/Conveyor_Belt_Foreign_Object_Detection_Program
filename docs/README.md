@@ -54,7 +54,7 @@
 | [step06_physical_erd.svg](images/step06_physical_erd.svg) | 물리 ERD v1.1 |
 | [step06_physical_erd_v11.svg](images/step06_physical_erd_v11.svg) | 물리 ERD v1.1 (제약 · 인덱스) |
 | [step06_1_table_spec.svg](images/step06_1_table_spec.svg) | 테이블 명세 v1.1 |
-| [edge/](images/edge/signal_light.png) | 웹 신호등 · 촬영 검사 화면 (11 보고서) |
+| [edge/](images/edge/conveyor_stop.png) | 컨베이어 화면 · 촬영 검사 화면 (11 보고서) |
 | [screen_flow_sketch.svg](images/screen_flow_sketch.svg) | 화면 연결 (`SCR-01~08`) |
 
 ## 핵심 기준 (DB 설계 v1.1)
