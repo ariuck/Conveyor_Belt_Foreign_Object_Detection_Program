@@ -10,12 +10,11 @@
 {% block content %}
 <!-- SCR-06 관리자 대시보드: 위에서 아래로 "품질은 괜찮은가 → 무엇을 확인할까 → 어디서 생겼나" 순서로 읽는다.
      숫자는 마지막 Data Mart 집계(D-01) 기준, 실패 작업 표만 운영 DB 실시간(D-08). -->
-<section class="dash-head">
+<section class="page-head">
   <div>
-    <h1 class="dash-title">품질 대시보드</h1>
+    <h1>품질 대시보드</h1>
     <p class="muted" id="dashboard-last-gen">집계 기준: -</p>
   </div>
-  <div class="spacer"></div>
   <button id="dashboard-refresh-btn" type="button" title="검사 결과를 다시 모아 숫자를 최신으로 만들어요">데이터 갱신</button>
 </section>
 
@@ -41,36 +40,38 @@
 
 <p class="msg" id="dashboard-message" role="status" aria-live="polite"></p>
 
-<!-- 1. 품질 요약: 불량률 하나를 크게, 나머지는 작은 타일 (D-03) -->
+<!-- 1. 품질 요약: 불량률을 먼저, 나머지 네 비율은 같은 면에서 견준다 (D-03) -->
 <section class="dash-summary" aria-label="품질 요약">
-  <article class="hero">
-    <div class="hero-label">불량률</div>
-    <div class="hero-value" id="dashboard-ng-rate">-</div>
-    <div class="muted" id="dashboard-total">검사 -건</div>
+  <article class="rate">
+    <h2>불량률</h2>
+    <div class="rate-line">
+      <div class="rate-value" id="dashboard-ng-rate">-</div>
+      <div class="muted" id="dashboard-total">검사 -건</div>
+    </div>
     <div class="mix" id="dashboard-mix" role="img" aria-label="판정 비율"></div>
     <ul class="mix-legend" id="dashboard-mix-legend"></ul>
     <p class="hint">불량률 = NG ÷ (OK + NG) · 판정보류는 계산에서 빼요</p>
   </article>
-  <div class="tiles">
-    <article class="tile">
-      <div class="tile-label">판정보류율</div>
-      <div class="tile-value" id="dashboard-unknown-rate">-</div>
-      <div class="tile-sub" id="dashboard-unknown-sub">-</div>
+  <div class="measures">
+    <article class="measure">
+      <h2>판정보류율</h2>
+      <div class="measure-value" id="dashboard-unknown-rate">-</div>
+      <p id="dashboard-unknown-sub">-</p>
     </article>
-    <article class="tile">
-      <div class="tile-label">작업 실패율</div>
-      <div class="tile-value" id="dashboard-fail-rate">-</div>
-      <div class="tile-sub" id="dashboard-fail-sub">-</div>
+    <article class="measure">
+      <h2>작업 실패율</h2>
+      <div class="measure-value" id="dashboard-fail-rate">-</div>
+      <p id="dashboard-fail-sub">-</p>
     </article>
-    <article class="tile">
-      <div class="tile-label">AI 평균 응답</div>
-      <div class="tile-value" id="dashboard-ai-ms">-</div>
-      <div class="tile-sub" id="dashboard-ai-sub">Django → AI 서버 왕복</div>
+    <article class="measure">
+      <h2>AI 평균 응답</h2>
+      <div class="measure-value" id="dashboard-ai-ms">-</div>
+      <p id="dashboard-ai-sub">Django → AI 서버 왕복</p>
     </article>
-    <article class="tile">
-      <div class="tile-label">NG 조치율</div>
-      <div class="tile-value" id="dashboard-action-rate">-</div>
-      <div class="tile-sub" id="dashboard-action-sub">NG 중 제거 · 재투입을 기록한 비율</div>
+    <article class="measure">
+      <h2>NG 조치율</h2>
+      <div class="measure-value" id="dashboard-action-rate">-</div>
+      <p id="dashboard-action-sub">NG 중 제거 · 재투입을 기록한 비율</p>
     </article>
   </div>
 </section>
@@ -121,20 +122,19 @@
 </section>
 
 <!-- 4. 실패 작업: 운영 DB 실시간 (D-08). 재시도는 판정 검토(R-03)에서 -->
-<article class="panel">
+<article class="panel dash-fail">
   <div class="panel-head">
     <div>
       <h2>최근 실패 작업 <span class="live">실시간</span></h2>
       <p class="sub">AI 서버 오류 · 시간 초과로 끝난 검사예요. 교대와 상관없이 기간 안의 실패를 모두 보여 주고, 재시도는 판정 검토에서 해요.</p>
     </div>
-    <div class="spacer"></div>
     <a class="link-btn" href="/review/">판정 검토로 이동</a>
   </div>
   <div class="table-wrap"><table id="dashboard-fail-table"></table></div>
   <div class="pager">
-    <button id="dashboard-fail-prev" type="button">이전</button>
     <span class="muted" id="dashboard-fail-info"></span>
-    <button id="dashboard-fail-next" type="button">다음</button>
+    <button id="dashboard-fail-prev" class="small" type="button">이전</button>
+    <button id="dashboard-fail-next" class="small" type="button">다음</button>
   </div>
 </article>
 {% endblock %}

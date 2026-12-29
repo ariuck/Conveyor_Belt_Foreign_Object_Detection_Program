@@ -2,96 +2,70 @@
    판정 색은 앱 전체와 같다: OK = --fill-ok(초록) · NG = --fill-ng(빨강) · 판정보류 = --fill-unknown(노랑).
    색만으로 구분하지 않도록 범례 · 글자 · 표를 항상 함께 둔다. */
 
-.visually-hidden {
-  position: absolute; width: 1px; height: 1px; overflow: hidden;
-  clip: rect(0 0 0 0); white-space: nowrap;
-}
+/* ── 조회 조건 ───────────────────────────────────── */
+.dash-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 16px; }
+.date-range { display: inline-flex; align-items: center; gap: 8px; }
+.segmented { display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--radius); overflow: hidden; background: var(--surface-1); }
+.segmented button { min-height: 38px; border: 0; border-left: 1px solid var(--border); border-radius: 0; background: none; font-weight: 500; }
+.segmented button:first-child { border-left: 0; }
+.segmented button:hover { background: var(--surface-0); }
+.segmented button[aria-pressed="true"] { background: var(--action); color: #fff; font-weight: 700; }
+.segmented button:focus-visible { outline-offset: -4px; }
+.segmented button[aria-pressed="true"]:focus-visible { outline-color: #fff; }
 
-/* ── 머리 · 조회 조건 ───────────────────────────── */
-.dash-head { display: flex; align-items: flex-end; gap: 12px; margin: 4px 0 16px; }
-#dashboard-refresh-btn { white-space: nowrap; flex-shrink: 0; }
-.dash-title { font-size: 24px; font-weight: 700; margin: 0 0 2px; letter-spacing: -0.01em; }
-
-.dash-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-bottom: 4px; }
-.date-range { display: inline-flex; align-items: center; gap: 6px; }
-
-.segmented {
-  display: inline-flex; padding: 2px; gap: 2px;
-  background: var(--surface-0); border: 1px solid var(--border); border-radius: 8px;
-}
-.segmented button {
-  border: 0; background: transparent; border-radius: 6px; padding: 5px 12px; color: var(--text-secondary);
-}
-.segmented button:hover { color: var(--text-primary); }
-.segmented button[aria-pressed="true"] {
-  background: var(--surface-1); color: var(--text-primary); font-weight: 600;
-  box-shadow: 0 1px 2px rgba(11, 11, 11, 0.12);
-}
-
-/* ── 1. 품질 요약 ───────────────────────────────── */
-.dash-summary {
-  display: grid; gap: 12px; margin-bottom: 12px;
-  grid-template-columns: minmax(280px, 5fr) 7fr;
-}
-@media (max-width: 860px) { .dash-summary { grid-template-columns: 1fr; } }
-
-.hero, .tile {
-  background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
-}
-.hero { padding: 20px 22px; }
-.hero-label, .tile-label { font-size: 13px; color: var(--text-secondary); font-weight: 600; }
-.hero-value { font-size: 44px; font-weight: 700; line-height: 1.1; margin: 4px 0 2px; letter-spacing: -0.02em; }
-
-.mix { display: flex; gap: 2px; height: 12px; margin: 16px 0 10px; border-radius: 4px; overflow: hidden; background: var(--surface-0); }
+/* ── 1. 품질 요약: 불량률이 먼저, 나머지 넷은 같은 면 안에서 줄로만 나눈다 ── */
+.dash-summary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); }
+.rate { padding: 24px; }
+.rate-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+.rate-value { font-size: 52px; font-weight: 700; line-height: 1.1; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
+.mix { display: flex; gap: 2px; height: 20px; margin: 18px 0 12px; border-radius: 2px; overflow: hidden; background: var(--surface-0); }
 .mix span { display: block; height: 100%; min-width: 3px; }
-.mix-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; }
-.mix-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.mix-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 14px; }
+.mix-legend li { display: inline-flex; align-items: center; gap: 7px; }
 .mix-legend b { font-variant-numeric: tabular-nums; }
-.swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
-.hint { margin: 12px 0 0; font-size: 12px; color: var(--text-secondary); }
+.swatch { width: 12px; height: 12px; border-radius: 2px; display: inline-block; }
+.hint { margin-top: 14px; font-size: 13px; color: var(--text-secondary); }
 
-.tiles { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.tile { padding: 14px 16px; display: flex; flex-direction: column; justify-content: space-between; min-height: 104px; }
-.tile-value { font-size: 26px; font-weight: 700; margin: 2px 0; }
-.tile-sub { font-size: 12px; color: var(--text-secondary); }
+.measures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-left: 1px solid var(--border); }
+.measure { padding: 20px 24px; }
+.measure:nth-child(even) { border-left: 1px solid var(--border); }
+.measure:nth-child(n + 3) { border-top: 1px solid var(--border); }
+.measure h2 { font-size: 14px; font-weight: 600; color: var(--text-secondary); }
+.measure-value { margin: 2px 0; font-size: 26px; font-weight: 700; line-height: 1.3; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.measure p { font-size: 13px; color: var(--text-secondary); }
 
 /* ── 2. 확인할 일 ───────────────────────────────── */
-.attention {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;
-  padding: 12px 16px; margin-bottom: 16px; border-radius: 12px;
-  border: 1px solid var(--border); background: var(--surface-1); font-size: 14px;
-}
+.attention { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin: 16px 0; padding: 12px 24px; border-radius: var(--radius); background: var(--surface-1); border: 1px solid var(--border); }
 .attention:empty { display: none; }
-.attention.todo { border-color: #f5c56b; background: #fffaeb; }
-.attention .icon { font-weight: 700; }
-.attention .item b { font-variant-numeric: tabular-nums; }
+.attention.todo { background: var(--hold-bg); border-color: #dfb23a; color: #3b2600; }
+.attention.todo .muted { color: #5c3b00; }
+.attention .item b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.attention .icon { width: 20px; height: 20px; }
 
-/* ── 3. 차트 패널 ───────────────────────────────── */
-.dash-grid { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 16px; }
-.dash-grid .panel { margin-bottom: 0; min-width: 0; }
+/* ── 3. 차트 ─────────────────────────────────────── */
+.dash-grid { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 16px 0; }
+.dash-grid .panel { margin: 0; }
 .dash-grid .panel.wide { grid-column: 1 / -1; }   /* 날짜별 추이 · 홀수일 때 마지막 패널 (dashboard.js balanceGrid) */
-@media (max-width: 960px) { .dash-grid { grid-template-columns: 1fr; } }
-.panel h2 { margin-bottom: 2px; }
-.panel .sub { margin: 0 0 12px; font-size: 12px; color: var(--text-secondary); }
-.panel-head { display: flex; align-items: flex-start; gap: 12px; }
-
+.panel .sub { margin: 2px 0 14px; font-size: 14px; color: var(--text-secondary); max-width: 72ch; }
+.dash-grid .panel > h2, .dash-fail h2 { margin-bottom: 0; }
 .chart { position: relative; }          /* 높이는 dashboard.js 가 막대 수에 맞춰 정한다 */
-.empty { display: none; margin: 8px 0 12px; padding: 20px 12px; text-align: center; color: var(--text-secondary);
-         background: var(--surface-0); border-radius: 8px; font-size: 13px; }
-
-details { margin-top: 8px; }
-summary { color: var(--text-secondary); cursor: pointer; font-size: 12px; }
+.empty { display: none; padding: 20px 0; color: var(--text-secondary); }
+details { margin-top: 10px; }
+summary { width: max-content; color: var(--text-secondary); cursor: pointer; font-size: 14px; }
+summary:hover { color: var(--text-primary); }
 td.num, th.num { text-align: right; }
-td.msgcell { white-space: normal; max-width: 420px; }
-.retry-open { color: var(--text-primary); font-weight: 600; }
+td.msgcell { max-width: 420px; }
+.retry-open { color: var(--ng); font-weight: 700; }
+.live { margin-left: 6px; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
 
-.live {
-  display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; vertical-align: 2px;
-  font-size: 11px; font-weight: 700; color: var(--accent); background: #eff6ff;
+@media (max-width: 960px) {
+  .dash-summary, .dash-grid { grid-template-columns: minmax(0, 1fr); }
+  .measures { border-left: 0; border-top: 1px solid var(--border); }
 }
-.link-btn {
-  display: inline-block; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border);
-  color: var(--text-primary); text-decoration: none; font-size: 13px; white-space: nowrap;
+@media (max-width: 560px) {
+  .segmented { width: 100%; }
+  .segmented button { flex: 1; padding: 0 6px; }
+  .date-range { width: 100%; } .date-range input { flex: 1; min-width: 0; }
+  .rate, .measure { padding: 16px; }
+  .attention { padding: 12px 16px; }
 }
-.link-btn:hover { background: var(--surface-0); }
-.pager { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 8px; }

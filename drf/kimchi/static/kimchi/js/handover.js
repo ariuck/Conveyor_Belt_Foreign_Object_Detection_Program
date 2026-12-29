@@ -47,7 +47,7 @@ function issueStatusCell(it) {
   label.textContent = it.status === "REVIEWED" ? "검토 완료 → " : "재시도 → ";
   const badge = document.createElement("span");
   badge.className = `badge ${it.result || ""}`;
-  badge.textContent = it.result || "-";
+  badge.textContent = decisionText(it.result) || "-";
   td.append(label, badge);
   if (it.handled_by) {
     const who = document.createElement("div");
@@ -125,7 +125,7 @@ async function loadHandover(preserveMsg = false) {
     } else {
       issues.forEach((it) => {
         const tr = document.createElement("tr");
-        [it.time, it.type, it.device_id, it.message].forEach((v) => {
+        [it.time, it.type === "FAILED" ? "작업 실패" : decisionText(it.type), it.device_id, it.message].forEach((v) => {
           const td = document.createElement("td");
           td.textContent = v;
           tr.appendChild(td);

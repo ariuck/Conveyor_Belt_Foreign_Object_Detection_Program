@@ -7,7 +7,7 @@ let currentEvent = null;
  * 캔버스를 사진 비율로 맞추면 그대로 곱해 쓸 수 있다. */
 const CANVAS_WIDTH = 1040;            // 화면 표시 폭(약 520px)의 2배로 그려 사진이 흐리지 않게 한다
 const CANVAS_EMPTY_HEIGHT = 640;
-const CANVAS_FONT = "26px sans-serif";
+const CANVAS_FONT = `600 26px ${getComputedStyle(document.body).fontFamily}`;
 let canvasSeq = 0;                    // 사진을 받는 동안 다른 검사를 누르면 늦게 온 사진을 버린다
 let lastImage = { eventId: null, img: null };   // 같은 검사를 다시 그릴 때(NG 조치 등) 사진을 또 받지 않는다
 
@@ -30,7 +30,7 @@ function drawBackground(canvas, img) {
   if (img) {
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
   } else {
-    ctx.fillStyle = "#1e293b";
+    ctx.fillStyle = "#1b2a26";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
   return ctx;
@@ -84,13 +84,13 @@ function drawDetections(ctx, detections) {
     ].map(([x, y]) => labelRect(ctx, text, x, y));
     const spot = spots.find((r) => !taken.some((t) => overlaps(r, t))) || spots[0];
     taken.push(spot);
-    drawLabel(ctx, text, spot.x, spot.y, isNg ? "#b91c1c" : "#b45309");
+    drawLabel(ctx, text, spot.x, spot.y, isNg ? "#bf281d" : "#714600");
   });
 
   // 상자는 마지막에 그려서 빈자리가 없을 때도 글자표에 가려지지 않게 한다
   items.forEach(({ box, isNg }) => {
     ctx.save();
-    ctx.strokeStyle = isNg ? "#ef4444" : "#f59e0b";
+    ctx.strokeStyle = isNg ? "#e23a2c" : "#f0b400";
     ctx.lineWidth = 4;
     if (!isNg) ctx.setLineDash([12, 8]);
     ctx.strokeRect(box.x, box.y, box.w, box.h);
@@ -103,14 +103,14 @@ async function renderCanvas(ev) {
   if (!canvas) return;
   const seq = ++canvasSeq;
   if (!ev) {
-    drawLabel(drawBackground(canvas, null), "검사 결과가 표시됩니다.", 24, 24, "#334155");
+    drawLabel(drawBackground(canvas, null), "검사 결과가 표시됩니다.", 24, 24, "#3a4f49");
     return;
   }
 
   let img = lastImage.eventId === ev.event_id ? lastImage.img : null;
   let notice = "";
   if (!img) {
-    drawLabel(drawBackground(canvas, null), "검사 사진을 불러오는 중...", 24, 24, "#334155");
+    drawLabel(drawBackground(canvas, null), "검사 사진을 불러오는 중...", 24, 24, "#3a4f49");
     try {
       const blob = await apiFetch(`/api/v1/events/${encodeURIComponent(ev.event_id)}/image/`, { asBlob: true });
       img = await loadImage(blob);
@@ -122,7 +122,7 @@ async function renderCanvas(ev) {
   }
   const ctx = drawBackground(canvas, img);
   drawDetections(ctx, ev.detections || []);
-  if (notice) drawLabel(ctx, notice, 24, ctx.canvas.height - 60, "#334155");
+  if (notice) drawLabel(ctx, notice, 24, ctx.canvas.height - 60, "#3a4f49");
 }
 
 // 파일을 고르면 검사 전에 사진을 먼저 보여 준다. 이전 검사 결과가 새 사진의 결과로 보이지 않게 함께 비운다
@@ -138,7 +138,37 @@ async function previewSelectedFile(file) {
     text = err.message;
   }
   if (seq !== canvasSeq) return;
-  drawLabel(drawBackground(canvas, img), text, 24, 24, "#334155");
+  drawLabel(drawBackground(canvas, img), text, 24, 24, "#3a4f49");
+}
+
+/* ── 판정 띠 ──
+ * 최근 검사 한 건을 한 칸으로 그린다. 왼쪽이 오래된 검사, 오른쪽 끝이 방금 한 검사.
+ * 불량이 이어지는지, 한 번뿐인지를 표를 읽지 않고 알 수 있다. */
+const ACTION_KO = { REMOVED: "제거", REINSERTED: "재투입" };
+
+function renderStrip(events) {
+  const strip = document.getElementById("recent-strip");
+  const ordered = [...events].reverse();
+  strip.replaceChildren(...ordered.map((ev) => {
+    const dec = ev.effective_decision || ev.decision;
+    const cell = document.createElement("button");
+    cell.type = "button";
+    cell.className = dec;
+    cell.dataset.eventId = ev.event_id;
+    cell.title = `${VERDICT_KO[dec] || dec} · ${ev.device_id} · ${formatKst(ev.captured_at)}`;
+    cell.setAttribute("aria-label", cell.title);
+    cell.addEventListener("click", () => renderEventDetail(ev));
+    return cell;
+  }));
+  document.getElementById("strip-from").textContent = ordered.length ? formatKst(ordered[0].captured_at) : "";
+  document.getElementById("strip-to").textContent = ordered.length > 1 ? formatKst(ordered[ordered.length - 1].captured_at) : "";
+  markStrip(currentEvent);
+}
+
+// 위에 보이는 검사가 띠에서 어느 칸인지 표시한다
+function markStrip(ev) {
+  document.querySelectorAll("#recent-strip button").forEach((cell) =>
+    cell.setAttribute("aria-pressed", String(Boolean(ev) && cell.dataset.eventId === ev.event_id)));
 }
 
 function renderEventDetail(ev) {
@@ -149,9 +179,15 @@ function renderEventDetail(ev) {
   card.textContent = "";
   list.textContent = "";
 
+  markStrip(ev);
+
   if (!ev) {
-    card.textContent = "검사 대기 중";
+    const idle = verdictBlock("검사 대기 중");
+    idle.className = "verdict idle";
+    idle.querySelector("span").remove();
+    card.appendChild(idle);
     const li = document.createElement("li");
+    li.className = "none";
     li.textContent = "검출 내역 없음";
     list.appendChild(li);
     ngBar.style.display = "none";
@@ -160,30 +196,25 @@ function renderEventDetail(ev) {
   }
 
   const dec = ev.effective_decision || ev.decision || "UNKNOWN";
-  const badge = document.createElement("span");
-  badge.className = `badge ${dec}`;
-  badge.textContent = dec === "OK" ? "정상 (OK)" : dec === "NG" ? "불량 (NG)" : "판정보류 (UNKNOWN)";
-  card.appendChild(badge);
-
-  const meta = document.createElement("div");
-  meta.className = "muted";
-  meta.style.marginTop = "8px";
-  meta.textContent = `결과 ID: ${ev.event_id} | 시간: ${formatKst(ev.captured_at)} | 조치: ${ev.action_type || "-"}`;
-  card.appendChild(meta);
+  card.append(
+    verdictBlock(dec),
+    factList([
+      ["촬영시각", formatKst(ev.captured_at)],
+      ["결과 ID", ev.event_id],
+      ...(ev.action_type ? [["NG 조치", ACTION_KO[ev.action_type] || ev.action_type]] : []),
+    ]),
+  );
 
   ngBar.style.display = dec === "NG" ? "flex" : "none";
 
   const dets = ev.detections || [];
   if (!dets.length) {
     const li = document.createElement("li");
+    li.className = "none";
     li.textContent = "검출된 이물 없음";
     list.appendChild(li);
   } else {
-    dets.forEach((d) => {
-      const li = document.createElement("li");
-      li.textContent = `${d.class_label_ko} (${(d.confidence * 100).toFixed(1)}%)`;
-      list.appendChild(li);
-    });
+    list.append(...dets.map(foundItem));
   }
   renderCanvas(ev);
 }
@@ -191,6 +222,7 @@ function renderEventDetail(ev) {
 function renderRecent(events) {
   const tbody = document.getElementById("recent-events-body");
   tbody.textContent = "";
+  renderStrip(events);
 
   let ok = 0, ng = 0, unk = 0;
   events.forEach((ev) => {
@@ -233,10 +265,11 @@ function renderRecent(events) {
       if (idx === 3) {
         const sp = document.createElement("span");
         sp.className = `badge ${dec}`;
-        sp.textContent = dec;
+        sp.textContent = decisionText(dec);
         td.appendChild(sp);
       } else {
         td.textContent = val;
+        if (idx === 0) td.className = "nowrap";
       }
       tr.appendChild(td);
     });
@@ -308,9 +341,11 @@ function updateDeviceStatusBar() {
   const dev = devices.find((d) => String(d.id) === sel.value);
   if (!dev) {
     bar.textContent = "담당 장치가 없습니다.";
+    bar.classList.remove("running");
     return;
   }
-  bar.textContent = `${dev.device_id} (${dev.line_name}) · ${dev.is_running ? "● 운전 중" : "정지"} · ${dev.is_active ? "사용 중" : "사용 중지"}`;
+  bar.classList.toggle("running", Boolean(dev.is_running));   // 앞의 동그라미: 운전 중이면 채우고, 정지면 비운다
+  bar.textContent = `${dev.is_running ? "운전 중" : "정지"} · ${dev.is_active ? "사용 중" : "사용 중지"}`;
 }
 
 async function loadInitial() {
