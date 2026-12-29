@@ -1,68 +1,204 @@
 # 11. Edge AI 및 장비 연동 보고서
 
 > **프로젝트명:** 배추 이물검출 AI 서빙 및 품질 분석 시스템 (3조 김치워리어)  
-> **현재 상태:** 소프트웨어 아키텍처 · 통신 인터페이스 설계 완료 / 실물 하드웨어(Jetson · Raspberry Pi · 컨베이어 벨트) 연동 측정은 **`⏳ 예정`**  
+> **현재 상태:** Jetson 배포 이미지 · 웹 신호등 · 카메라 촬영 프로그램 구현, PC 검증 완료 / 실물 Jetson · Raspberry Pi · 다흥 카메라 · 컨베이어 벨트는 **`⏳ 예정`**  
 > **작성 원칙 ([07_공통개발규약.md](07_공통개발규약.md)):** 실제 실행·측정하지 않은 항목은 완료로 표기하지 않고 `⏳ 예정`으로 구분합니다.
 
 ---
 
-## 1. 장비 구성 및 연결도 (목표 아키텍처)
+## 1. 장비 구성 및 연결도
 
-컨베이어 벨트와 다중 카메라 입력을 기준으로 **Jetson Orin Nano Super(Edge AI 추론)** · **Raspberry Pi(컨베이어/센서/LED 제어)** · **로컬 PC/서버(Django · PostgreSQL · Redis · Celery · Prometheus · Grafana)**를 분리 연결하는 구조입니다.
+장비마다 한 가지 일만 맡깁니다. Jetson 은 추론만, Raspberry Pi 는 결과 표시만 하고, 판정과 저장은 PC 의 Django 가 합니다.
 
 ```mermaid
 flowchart LR
-    CAM["산업용/다중 카메라"] -->|"이미지 캡처"| DJ["Django · DRF<br/>(접수 · 판정 · DB)"]
-    DJ -->|"Redis · Celery"| WK["Celery Worker"]
-    WK -->|"HTTP POST /predict"| JET["Jetson Orin Nano Super<br/>(FastAPI + YOLO11s)"]
-    JET -->|"detections + quality JSON"| WK
-    WK -->|"OK / NG / UNKNOWN 저장"| DB[(PostgreSQL)]
-    DJ -->|"판정 제어 신호"| RPI["Raspberry Pi<br/>(GPIO · LED · 릴레이)"]
-    RPI -->|"선별/정지 제어"| CONV["컨베이어 벨트"]
+    CAM["다흥 USB 카메라"] -->|"사진 한 장"| WIN["카메라 PC (Windows)<br/>edge/win_camera.py"]
+    WIN -->|"촬영 요청 조회 · JPEG 업로드"| DJ["PC · Django<br/>접수 · 판정 · 화면"]
+    DJ -->|"Redis"| WK["PC · Celery Worker"]
+    WK -->|"POST /predict"| JET["Jetson<br/>ai-server (ONNX)"]
+    JET -->|"검출 JSON"| WK
+    WK -->|"OK / NG / UNKNOWN 저장"| DB[("PostgreSQL")]
+    DB --- DJ
+    RPI["Raspberry Pi<br/>edge/signal_light.py"] -->|"1초마다 최근 결과 조회 (I-08)"| DJ
+    RPI --> WEB["웹 신호등<br/>녹색 · 황색 · 적색"]
 ```
 
-| 장비 / 노드 | 역할 | 통신 방식 | 현재 상태 |
+| 장비 | 역할 | 통신 방식 | 현재 상태 |
 | :--- | :--- | :--- | :---: |
-| **로컬 PC (Docker Compose)** | Django · Celery Worker · PostgreSQL · Redis · Prometheus · Grafana | HTTP REST / Redis / TCP | ✅ 실기동 검증 완료 |
-| **Jetson Orin Nano Super** | 동일 `ai-server`(FastAPI + YOLO11s) 추론 서버 Edge 배포 | HTTP (`POST /predict`, `GET /health`, `GET /metrics`) | ⏳ 실물 배포 예정 |
-| **Raspberry Pi** | 컨베이어 센서 입력 및 OK/NG/UNKNOWN 판정 결과 기반 LED · 릴레이 제어 | HTTP/MQTT → GPIO | ⏳ 실물 연동 예정 |
-| **카메라 · 컨베이어 벨트** | 배추 이송 및 연속 촬영 | USB/CSI/RTSP | ⏳ 시뮬레이터 대체 중 |
+| **PC (Docker Compose)** | Django · Celery Worker · PostgreSQL · Redis · 모니터링 | HTTP / Redis / TCP | ✅ 실기동 검증 완료 |
+| **Jetson Orin Nano Super** | AI 추론 서버 (`ai-server`, 2장) | HTTP `:8001` (사설 네트워크) | ✅ ARM64 이미지 검증 / ⏳ 실물 예정 |
+| **Raspberry Pi 4** | 최근 검사 결과를 웹 신호등으로 표시 (3장) | SSH 연결 안의 HTTP | ✅ PC 검증 / ⏳ 실물 예정 |
+| **카메라 PC (Windows)** | 촬영 요청을 받아 사진을 찍어 올림 (2-4) | USB → HTTP | ✅ 모의 카메라 검증 / ⏳ 실물 예정 |
+| **컨베이어 벨트** | 배추 이송 및 연속 촬영 | — | ⏳ 예정 |
+
+작업자 이상 동작으로 컨베이어를 멈추는 릴레이 제어는 [13](13_스마트팩토리확장계획서.md) 계획이며 이 구성에 들어 있지 않습니다.
 
 ---
 
-## 2. Jetson AI 추론 계획 및 점검 항목
+## 2. Jetson AI 추론
 
-- **코드 호환성:** 현재 `ai-server/main.py`는 환경변수(`AI_WEIGHT_PATH`, `AI_IMGSZ`, `AI_CONF`)와 표준 HTTP 인터페이스(`/predict`, `/health`, `/metrics`)로 분리되어 있어, Django 쪽은 **`AI_SERVER_URL=http://<jetson-ip>:8001` 변경만으로** Jetson 추론 서버로 즉시 전환 가능합니다.
-- **Jetson 이 받을 요청 · 돌려줄 JSON 검증 (✅ PC Docker 검증):** 같은 `ai-server` 이미지에 `F-01 POST /predict` 를 Insomnia 로 보내 `200` · `detections` 7개 JSON 을 받았고, 같은 사진을 Django(`I-01` → Celery → AI 서버)로 보내 저장된 검출 7개가 값까지 같음을 확인했다 — [`06` 1-7](06_실행검증및연결도.md#1-7-ai-추론-데이터-전달-증빙--insomnia-화면-2026-12-15), 컬렉션 `E` 폴더의 `ai_url` 을 Jetson IP 로 바꾸면 실물에서 같은 확인을 반복한다.
+### 2-1. 실행 방식
 
-  ![F-01 predict JSON (PC Docker)](api_collection/images/02_f01_predict_json.png)
+Jetson 은 PC 와 CPU 종류가 달라(ARM64) PC 이미지를 그대로 쓸 수 없습니다. 같은 `ai-server` 코드로 Jetson 용 이미지([`Dockerfile.jetson`](../deploy/Dockerfile.jetson))를 따로 만듭니다.
 
-- **실물 연동 시 측정 예정 항목 (`⏳ 예정`):**
-  - JetPack 버전 · CUDA/TensorRT 변환(`best.pt` → `ONNX` / `.engine` FP16) 적용 여부
-  - 해상도별(`1280` vs `2240`) Jetson 추론 시간(ms) 및 FPS, GPU/메모리 사용량 비교
+| 항목 | PC · EC2 | Jetson | 이렇게 정한 이유 |
+| :--- | :--- | :--- | :--- |
+| 모델 파일 | `final_best.pt` | 같은 모델을 변환한 `best.onnx` | PyTorch 없이 실행할 수 있다 |
+| 추론 실행기 | PyTorch | ONNX Runtime (CPU) | Jetson 의 남은 디스크가 적어 작은 이미지가 필요하다 |
+| 이미지 크기 (압축 전) | 약 1.8GB | **약 0.48GB** | — |
+| 요청 · 응답 형식 | `F-01` · `F-02` | 같음 | Django 를 고치지 않고 주소만 바꾼다 |
+
+`AI_WEIGHT_PATH` 가 `.onnx` 로 끝나면 ONNX 로 추론합니다([`onnx_detector.py`](../ai-server/onnx_detector.py)). 지금 무엇으로 추론하는지는 `/health` 의 `runtime` 으로 확인합니다. Jetson GPU(TensorRT) 사용은 `⏳ 예정` 입니다.
+
+### 2-2. 변환 전후 비교 (2026-12-29, PC)
+
+| 항목 | 결과 |
+| :--- | :--- |
+| 판정 (Test 사진 82장, 4848×2704) | ✅ 82장 모두 같음 |
+| 검출 개수 | ✅ 422개 = 422개 |
+| 확신도 최대 차이 | 0.0000027 |
+| 상자 위치 최대 차이 | 사진 크기의 0.029% |
+| 1장 추론 시간 (PC CPU, 11장 중앙값) | PyTorch 449ms · ONNX 441ms |
+| 추론 중 최대 메모리 (컨테이너, 1600×900 사진) | 약 1.0GB (제한 2.5GB) |
+
+- 82장이 모두 `NG` 라서 정상 사진의 판정은 이 비교에 들어 있지 않습니다.
+- PC 에서 잰 시간이며 Jetson 속도가 아닙니다. Jetson 은 `⏳ 예정` 입니다.
+- ARM64 이미지는 PC 의 흉내 환경에서 실행해 PC 와 같은 결과(시험 그림 확신도 0.919)를 확인했습니다.
+
+### 2-3. 배포와 연결
+
+이미지 만들기 · 전송 · 되돌리기는 EC2 와 같은 스크립트를 씁니다. 순서와 준비물은 [12](12_서비스배포및운영보고서.md) 2-6 에 있습니다. 배포한 뒤 PC 를 Jetson 에 연결합니다.
+
+1. PC 에서 Jetson 상태를 확인합니다. `"model_ready":true` 와 `"runtime":"onnx"` 가 보여야 합니다.
+
+   ```bash
+   curl http://<jetson-ip>:8001/health
+   ```
+
+2. 저장소 루트 `.env` 에 `AI_SERVER_URL=http://<jetson-ip>:8001` 을 적고 다시 켭니다. Kubernetes 는 `k8s-monitoring/01-config.yaml` 의 같은 값을 바꿉니다.
+
+   ```bash
+   docker compose up -d django worker
+   ```
+
+3. 검사를 1건 실행하고 **같은 검사 작업 ID** 가 Jetson 로그에 있는지 봅니다. `/health` 만으로는 추론을 Jetson 이 했다는 증거가 되지 않습니다.
+
+   ```bash
+   docker logs kimchi-ai --tail 20
+   ```
+
+AI 서버에는 로그인이 없습니다. 배포 스크립트는 사설 네트워크 주소로 접속한 장비에만 배포하며, 공유기에서 8001 번을 외부로 열지 않습니다.
+
+Jetson 지표를 Grafana 에서 보려면 `monitoring/prometheus.yml` 의 `jetson` 예시를 켭니다 (`⏳ 예정`).
+
+### 2-4. 카메라 촬영 검사
+
+검사 화면에서 `카메라 촬영 검사` 를 누르면 카메라 PC 가 한 장 찍어 올리고, 그 뒤는 파일 업로드 검사와 똑같이 처리됩니다. API 는 [`04` 2-1-1](04_API명세서.md) 에 있습니다.
+
+**준비 (카메라 PC)**
+
+1. 다흥 Galaxy SDK 를 설치하고, SDK 에 들어 있는 `gxipy` 폴더를 `edge/win_camera.py` 옆에 둡니다.
+2. `pip install -r edge/requirements.txt`
+3. 카메라용 계정을 가입 · 승인하고 관리 화면에서 담당 장치를 지정합니다.
+
+**실행**
+
+```bash
+python edge/win_camera.py --server http://127.0.0.1:8000 --device LINE1-CAM01 --user 카메라계정
+```
+
+카메라가 없으면 `--image 사진.jpg` 를 붙여 정해진 사진으로 연습할 수 있습니다. Compose 의 Django 는 같은 PC 에서만 접속되므로(`127.0.0.1`), 카메라 PC 가 따로 있으면 3-2 처럼 SSH 로 8000 번을 연결합니다.
+
+**확인 결과 (2026-12-29, 모의 카메라 + 실제 `exp050`)**
+
+| 상황 | 결과 |
+| :--- | :--- |
+| 버튼 → 촬영 → 추론 → 화면 표시 | ✅ 2.2초 (GPU PC, 동기 모드 1회), Redis · Worker 구성에서도 성공 |
+| 동시에 12번 요청 | ✅ 1건만 접수, 11건 `CAPTURE_IN_PROGRESS` |
+| 카메라 오류 · 프로그램 꺼짐 · 응답 없음 | ✅ 화면에 이유 표시, 검사는 만들지 않음 |
+| 다흥 카메라 실물 촬영 | ⏳ 예정 (코드는 작성, 실물 미확인) |
 
 ---
 
-## 3. Raspberry Pi 장비 제어 계획 (`⏳ 예정`)
+## 3. Raspberry Pi 결과 표시
 
-| AI 판정 결과 | 기대 장비 동작 (GPIO) | 예외 / 안전 처리 |
-| :---: | :--- | :--- |
-| `OK` | 녹색 LED 점등, 컨베이어 정상 통과 | — |
-| `NG` | 적색 LED 점등 + 경고음/분류기 동작, 작업자 `[제거]`/`[재투입]` 기록 대기 | 통신 실패 시 안전 정지 |
-| `UNKNOWN` | 황색 LED 점등, 관리자 판정 검토(`SCR-08`) 큐 적재 | 조명·초점 불량 알림 |
-| `FAILED` | 오류 표시, 작업 재시도(`R-03`) 대기 | `OK`/`NG` 오판정 금지 |
+[`edge/signal_light.py`](../edge/signal_light.py) 가 1초마다 장치의 최근 검사를 조회해(`I-08`) 웹 신호등으로 보여 줍니다. 실제 LED · 릴레이(GPIO)는 쓰지 않습니다. Python 기본 기능만 쓰므로 Raspberry Pi 에 추가로 설치할 것이 없습니다.
+
+![웹 신호등 — 정상 · 판정보류 · 불량](images/edge/signal_light.png)
+
+### 3-1. 표시 규칙
+
+| 검사 상태 | 불 | 이유 · 다음 행동 |
+| :---: | :---: | :--- |
+| `OK` | 녹색 | 통과 |
+| `UNKNOWN` | 황색 | 관리자가 판정 검토(`SCR-08`)에서 확인 |
+| `NG` | 적색 | 작업자가 검사 화면에서 `[제거]` / `[재투입]` 기록 |
+| `PENDING` · `RUNNING` | 모두 꺼짐 | 검사 중. 60초가 넘으면 오류로 표시 |
+| `FAILED` | 모두 꺼짐 + 오류 | 작업 실패는 불량이 아니므로 적색으로 표시하지 않는다 |
+| 조회 실패 | 모두 꺼짐 + 오류 | 지난 결과가 지금 결과로 보이지 않게 한다 |
+
+프로그램을 켜거나 연결이 끊겼다 이어졌을 때 이미 끝나 있던 검사는 보여 주지 않고 새 검사를 기다립니다.
+
+### 3-2. 배포와 실행
+
+1. 신호등용 계정을 가입 · 승인하고 관리 화면에서 담당 장치를 지정합니다.
+2. PC 의 `~/.config/kimchi/target` 에 `PI_HOST=계정@주소` 를 적고 보냅니다. 시험 → 전송 → 파일 대조(SHA-256) 순서로 진행하고, 이전 파일은 `~/kimchi-light-old` 에 남습니다.
+
+   ```bash
+   bash deploy/send_light.sh
+   ```
+
+3. PC 에서 SSH 연결을 켜 둡니다. Raspberry Pi 가 PC 의 Django(8000)를, PC 가 신호등 화면(8080)을 볼 수 있게 됩니다.
+
+   ```bash
+   ssh -NT -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -R 127.0.0.1:18000:127.0.0.1:8000 -L 127.0.0.1:18080:127.0.0.1:8080 <계정@Pi주소>
+   ```
+
+4. Raspberry Pi 에서 실행하고, PC 브라우저로 `http://127.0.0.1:18080` 을 엽니다.
+
+   ```bash
+   cd ~/kimchi-light && python3 signal_light.py --device LINE1-CAM01 --user 신호등계정
+   ```
 
 ---
 
-## 4. 컨베이어 벨트 통합 검증 시나리오 (`⏳ 예정`)
+## 4. 컨베이어 통합 검증
 
-| 시나리오 | 검증 흐름 | 상태 |
-| :--- | :--- | :---: |
-| 정상 통과 (`OK`) | 카메라 촬영 → Django `I-01` → Jetson 추론 → `OK` → 통과 | ⏳ 예정 |
-| 이물 검출 (`NG`) | 이물 투입 → `NG` 판정 → 경고/분류 동작 → `I-06` 조치 기록 | ⏳ 예정 |
-| 통신 장애 (`FAILED`) | Jetson 연결 끊김/타임아웃 → `AI_SERVER_UNAVAILABLE`/`AI_TIMEOUT` → `FAILED` 기록 | ✅ 소프트웨어 검증 완료 / ⏳ 실물 예정 |
+### 4-1. 소프트웨어 통합 검증 (2026-12-29)
+
+PC 한 대에서 모의 카메라 → Django → Redis → Worker → Jetson 용 이미지 → 신호등을 모두 실행했습니다. 같은 검사 작업 ID 를 대조한 기록은 [06](06_실행검증및연결도.md) 6장에 있습니다.
+
+![이물(회색 원) 그림을 촬영 검사한 화면](images/edge/inspection_ng.png)
+
+| 시나리오 | 흐름 | PC 검증 | 실물 |
+| :--- | :--- | :---: | :---: |
+| 정상 통과 (`OK`) | 촬영 → 추론 → 녹색 | ✅ 1.5초 | ⏳ 예정 |
+| 이물 검출 (`NG`) | 촬영 → 추론 → 적색 | ✅ 2.0초 | ⏳ 예정 |
+| 판정보류 (`UNKNOWN`) | 흐린 사진 → 황색 | ✅ 2.0초 | ⏳ 예정 |
+| Jetson 중지 | Worker 가 재시도 → 신호등 꺼짐, 60초 뒤 오류 표시 | ✅ | ⏳ 예정 |
+| PC(Django) 연결 끊김 | 신호등 꺼짐 + 오류 → 연결되면 다시 표시 | ✅ | ⏳ 예정 |
+
+시간은 버튼을 누른 때부터 신호등이 바뀔 때까지 1회씩 잰 값입니다.
+
+### 4-2. 실물 확인 순서 (`⏳ 예정`)
+
+1. Jetson 배포 → `/health` → 검사 1건의 작업 ID 를 Jetson 로그에서 확인
+2. 다흥 카메라로 촬영 검사 1건
+3. Raspberry Pi 신호등에서 같은 작업 ID 확인
+4. 컨베이어에서 정상 · 이물 배추를 차례로 검사하고 5장 표를 채움
 
 ---
 
-## 5. 장비별 성능 및 한계 (실물 연동 후 작성)
-- `⏳ 예정`: 실물 Jetson · Raspberry Pi · 컨베이어 연결 후 처리속도(FPS), 발열/자원 사용량, 통신 지연 및 개선 방향을 기록합니다.
+## 5. 장비별 성능 및 한계
+
+| 항목 | PC 측정값 | Jetson | Raspberry Pi |
+| :--- | :---: | :---: | :---: |
+| 1장 추론 시간 | ONNX 441ms | ⏳ 예정 | — |
+| 추론 중 메모리 | 약 1.0GB | ⏳ 예정 | — |
+| 촬영 버튼 → 신호등 | 1.5 ~ 2.0초 | ⏳ 예정 | ⏳ 예정 |
+| 온도 · 연속 실행 | — | ⏳ 예정 | ⏳ 예정 |
+
+- **신호등은 최근 1건만 보여 줍니다.** 1초 안에 여러 검사가 끝나면 앞의 결과는 신호등에 나오지 않습니다. 모든 결과는 검사 이력(`SCR-04`)에 남습니다.
+- **신호등은 안전장치가 아닙니다.** 네트워크로 결과를 보여 줄 뿐 컨베이어를 멈추지 않습니다.
+- **Jetson GPU 는 쓰지 않습니다.** CPU 속도가 라인 속도에 부족하면 TensorRT 를 검토합니다.
+- **조합 모델 `ens_v10_2` 는 Jetson 이미지에 넣지 않았습니다.** Jetson 은 서비스 기본값 `exp050` 만 실행합니다.

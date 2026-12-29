@@ -25,6 +25,11 @@
 | `I-05` | `F-003` | SCR-03 | 검사 | `GET` | `/api/v1/jobs/{job_id}/` | 로그인(담당) | 검사 작업 상태(`PENDING`/`RUNNING`/`SUCCESS`/`FAILED`) 조회 — 화면 상태 조회(Polling) |
 | `I-06` | `F-003` | SCR-03 | 검사 | `POST` | `/api/v1/events/{id}/action/` | 작업자 | NG 판정 건 작업자 조치(`REMOVED`/`REINSERTED`) 기록 |
 | `I-07` | `F-003` | SCR-03 | 검사 | `GET` | `/api/v1/events/{event_id}/image/` | 로그인(담당) | 검사에 쓴 사진 원본 조회 (캔버스에 BBox 와 함께 표시) |
+| `I-08` | `F-003` | — (Raspberry Pi) | 검사 | `GET` | `/api/v1/jobs/latest/?device_id=` | 로그인(담당 라인) | 장치의 가장 최근 검사 작업과 판정 조회 (없으면 `204`) — 웹 신호등 |
+| `C-01` | `F-003` | SCR-03 | 촬영 | `POST` | `/api/v1/captures/` | 로그인(담당 라인) | 카메라 촬영 검사 요청 (`202` + `capture_id`) |
+| `C-02` | `F-003` | SCR-03 | 촬영 | `GET` | `/api/v1/captures/{capture_id}/` | 로그인(담당) | 촬영 상태 조회 — 사진이 도착하면 `job_id` 가 생긴다 |
+| `C-03` | `F-003` | — (카메라 PC) | 촬영 | `POST` | `/api/v1/captures/take/` | 로그인(담당 라인) | 카메라 프로그램이 대기 중인 요청을 가져감 (없으면 `204`) |
+| `C-04` | `F-003` | — (카메라 PC) | 촬영 | `POST` | `/api/v1/captures/{capture_id}/photo/` | 로그인(담당) | 찍은 사진 올리기 → 검사 접수, 또는 카메라 오류 보고 |
 | `H-01` | `F-004` | SCR-05 | 인수인계 | `GET` | `/api/v1/handover/` | 로그인 | 날짜·교대·라인별 인수인계 보고서 조회 |
 | `H-02` | `F-004` | SCR-05 | 인수인계 | `POST` | `/api/v1/handover/` | 로그인 | 교대 인수인계 메모 저장/덮어쓰기 |
 | `H-03` | `F-005` | SCR-05 | 인수인계 | `POST` | `/api/v1/handover/{id}/confirm/` | 관리자 | 관리자 인수인계 메모 확인 기록 |
@@ -44,9 +49,9 @@
 
 > 브라우저는 FastAPI(`F-01`, `F-02`)를 직접 호출하지 않으며, 반드시 Django DRF API를 경유한다.
 >
-> **API 수:** Django 업무 API 28개(27개 URL) + 내부 AI API 2개 = 총 30개 API 동작. 모니터링 전용 경로인 Django `/metrics`, `/pipeline-metrics`와 FastAPI `/metrics`는 제외한다.
+> **API 수:** Django 업무 API 33개(32개 URL) + 내부 AI API 2개 = 총 35개 API 동작. 모니터링 전용 경로인 Django `/metrics`, `/pipeline-metrics`와 FastAPI `/metrics`는 제외한다.
 >
-> **화면 ID 기준**: 각 화면의 JS(`static/kimchi/js/*.js`)가 실제로 호출하는 API 로 적었다. `A-05`(내 정보)는 모든 로그인 화면이 `api.js` `guardPage()` 에서 호출한다. `I-05`(작업 상태)는 `SCR-03` 상태 조회(Polling)에 쓴다.
+> **화면 ID 기준**: 각 화면의 JS(`static/kimchi/js/*.js`)가 실제로 호출하는 API 로 적었다. `A-05`(내 정보)는 모든 로그인 화면이 `api.js` `guardPage()` 에서 호출한다. `I-05`(작업 상태)는 `SCR-03` 상태 조회(Polling)에 쓴다. `C-03` · `C-04` · `I-08` 은 화면이 아니라 장비 프로그램(`edge/`)이 호출한다.
 >
 > **빈 번호**: `A-04`, `A-07`, `I-04`는 현재 사용하지 않는 번호이며 다른 API에 다시 쓰지 않는다. `A-03` 은 토큰 재발급 `/auth/token/refresh/` 이다.
 >
@@ -56,7 +61,7 @@
 
 ## 2. 업무 API 상세 명세
 
-### 2-1. 라인 제어 및 검사 실행 (`L-01~03`, `I-01~06`)
+### 2-1. 라인 제어 및 검사 실행 (`L-01~03`, `I-01~08`)
 - **`L-01` `POST /api/v1/lines/{id}/start/`**: 담당 라인 확인 후 `is_running = TRUE` 전환.
   - 오류: 담당 라인 아님 → `403` (`NOT_ASSIGNED_LINE`), 사용 중지 라인 → `403` (`LINE_DISABLED`), 이미 운전 중 → `200`/`409` (`LINE_ALREADY_RUNNING`).
 - **`L-02` `POST /api/v1/lines/{id}/stop/`**: `is_running = FALSE` 전환 (이미 생성된 Job은 끝까지 처리).
@@ -75,6 +80,20 @@
 - **`I-07` `GET /api/v1/events/{event_id}/image/`**: `Job.input_ref` 에 저장된 검사 사진 원본을 바이트로 반환 (`200 OK`, `image/jpeg` · `png` · `webp` · `bmp`). 담당 라인 아님 `403 NOT_ASSIGNED_LINE`, 사진 파일 없음 `404 IMAGE_NOT_FOUND`(데모 데이터 등).
   - `/media/` 주소로 직접 열지 않고 권한을 확인하는 이 API 로만 제공한다. 사진이 아닌 확장자로 저장된 파일은 `application/octet-stream` 으로 보낸다.
   - `<img src>` 는 JWT 헤더를 붙이지 못하므로 화면은 `apiFetch(url, { asBlob: true })` 로 받아 캔버스에 그린다.
+- **`I-08` `GET /api/v1/jobs/latest/?device_id=LINE1-CAM01`**: 이 장치에서 가장 최근에 접수한 검사 작업 1건 (`200 OK`). 아직 검사가 없으면 `204`. 검사 중이거나 작업 실패면 `decision` 은 `null` 이다.
+  - 오류: 없는 장치 `404`, 담당 라인 아님 `403 NOT_ASSIGNED_LINE`.
+  - Raspberry Pi 의 `edge/signal_light.py` 가 1초마다 호출한다. 표시 규칙은 [11](11_EdgeAI및장비연동보고서.md) 3-1 에 있다.
+
+### 2-1-1. 카메라 촬영 검사 (`C-01~04`)
+카메라는 Windows PC 에 USB 로 연결돼 있어 서버가 직접 찍을 수 없다. 화면이 요청을 남기면 카메라 PC 의 `edge/win_camera.py` 가 가져가 찍어 올린다. 사진이 도착한 뒤는 `I-01` 과 같은 순서(이미지 저장 → Job → Redis → Worker)로 처리한다.
+
+- **`C-01` `POST /api/v1/captures/`**: 요청 `{ "device_id" }` → `202` `{ "capture_id", "status": "WAITING", "job_id": null, "error_message": null }`.
+  - 오류: 카메라 프로그램이 10초 넘게 조용함 → `409 CAMERA_OFFLINE`, 이 장치에서 이미 촬영 중 → `409 CAPTURE_IN_PROGRESS`.
+- **`C-02` `GET /api/v1/captures/{capture_id}/`**: 상태 `WAITING` → `SHOOTING` → `DONE`(`job_id` 있음) / `FAILED` / `TIMEOUT`. 요청한 지 20초 안에 사진이 오지 않으면 `TIMEOUT`. 끝난 요청은 5분 뒤 사라진다(`404 CAPTURE_NOT_FOUND`).
+- **`C-03` `POST /api/v1/captures/take/`**: 요청 `{ "device_id" }`. 1초마다 호출하며 연결 확인을 겸한다. 요청 하나는 한 번만 가져갈 수 있다.
+- **`C-04` `POST /api/v1/captures/{capture_id}/photo/`**: `multipart/form-data` `file`(JPEG, 20MB 이하) → `202`, 카메라 오류는 `{ "error": "이유" }` → `200`. 시간이 지난 사진은 `409 CAPTURE_EXPIRED` 로 받지 않는다. 같은 사진을 다시 보내면 처음 결과를 돌려주고 검사는 하나만 만든다.
+- 공통 오류: 담당 라인 아님 `403 NOT_ASSIGNED_LINE`, 사용 중지 라인 `403 LINE_DISABLED`, Redis 중지 `503 CAPTURE_UNAVAILABLE`.
+- 촬영 요청은 임시 값이라 DB 가 아니라 Redis 에 둔다 (`kimchi/captures.py`). 검사 기록의 `Job.user` 는 카메라 계정이 아니라 촬영을 누른 사람이다.
 
 ### 2-2. 교대 인수인계 (`H-01~03`)
 - **`H-01` `GET /api/v1/handover/?date=YYYY-MM-DD&shift=DAY&line=LINE1`**: 요약 카드(`total`, `ok`, `ng`, `unknown`, `unknown_open`, `ng_rate_pct`, `failed_job`, `failed_open`), 이물 TOP 3, 특이사항(`UNKNOWN`/`FAILED`), 메모 반환 (`200 OK`). 특이사항은 교대 기록이라 관리자가 처리한 뒤에도 빠지지 않고, `status` 로 처리 여부를 알려 준다 — `OPEN`(미처리) · `REVIEWED`(판정 검토로 확정, `result` = `OK`/`NG`) · `RETRIED`(재시도함, `result` = 새 작업 상태), `handled_by` = 처리한 관리자. `*_open` 은 아직 처리 안 한 건수.
@@ -139,8 +158,8 @@
 | 권한 수준 | DRF Permission | 대상 API | 위반 시 응답 |
 | --- | --- | --- | :---: |
 | 공개 | `AllowAny` | `A-01`, `A-02`, `A-03` | - |
-| 로그인 사용자 | `ApprovedJWTAuthentication` (Simple JWT + 승인 확인) + `IsAuthenticated` | `A-05`, `A-06`, `L-01~03`, `I-01~03`, `I-05~07`, `H-01~02` | `401` (토큰 없음 · 만료 · 위조) |
-| 담당 라인 제한 | `IsAuthenticated` + 소유/라인 검증 | `L-01`, `L-02`, `I-01`, `I-02`, `I-05~07`, `H-01`, `H-02` (작업자 담당 라인 외 차단 `NOT_ASSIGNED_LINE`). 목록 `L-03` · `I-03` 은 담당 라인 것만 보여 줌 | `403 Forbidden` |
+| 로그인 사용자 | `ApprovedJWTAuthentication` (Simple JWT + 승인 확인) + `IsAuthenticated` | `A-05`, `A-06`, `L-01~03`, `I-01~03`, `I-05~08`, `C-01~04`, `H-01~02` | `401` (토큰 없음 · 만료 · 위조) |
+| 담당 라인 제한 | `IsAuthenticated` + 소유/라인 검증 | `L-01`, `L-02`, `I-01`, `I-02`, `I-05~08`, `C-01~04`, `H-01`, `H-02` (작업자 담당 라인 외 차단 `NOT_ASSIGNED_LINE`). 목록 `L-03` · `I-03` 은 담당 라인 것만 보여 줌 | `403 Forbidden` |
 | 관리자 전용 | `IsAdminStaff` (`permissions.py`, `is_staff = TRUE`) | `H-03`, `R-01~03`, `D-01~08`, `/admin/` | `403 Forbidden` |
 
 ---
@@ -158,12 +177,14 @@
     "model_ready": true,
     "model_key": "yolo11s_cabbage",
     "model_version": "exp050",
+    "runtime": "pytorch",
     "weight_path": "models/best.pt",
     "imgsz": 2240,
     "conf": 0.25,
     "classes": {"0": "leaf_paper", "1": "plastic_stone_metal", "2": "branch", "3": "insect", "4": "rubber_glove_unused", "5": "disease_browning", "6": "green_onion_pepper"}
   }
   ```
+- **`runtime`**: 추론 실행기. `pytorch`(PC · EC2) / `onnx`(Jetson) / `ensemble`(`AI_ENSEMBLE_CONFIG` 를 켠 조합 모델)
 - **모델 미준비 시**: `503 Service Unavailable` (`model_ready: false`)
 
 ### `F-01` 배추 이미지 이물검출 추론 (`POST http://127.0.0.1:8001/predict`)
@@ -225,6 +246,11 @@
 | `I-05` | `F-003` | SCR-03 | FR-04 | drf/kimchi/api_views.py · JobDetailView | static/kimchi/js/inspection.js (`pollJob()`) | 200 OK · 2026-12-10 로컬 호출 (`PENDING` → `RUNNING` → `SUCCESS`) |
 | `I-06` | `F-003` | SCR-03 | FR-05 | drf/kimchi/api_views.py · EventActionView | static/kimchi/js/inspection.js | 200 OK · 2026-12-10 로컬 호출 |
 | `I-07` | `F-003` | SCR-03 | FR-05 | drf/kimchi/api_views.py · EventImageView | static/kimchi/js/inspection.js (`renderCanvas()`) | 200 OK · 2026-12-11 테스트 DB + 실제 FastAPI, 브라우저 확인 |
+| `I-08` | `F-003` | 없음 (Raspberry Pi) | FR-05 | drf/kimchi/api_views.py · LatestJobView | edge/signal_light.py · watch() | 200 OK / 204 No Content · 2026-12-29 로컬 호출 |
+| `C-01` | `F-003` | SCR-03 | FR-04 | drf/kimchi/api_captures.py · CaptureCreateView | static/kimchi/js/inspection.js (`captureAndGetJobId()`) | 202 Accepted · 2026-12-29 로컬 호출 (모의 카메라) |
+| `C-02` | `F-003` | SCR-03 | FR-04 | drf/kimchi/api_captures.py · CaptureDetailView | static/kimchi/js/inspection.js (`captureAndGetJobId()`) | 200 OK · 2026-12-29 로컬 호출 (모의 카메라) |
+| `C-03` | `F-003` | 없음 (카메라 PC) | FR-04 | drf/kimchi/api_captures.py · CaptureTakeView | edge/win_camera.py · CameraServer.take() | 200 OK / 204 No Content · 2026-12-29 로컬 호출 (모의 카메라) |
+| `C-04` | `F-003` | 없음 (카메라 PC) | FR-04 | drf/kimchi/api_captures.py · CapturePhotoView | edge/win_camera.py · CameraServer.send_photo() | 202 Accepted · 2026-12-29 로컬 호출 (모의 카메라) |
 | `H-01` | `F-004` | SCR-05 | FR-07 | drf/kimchi/api_views.py · HandoverView.get | static/kimchi/js/handover.js | 200 OK · 2026-12-10 로컬 호출 |
 | `H-02` | `F-004` | SCR-05 | FR-07 | drf/kimchi/api_views.py · HandoverView.post | static/kimchi/js/handover.js | 201 Created · 2026-12-10 로컬 호출 (확인 완료된 메모 수정 시 409 HANDOVER_LOCKED도 확인) |
 | `H-03` | `F-005` | SCR-05 | FR-07 | drf/kimchi/api_views.py · HandoverConfirmView | static/kimchi/js/handover.js | 200 OK · 2026-12-10 로컬 호출 |
@@ -674,6 +700,31 @@
 {
   "code": "IMAGE_NOT_FOUND",
   "message": "저장된 검사 사진이 없습니다."
+}
+```
+
+#### `I-08` `GET` `/api/v1/jobs/latest/?device_id=LINE1-CAM01`
+
+- 요구사항 FR-05 · 기능 `F-003` · 뷰 drf/kimchi/api_views.py · LatestJobView · 결과 200 OK · 2026-12-29 로컬 호출
+- 비고: Raspberry Pi `edge/signal_light.py` 가 1초마다 호출한다. 검사가 한 번도 없으면 본문 없이 `204`.
+
+요청:
+
+```
+(본문 없음)
+```
+
+응답:
+
+```json
+{
+  "job_id": "edc7a504-87a2-47b7-9cb6-9b45c195735f",
+  "device_id": "LINE1-CAM01",
+  "status": "SUCCESS",
+  "decision": "NG",
+  "predicted_label": "plastic_stone_metal",
+  "error_message": null,
+  "created_at": "2026-12-29T05:41:40.903663Z"
 }
 ```
 
@@ -1229,6 +1280,7 @@
   "model_ready": true,
   "model_key": "yolo11s_cabbage",
   "model_version": "exp050",
+  "runtime": "pytorch",
   "weight_path": "ai/subject8/models/final/final_best.pt",
   "imgsz": 2240,
   "conf": 0.25,

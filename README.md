@@ -14,7 +14,7 @@
 | **장애 대응** | AI 서버가 2분 꺼졌을 때 실패한 검사 300건 중 125건 → **0건** (자동 재시도). 약 1분 만에 알림이 울리고 Grafana 가 Discord 로 보낸다 | [docs/10 2-5](docs/10_시스템모니터링및최적화보고서.md) |
 | **코드 최적화** | 대시보드 요약 응답 14.56 → **3.26ms**, 판정 검토 쿼리 11 → **4개** | [docs/10 5장](docs/10_시스템모니터링및최적화보고서.md) |
 
-**아직 안 되는 것:** 갈변은 거의 찾지 못한다(Test 5.6%). 정상 김치에서 잘못 울리는 비율은 재지 못했고, 실물 장비(Jetson · 컨베이어)는 연결 전이다. 최종 모델은 GPU 에서도 1장에 약 2초라 서비스 기본값은 아직 `exp050` 이다.
+**아직 안 되는 것:** 갈변은 거의 찾지 못한다(Test 5.6%). 정상 김치에서 잘못 울리는 비율은 재지 못했고, Jetson 배포 이미지와 웹 신호등은 PC 에서만 확인했고 실물 장비(Jetson · Raspberry Pi · 컨베이어)는 연결 전이다. 최종 모델은 GPU 에서도 1장에 약 2초라 서비스 기본값은 아직 `exp050` 이다.
 
 | Class 별 Test 점수 | 초당 3장일 때 Grafana 대시보드 |
 | :---: | :---: |
@@ -31,7 +31,7 @@
 ## 2. 주요 기능
 
 - **회원가입 · 로그인 · 권한 관리 (`F-001`, `F-002`)**: 가입 신청 시 승인 대기(`PENDING`) 저장, 관리자 승인 후 로그인 → JWT(Access · Refresh) 발급, 작업자/관리자 접근 제어
-- **배추 이물 검사 및 NG 조치 (`F-003`)**: 담당 라인 시작·정지, 단건 검사 실행, BBox 시각화, NG 판정 건 `[제거]`/`[재투입]` 조치 기록
+- **배추 이물 검사 및 NG 조치 (`F-003`)**: 담당 라인 시작·정지, 단건 검사 실행, 카메라 촬영 검사, BBox 시각화, NG 판정 건 `[제거]`/`[재투입]` 조치 기록
 - **검사 이력 · 교대 인수인계 (`F-004`)**: 날짜·교대·라인·판정 필터 조회, 상세 BBox·판정 근거 확인, 교대별 인수인계 보고서·메모 작성 및 관리자 확인
 - **관리자 통계 · 판정 검토 · 관리 (`F-005`)**: Data Mart 갱신, 품질 대시보드(불량률 · 확인할 일 · 교대 · 날짜 · 이물 · 장치 차트), 판정보류(`UNKNOWN`) 최종 확정 및 실패(`FAILED`) 작업 재시도, Django Admin 마스터 관리
 
@@ -84,17 +84,22 @@ group_3/
 │   ├── manage.py, requirements.txt, Dockerfile
 │   ├── mysite/                          # settings.py, urls.py, celery.py
 │   ├── scripts/                         # PostgreSQL 계정 · DB 준비 스크립트
-│   └── kimchi/                          # 운영 DB 11테이블 · API 28개 · Lakehouse · 화면
+│   └── kimchi/                          # 운영 DB 11테이블 · API 33개 · Lakehouse · 화면
 │       ├── models.py, serializers.py, services.py, tasks.py, ai_client.py, lakehouse.py
-│       ├── api_views.py, api_dashboard.py, api_urls.py, views.py, admin.py
+│       ├── api_views.py, api_captures.py, captures.py, api_dashboard.py, api_urls.py, views.py, admin.py
 │       ├── authentication.py, permissions.py, metrics.py, pipeline_metrics.py
 │       ├── management/commands/         # seed_demo, refresh_marts, fail_stuck_jobs
 │       ├── templates/kimchi/            # base, login, signup, inspection, history_detail, handover, review, dashboard
 │       └── static/kimchi/               # css/common.css, js/api.js · auth.js · inspection.js · history.js · handover.js · review.js
 ├── ai-server/                           # FastAPI AI 추론 서버 (:8001)
 │   ├── main.py                          # GET /health, POST /predict (YOLO11s exp050 · imgsz 2240 · conf 0.25, 선택: 최종 모델 ens_v10_2 + OpenCV)
+│   ├── onnx_detector.py                 # Jetson 용 ONNX 추론 (AI_WEIGHT_PATH 가 .onnx 일 때)
 │   ├── metrics.py, Dockerfile, requirements.txt, test_server.py
 │   └── models/best.pt                   # ai/subject8/models/final/final_best.pt 복사본 (Git 제외)
+├── edge/                                # 장비 프로그램: 카메라 PC 촬영(win_camera.py), Raspberry Pi 웹 신호등(signal_light.py) — docs/11
+├── deploy/                              # AI 서버 배포: EC2 · Jetson 이미지, 전송 · 교체 · 복구 스크립트 — docs/12 2-6
+├── ci/                                  # 배포한 AI 서버의 추론 검사(probe.py)
+├── .github/workflows/                   # 자동 검사: ci.yml(코드), ai-ci.yml(이미지) — docs/12 3장
 ├── k8s-monitoring/                      # Kubernetes 배포 설정 12개 (00-namespace ~ 11-hpa), GPU 선택 설정 gpu/, AI 이미지 Dockerfile.ai
 ├── monitoring/                          # prometheus.yml, Grafana 데이터소스 · 대시보드 · 알림 자동 설정
 ├── scripts/                             # 문서 링크 점검, API 컬렉션 생성, 부하 · DB 연결 측정, 정상 · 지연 · 오류 기능 확인(smoke_test.py), Kubernetes 실행(start_k8s.sh) · 운영 시나리오(k8s_scenario.py)
