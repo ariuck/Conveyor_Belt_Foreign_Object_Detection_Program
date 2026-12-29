@@ -1,7 +1,7 @@
 """Raspberry Pi 에서 실행하는 웹 신호등 — 장치의 가장 최근 검사 결과를 녹색 · 황색 · 적색으로 보여 준다.
 
-1초마다 Django 에 최근 검사를 묻고(I-08), 브라우저에는 신호등 화면과 현재 상태를 제공한다.
-검사 기록은 읽기만 한다. 실제 LED · 릴레이(GPIO)는 쓰지 않는다.
+1초마다 Django 에 최근 검사를 묻고(I-08), 브라우저에는 신호등과 컨베이어 화면을 제공한다.
+검사 기록은 읽기만 한다. 실제 LED · 릴레이(GPIO)는 쓰지 않으며, 벨트는 화면에서만 멈춘다(line_rules.py).
 
 실행 (Raspberry Pi, 추가 설치 없음)
   python3 signal_light.py --device LINE1-CAM01 --user 계정이름
@@ -20,6 +20,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 from django_api import Server, ServerError, read_password
+from line_rules import Line
 from signal_rules import classify
 
 PAGE = Path(__file__).with_name("signal_light.html")
@@ -27,6 +28,7 @@ POLL_SECONDS = 1
 SERVER_TIMEOUT = 3
 LOGIN_RETRY_SECONDS = 10    # 로그인은 1분에 10번까지만 받아 주므로 천천히 다시 시도한다
 SLOW_JOB_SECONDS = 60       # 검사 화면이 결과를 기다리는 시간과 같다
+MAX_BODY = 1000             # 버튼 요청은 몇십 글자면 충분하다
 STALE_SECONDS = 15          # 조회가 이만큼 멈추면 이전 불을 믿지 않는다
 
 
@@ -77,7 +79,7 @@ class SignalLight:
         return self.state
 
 
-def watch(server, light, device):
+def watch(server, light, line, device):
     path = "jobs/latest/?" + urlencode({"device_id": device})
     while True:
         wait = POLL_SECONDS
@@ -92,18 +94,37 @@ def watch(server, light, device):
             light.on_error("Django 에 연결하지 못했습니다. SSH 연결과 서버를 확인하세요.")
         except (ValueError, KeyError, TypeError) as exc:
             light.on_error(f"응답 형식이 다릅니다: {type(exc).__name__}")
+        line.update(light.read())      # 화면을 아무도 보지 않아도 불량이 나오면 멈춘다
         time.sleep(wait)
 
 
 class Screen(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/":
-            body, mime = PAGE.read_bytes(), "text/html"
+            self.answer(PAGE.read_bytes(), "text/html")
         elif self.path == "/api/status":
-            body, mime = json.dumps(self.server.light.read(), ensure_ascii=False).encode(), "application/json"
+            signal = self.server.light.read()
+            self.server.line.update(signal)      # 조회가 멈춘 것은 여기서만 알 수 있다
+            self.answer_json({**signal, "line": self.server.line.read()})
         else:
             self.send_error(404)
+
+    def do_POST(self):
+        """화면 버튼. JSON 만 받는다 — 다른 웹사이트가 몰래 보내는 요청은 브라우저가 막는다."""
+        if self.path != "/api/line" or self.headers.get_content_type() != "application/json":
+            self.send_error(404)
             return
+        try:
+            size = int(self.headers.get("Content-Length", 0))
+            action = json.loads(self.rfile.read(size))["action"] if 0 < size <= MAX_BODY else None
+        except (ValueError, KeyError, TypeError):
+            action = None
+        self.answer_json({"refused": self.server.line.act(action), "line": self.server.line.read()})
+
+    def answer_json(self, data):
+        self.answer(json.dumps(data, ensure_ascii=False).encode(), "application/json")
+
+    def answer(self, body, mime):
         self.send_response(200)
         self.send_header("Content-Type", f"{mime}; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
@@ -131,8 +152,8 @@ def main():
         return 1
     # 이 장비 안에서만 열린다. 다른 컴퓨터는 SSH 로 연결해서 본다
     with ThreadingHTTPServer(("127.0.0.1", args.port), Screen) as web:
-        web.light = SignalLight()
-        threading.Thread(target=watch, args=(server, web.light, args.device), daemon=True).start()
+        web.light, web.line = SignalLight(), Line()
+        threading.Thread(target=watch, args=(server, web.light, web.line, args.device), daemon=True).start()
         print(f"신호등 화면: http://127.0.0.1:{args.port} (끝내려면 Ctrl+C)", flush=True)
         try:
             web.serve_forever()

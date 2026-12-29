@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>김치워리어 · 스마트 컨베이어 신호등 (Raspberry Pi HMI)</title>
+<title>컨베이어 검사 화면</title>
 <style>
   * { box-sizing: border-box; }
   :root {
@@ -14,7 +14,7 @@
     margin: 0; min-height: 100vh; padding: 20px; display: flex; justify-content: center; align-items: flex-start;
     background: var(--bg); color: var(--text); font: 15px/1.5 "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
   }
-  main { width: min(100%, 860px); display: grid; gap: 16px; }
+  main { width: min(100%, 860px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
   header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
   h1 { margin: 0; font-size: 19px; display: flex; align-items: center; gap: 8px; }
@@ -38,8 +38,8 @@
   [data-status="OK"] .ok i { background: var(--ok); box-shadow: 0 0 24px rgba(34,197,94,.75); border-color: #86efac; }
   [data-status="UNKNOWN"] .unknown { color: #fff; font-weight: 700; }
   [data-status="UNKNOWN"] .unknown i { background: var(--warn); box-shadow: 0 0 24px rgba(245,158,11,.75); border-color: #fde68a; }
-  [data-status="NG"] .ng, [data-status="ESTOP"] .ng, [data-status="HAND"] .ng { color: #fff; font-weight: 700; }
-  [data-status="NG"] .ng i, [data-status="ESTOP"] .ng i, [data-status="HAND"] .ng i {
+  [data-status="NG"] .ng { color: #fff; font-weight: 700; }
+  [data-status="NG"] .ng i {
     background: var(--ng); box-shadow: 0 0 26px rgba(239,68,68,.9); border-color: #fca5a5; animation: blink .7s infinite alternate;
   }
   @keyframes blink { from { opacity: 1; } to { opacity: .45; } }
@@ -48,14 +48,8 @@
   .status-box h2 { margin: 0; font-size: 32px; line-height: 1.2; }
   [data-status="OK"] .status-box h2 { color: var(--ok); }
   [data-status="UNKNOWN"] .status-box h2 { color: var(--warn); }
-  [data-status="NG"] .status-box h2, [data-status="ERROR"] .status-box h2,
-  [data-status="ESTOP"] .status-box h2, [data-status="HAND"] .status-box h2 { color: var(--ng); }
+  [data-status="NG"] .status-box h2, [data-status="ERROR"] .status-box h2 { color: var(--ng); }
   .status-box p { margin: 0; color: #cbd5e1; font-size: 15px; }
-  .alert-banner {
-    display: none; margin-top: 6px; padding: 10px 14px; border-radius: 10px;
-    background: rgba(239,68,68,.16); border: 1px solid rgba(239,68,68,.55); color: #fecaca; font-weight: 700; font-size: 14px;
-  }
-  .alert-banner.show { display: block; }
 
   /* 컨베이어 벨트 시뮬레이터 */
   .belt-wrap {
@@ -68,20 +62,21 @@
     background-size: 44px 22px;
   }
   .belt-wrap.running .belt-track { animation: moveBelt 0.8s linear infinite; }
-  .belt-wrap.slow .belt-track { animation: moveBelt 2.4s linear infinite; }
   @keyframes moveBelt { from { background-position-x: 0; } to { background-position-x: 44px; } }
   .cabbage-row {
     position: relative; z-index: 2; display: flex; gap: 96px; padding-left: 24px;
     font-size: 34px; user-select: none;
   }
   .belt-wrap.running .cabbage-row { animation: moveItems 4.5s linear infinite; }
-  .belt-wrap.slow .cabbage-row { animation: moveItems 11s linear infinite; }
   @keyframes moveItems { from { transform: translateX(0); } to { transform: translateX(-260px); } }
   .belt-overlay {
     position: absolute; inset: 0; z-index: 3; display: none; align-items: center; justify-content: center;
-    background: rgba(127, 29, 29, 0.72); color: #fff; font-size: 20px; font-weight: 800; letter-spacing: .5px;
+    flex-direction: column; padding: 0 12px; text-align: center;
+    background: rgba(127, 29, 29, 0.82); color: #fff; font-size: 15px;
   }
+  .belt-overlay strong { font-size: 30px; line-height: 1.2; }
   .belt-wrap.stopped .belt-overlay { display: flex; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 
   /* 제어 · 시나리오 버튼 */
   .controls { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -91,6 +86,10 @@
   }
   button:hover { border-color: #64748b; background: #172554; }
   button.danger { background: rgba(239,68,68,.18); border-color: rgba(239,68,68,.55); color: #fecaca; }
+  button.on { background: var(--ng); border-color: #fca5a5; color: #fff; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .hint { margin: 10px 0 0; min-height: 1.5em; font-size: 13px; color: #fecaca; }
+  .note { margin: 6px 0 0; font-size: 12.5px; color: var(--muted); }
   button.danger:hover { background: rgba(239,68,68,.32); }
   button.primary { background: rgba(34,197,94,.2); border-color: rgba(34,197,94,.55); color: #bbf7d0; }
   button.primary:hover { background: rgba(34,197,94,.35); }
@@ -113,226 +112,177 @@
   .log li { padding: 4px 8px; border-radius: 6px; background: #0b1120; }
   .log li.ng { color: #fca5a5; }
   .log li.ok { color: #86efac; }
+  .log li.unknown { color: #fde68a; }
 </style>
 </head>
 <body>
 <main id="panel" data-status="START">
   <section class="card">
     <header>
-      <h1>🥬 김치워리어 컨베이어 관제 신호등 (Raspberry Pi)</h1>
+      <h1>컨베이어 검사 화면</h1>
       <div style="display:flex;gap:8px;align-items:center;">
         <span id="beltBadge" class="badge">벨트 대기</span>
-        <button id="soundBtn" type="button" title="경고음 켜기/끄기">🔊 경고음 ON</button>
+        <button id="soundBtn" type="button">🔇 경고음 꺼짐</button>
       </div>
     </header>
 
     <div class="top-grid" style="margin-top:14px;">
       <div class="lamps">
         <div class="lamp ok"><i></i>정상</div>
-        <div class="lamp unknown"><i></i>보류</div>
-        <div class="lamp ng"><i></i>정지/불량</div>
+        <div class="lamp unknown"><i></i>판정보류</div>
+        <div class="lamp ng"><i></i>불량</div>
       </div>
       <div class="status-box">
         <h2 id="title" aria-live="polite">연결 중</h2>
-        <p id="detail">Django 검사 서버 응답을 기다리고 있습니다.</p>
-        <div id="streakAlert" class="alert-banner">🚨 연속 불량 3건 감지 — 원료/설비 점검이 필요합니다!</div>
+        <p id="detail"></p>
       </div>
     </div>
 
     <div id="belt" class="belt-wrap" style="margin-top:16px;">
-      <div class="cabbage-row">
-        <span>🥬</span><span>🥬</span><span>🥬</span><span>🥬</span><span>🥬</span><span>🥬</span>
+      <div class="cabbage-row" aria-hidden="true">
+        <span>🥬</span><span>🥬</span><span>🥬</span><span>🥬</span><span>🥬</span><span>🥬</span><span>🥬</span><span>🥬</span>
       </div>
       <div class="belt-track"></div>
-      <div id="beltOverlay" class="belt-overlay">⛔ 컨베이어 정지됨 — 확인 후 [재가동]을 누르세요</div>
+      <div class="belt-overlay" role="alert"><strong id="stopTitle"></strong><span id="stopReason"></span></div>
     </div>
 
     <div class="controls" style="margin-top:14px;">
-      <button id="btnReset" class="primary" type="button">▶ 컨베이어 재가동 (R)</button>
-      <button id="btnHand" class="danger" type="button">🖐️ 손 근접 안전정지 (H)</button>
-      <button id="btnEstop" class="danger" type="button">🛑 비상정지 E-STOP (Space)</button>
-      <button id="btnSimNg" type="button">🧪 NG 정지 시뮬레이션 (N)</button>
+      <button id="btnMain" class="primary" type="button">▶ 시작</button>
+      <button id="btnHand" class="danger" type="button">🖐️ 손 가까이 (H)</button>
+      <button id="btnEmergency" class="danger" type="button">🛑 비상정지 (Space)</button>
+      <button id="btnPractice" type="button">🧪 불량 연습</button>
     </div>
+    <p id="hint" class="hint" aria-live="polite"></p>
+    <p class="note">연습용 화면입니다. 실제 벨트를 멈추지 않으며 안전장치가 아닙니다. 화면이 멈추면 사람이 벨트를 멈춥니다.</p>
   </section>
 
   <section class="stats">
-    <div class="stat"><span>누적 검사</span><strong id="stTotal">0</strong></div>
-    <div class="stat"><span>정상 (OK)</span><strong id="stOk" style="color:var(--ok)">0</strong></div>
-    <div class="stat"><span>불량 (NG)</span><strong id="stNg" style="color:var(--ng)">0</strong></div>
-    <div class="stat"><span>라인 정지 횟수</span><strong id="stStops" style="color:var(--warn)">0</strong></div>
+    <div class="stat"><span>정상</span><strong id="stOk" style="color:var(--ok)">0</strong></div>
+    <div class="stat"><span>판정보류</span><strong id="stUnknown" style="color:var(--warn)">0</strong></div>
+    <div class="stat"><span>불량</span><strong id="stNg" style="color:var(--ng)">0</strong></div>
+    <div class="stat"><span>벨트가 멈춘 횟수</span><strong id="stStops">0</strong></div>
   </section>
 
   <section class="bottom-grid">
     <div class="card">
-      <h1 style="font-size:15px;margin-bottom:12px;">최신 검사 정보</h1>
+      <h1 style="font-size:15px;margin-bottom:12px;">지금 검사</h1>
       <dl>
         <dt>장치</dt><dd id="device">-</dd>
         <dt>검사 접수</dt><dd id="created">-</dd>
         <dt>작업 ID</dt><dd id="job">-</dd>
-        <dt>벨트 상태</dt><dd id="beltState">대기</dd>
       </dl>
     </div>
     <div class="card">
-      <h1 style="font-size:15px;margin-bottom:10px;">실시간 이벤트 로그</h1>
-      <ul id="eventLog" class="log"><li>시스템 시작 — 서버 폴링 대기 중</li></ul>
+      <h1 style="font-size:15px;margin-bottom:10px;">최근 결과</h1>
+      <ul id="recent" class="log"></ul>
     </div>
   </section>
 </main>
 <script>
+// 멈출지 말지는 Raspberry Pi 프로그램(line_rules.py)이 정한다. 이 화면은 보여 주고 버튼만 전달한다.
 const TITLES = {
   START: "연결 중", WAITING: "검사 대기", RUNNING: "검사 중",
-  OK: "정상 (OK)", NG: "불량 (NG) · 정지", UNKNOWN: "판정보류 · 감속",
-  ERROR: "통신 오류 · 안전정지", HAND: "손 근접 감지 · 비상정지", ESTOP: "비상 정지 (E-STOP)",
+  OK: "정상 (OK)", NG: "불량 (NG)", UNKNOWN: "판정보류", ERROR: "오류",
 };
+const STOPS = { STOP_SAFETY: "멈췄습니다 · 안전", STOP_FAULT: "멈췄습니다 · 장애", STOP_QUALITY: "멈췄습니다 · 불량" };
 const $ = (id) => document.getElementById(id);
-const setText = (id, v) => { $(id).textContent = v || "-"; };
+const setText = (id, value) => { $(id).textContent = value ?? "-"; };
 
-let soundOn = true;
-let latchedStop = null;   // { status, reason } — 작업자가 [재가동] 누를 때까지 정지 유지
-let lastJobId = null;
-let counts = { total: 0, ok: 0, ng: 0, stops: 0, ngStreak: 0 };
+let audio = null;      // 브라우저는 사람이 한 번 누른 뒤에만 소리를 허용한다
+let line = null;
+let lastState = null;
 
-function beep(freq = 880, ms = 180) {
-  if (!soundOn) return;
+function beep() {
+  if (!audio) return;
+  const osc = audio.createOscillator(), gain = audio.createGain();
+  osc.type = "square"; osc.frequency.value = 880; gain.gain.value = 0.08;
+  osc.connect(gain).connect(audio.destination);
+  osc.start(); osc.stop(audio.currentTime + 0.4);
+}
+
+function drawSignal(signal) {
+  $("panel").dataset.status = signal.status;   // 불 색은 CSS 가 이 값을 보고 바꾼다
+  setText("title", TITLES[signal.status]);
+  setText("detail", signal.detail);
+  setText("device", signal.device_id);
+  setText("created", signal.created_at ? new Date(signal.created_at).toLocaleString("ko-KR") : null);
+  setText("job", signal.job_id);
+}
+
+function drawLine(next) {
+  line = next;
+  const stopped = line.state in STOPS;
+  if (stopped && lastState !== line.state) beep();
+  lastState = line.state;
+  $("belt").className = "belt-wrap " + (stopped ? "stopped" : line.state === "RUN" ? "running" : "");
+  $("beltBadge").className = "badge " + (stopped ? "stop" : line.state === "RUN" ? "live" : "");
+  setText("beltBadge", stopped ? "■ 멈춤" : line.state === "RUN" ? "● 움직이는 중" : "벨트 대기");
+  setText("stopTitle", STOPS[line.state] || "");
+  setText("stopReason", line.reason);
+  setText("btnMain", stopped ? "✔ 확인하고 해제" : line.state === "RUN" ? "■ 정지" : "▶ 시작");
+  $("btnMain").disabled = line.state !== "RUN" && Boolean(line.blocker);
+  setText("btnHand", line.hand ? "🖐️ 손 치우기 (H)" : "🖐️ 손 가까이 (H)");
+  setText("btnEmergency", line.emergency ? "🛑 비상정지 풀기" : "🛑 비상정지 (Space)");
+  $("btnHand").classList.toggle("on", line.hand);
+  $("btnEmergency").classList.toggle("on", line.emergency);
+  $("btnPractice").disabled = line.state !== "RUN";
+  setText("hint", line.state === "RUN" ? "" : line.blocker || (stopped ? "" : line.reason));
+  setText("stOk", line.counts.OK);
+  setText("stUnknown", line.counts.UNKNOWN);
+  setText("stNg", line.counts.NG);
+  setText("stStops", line.stops);
+  $("recent").replaceChildren(...line.recent.map((item) => {
+    const li = document.createElement("li");
+    li.className = item.status.toLowerCase();
+    li.textContent = `${item.at}  ${TITLES[item.status]}  ${item.job_id.slice(0, 8)}`;
+    return li;
+  }));
+}
+
+function drawLost() {
+  drawSignal({ status: "ERROR", detail: "신호등 프로그램에 연결하지 못했습니다." });
+  if (line) drawLine({ ...line, state: "STOP_FAULT", reason: "화면이 Raspberry Pi 와 끊겼습니다.", blocker: "연결을 확인하세요." });
+  $("btnMain").disabled = true;
+}
+
+async function act(action) {
   try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const osc = ctx.createOscillator(), gain = ctx.createGain();
-    osc.type = "square"; osc.frequency.value = freq;
-    gain.gain.value = 0.08;
-    osc.connect(gain); gain.connect(ctx.destination);
-    osc.start(); setTimeout(() => { osc.stop(); ctx.close(); }, ms);
-  } catch {}
-}
-
-function addLog(msg, cls = "") {
-  const ul = $("eventLog");
-  const li = document.createElement("li");
-  if (cls) li.className = cls;
-  li.textContent = `[${new Date().toLocaleTimeString("ko-KR")}] ${msg}`;
-  ul.prepend(li);
-  while (ul.children.length > 20) ul.lastChild.remove();
-}
-
-function updateStats() {
-  setText("stTotal", String(counts.total));
-  setText("stOk", String(counts.ok));
-  setText("stNg", String(counts.ng));
-  setText("stStops", String(counts.stops));
-  $("streakAlert").classList.toggle("show", counts.ngStreak >= 3);
-}
-
-function setBelt(mode, overlayText = "") {
-  const belt = $("belt"), badge = $("beltBadge");
-  belt.className = "belt-wrap " + mode;
-  if (mode === "running") {
-    badge.className = "badge live"; badge.textContent = "● 벨트 정상 가동";
-    setText("beltState", "정상 가동 중");
-  } else if (mode === "slow") {
-    badge.className = "badge"; badge.textContent = "▲ 감속 / 확인 대기";
-    setText("beltState", "감속 운행 (관리자 확인)");
-  } else if (mode === "stopped") {
-    badge.className = "badge stop"; badge.textContent = "■ 컨베이어 정지";
-    $("beltOverlay").textContent = overlayText || "⛔ 컨베이어 정지됨 — 확인 후 [재가동]을 누르세요";
-    setText("beltState", "정지 (재가동 대기)");
-  } else {
-    badge.className = "badge"; badge.textContent = "벨트 대기";
-    setText("beltState", "대기");
+    const res = await fetch("/api/line", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action }), signal: AbortSignal.timeout(3000),
+    });
+    if (!res.ok) throw new Error();
+    const answer = await res.json();
+    drawLine(answer.line);
+    if (answer.refused) setText("hint", answer.refused);
+  } catch {
+    drawLost();
   }
 }
 
-function triggerStop(status, reason, overlay) {
-  if (!latchedStop || latchedStop.status !== status) {
-    counts.stops += 1;
-    updateStats();
-    beep(status === "HAND" || status === "ESTOP" ? 1100 : 660, 260);
-    addLog(`${TITLES[status]} — ${reason}`, "ng");
-  }
-  latchedStop = { status, reason, overlay };
-  renderEffective({ status, detail: reason });
-}
-
-function renderEffective(serverState) {
-  const eff = latchedStop
-    ? { ...serverState, status: latchedStop.status, detail: latchedStop.reason }
-    : serverState;
-
-  $("panel").dataset.status = eff.status;
-  setText("title", TITLES[eff.status] || eff.status);
-  setText("detail", eff.detail);
-  if (serverState.device_id !== undefined) setText("device", serverState.device_id);
-  if (serverState.created_at !== undefined) {
-    setText("created", serverState.created_at && new Date(serverState.created_at).toLocaleString("ko-KR"));
-  }
-  if (serverState.job_id !== undefined) setText("job", serverState.job_id);
-
-  if (latchedStop) {
-    setBelt("stopped", latchedStop.overlay);
-  } else if (eff.status === "OK" || eff.status === "RUNNING") {
-    setBelt("running");
-  } else if (eff.status === "UNKNOWN") {
-    setBelt("slow");
-  } else if (eff.status === "ERROR") {
-    setBelt("stopped", "⚠️ 서버 통신 두절 — Fail-Safe 자동 정지");
-  } else {
-    setBelt("");
-  }
-}
-
-function onServerState(state) {
-  // 새 완료 작업 집계
-  if (state.job_id && state.job_id !== lastJobId && (state.status === "OK" || state.status === "NG" || state.status === "UNKNOWN")) {
-    lastJobId = state.job_id;
-    counts.total += 1;
-    if (state.status === "OK") {
-      counts.ok += 1; counts.ngStreak = 0;
-      addLog(`정상(OK) job=${state.job_id.slice(0, 8)} → 통과`, "ok");
-    } else if (state.status === "NG") {
-      counts.ng += 1; counts.ngStreak += 1;
-      triggerStop("NG", state.detail || "이물을 찾았습니다. 제거 후 재가동하세요.", "⛔ 이물 검출(NG) — 컨베이어 자동 정지!");
-    } else {
-      counts.ngStreak = 0;
-      addLog(`판정보류(UNKNOWN) job=${state.job_id.slice(0, 8)} → 감속 확인`);
-    }
-    updateStats();
-  }
-  renderEffective(state);
-}
-
+$("btnMain").onclick = () => line && act(line.state === "RUN" ? "stop" : line.state === "IDLE" ? "start" : "reset");
+$("btnHand").onclick = () => line && act(line.hand ? "hand_off" : "hand_on");
+$("btnEmergency").onclick = () => line && act(line.emergency ? "emergency_off" : "emergency_on");
+$("btnPractice").onclick = () => act("practice_ng");
 $("soundBtn").onclick = () => {
-  soundOn = !soundOn;
-  $("soundBtn").textContent = soundOn ? "🔊 경고음 ON" : "🔇 경고음 OFF";
+  if (audio) { audio.close(); audio = null; } else { audio = new AudioContext(); beep(); }
+  setText("soundBtn", audio ? "🔊 경고음 켜짐" : "🔇 경고음 꺼짐");
 };
-$("btnReset").onclick = () => {
-  if (latchedStop) {
-    latchedStop = null;
-    addLog("작업자 확인 완료 → 컨베이어 재가동 (RESET)", "ok");
-    beep(520, 100);
-    renderEffective({ status: "OK", detail: "컨베이어가 정상 재가동되었습니다." });
-  }
-};
-$("btnHand").onclick = () => triggerStop("HAND", "작업자 손 근접 감지 (안전거리 30cm 미만) — 즉시 정지!", "🖐️ 작업자 손 근접 감지 — 안전 비상정지!");
-$("btnEstop").onclick = () => triggerStop("ESTOP", "작업자가 비상정지(E-STOP) 버튼을 눌렀습니다.", "🛑 비상 정지 (E-STOP) 활성화");
-$("btnSimNg").onclick = () => {
-  counts.total += 1; counts.ng += 1; counts.ngStreak += 1; updateStats();
-  triggerStop("NG", "[시뮬레이션] 배추 이물 검출(NG) — 컨베이어 자동 정지", "⛔ [시뮬레이션] 이물 검출 — 컨베이어 정지!");
-};
-
-window.addEventListener("keydown", (e) => {
-  if (e.target.tagName === "INPUT") return;
-  const k = e.key.toLowerCase();
-  if (k === "r") $("btnReset").click();
-  else if (k === "h") $("btnHand").click();
-  else if (e.code === "Space") { e.preventDefault(); $("btnEstop").click(); }
-  else if (k === "n") $("btnSimNg").click();
+window.addEventListener("keydown", (event) => {
+  if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+  if (event.code === "Space") { event.preventDefault(); act("emergency_on"); }   // 풀 때는 버튼으로만
+  else if (event.code === "KeyH") $("btnHand").click();
 });
 
 async function poll() {
   try {
     const res = await fetch("/api/status", { cache: "no-store", signal: AbortSignal.timeout(3000) });
     if (!res.ok) throw new Error();
-    onServerState(await res.json());
+    const signal = await res.json();
+    drawSignal(signal);
+    drawLine(signal.line);
   } catch {
-    renderEffective({ status: "ERROR", detail: "신호등 프로그램 또는 서버에 연결하지 못했습니다." });
+    drawLost();
   }
   setTimeout(poll, 1000);
 }

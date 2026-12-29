@@ -1,13 +1,18 @@
 """장비 프로그램 시험. 카메라 · 서버 · Raspberry Pi 없이 규칙만 확인한다. 실행: python -m unittest (edge 폴더)"""
 import contextlib
+import http.client
 import io
+import json
+import threading
 import unittest
+from http.server import ThreadingHTTPServer
 from unittest.mock import MagicMock, patch
 
 import signal_light
 import win_camera
 from django_api import Server, ServerError
-from signal_light import SignalLight
+from line_rules import Line
+from signal_light import Screen, SignalLight
 from signal_rules import classify
 from win_camera import handle
 
@@ -79,6 +84,118 @@ class SignalLightTest(QuietTest):
             self.assertEqual(self.status(), "OK")
             clock.return_value = 80
             self.assertEqual(self.status(), "ERROR")
+
+
+class LineTest(QuietTest):
+    """컨베이어 화면. 한 번 멈추면 이유가 없어지고 사람이 해제해야 다시 움직인다."""
+
+    def setUp(self):
+        super().setUp()
+        self.line = Line()
+        self.see("WAITING")
+        self.line.act("start")
+        self.assertEqual(self.line.state, "RUN")
+
+    def see(self, status, job_id=None):
+        self.line.update({"status": status, "job_id": job_id})
+
+    def restart(self):
+        self.assertIsNone(self.line.act("reset"))
+        self.assertIsNone(self.line.act("start"))
+
+    def test_only_defect_or_missed_inspection_stops(self):
+        for status, expected in (("RUNNING", "RUN"), ("OK", "RUN"), ("UNKNOWN", "RUN"), ("NG", "STOP_QUALITY"), ("ERROR", "STOP_FAULT")):
+            self.see(status, status)
+            self.assertEqual(self.line.state, expected, status)
+            if expected != "RUN":
+                self.restart()
+
+    def test_stays_stopped_until_released_and_same_defect_does_not_stop_again(self):
+        self.see("NG", "a")
+        self.see("OK", "b")
+        self.assertEqual(self.line.state, "STOP_QUALITY")
+        self.assertIsNotNone(self.line.act("start"))      # 해제를 건너뛸 수 없다
+        self.restart()
+        self.see("NG", "c")
+        self.restart()
+        self.see("NG", "c")
+        self.assertEqual((self.line.state, self.line.counts["NG"]), ("RUN", 2))
+
+    def test_cannot_release_while_hand_or_emergency_or_disconnected(self):
+        for on, off in (("hand_on", "hand_off"), ("emergency_on", "emergency_off")):
+            self.line.act(on)
+            self.assertEqual(self.line.state, "STOP_SAFETY")
+            self.assertIsNotNone(self.line.act("reset"))
+            self.line.act(off)
+            self.assertEqual(self.line.state, "STOP_SAFETY")      # 손을 치워도 저절로 움직이지 않는다
+            self.restart()
+        self.see("ERROR")
+        self.assertEqual(self.line.state, "STOP_FAULT")
+        self.assertIsNotNone(self.line.act("reset"))
+        self.see("WAITING")
+        self.assertEqual(self.line.state, "STOP_FAULT")
+        self.restart()
+
+    def test_more_urgent_reason_wins(self):
+        self.see("NG", "a")
+        self.line.act("hand_on")
+        self.see("ERROR")
+        self.assertEqual((self.line.state, self.line.read()["stops"]), ("STOP_SAFETY", 1))
+
+    def test_cannot_start_with_hand_near(self):
+        self.line.act("stop")
+        self.line.act("hand_on")
+        self.assertIsNotNone(self.line.act("start"))
+        self.assertEqual(self.line.state, "IDLE")
+
+    def test_three_defects_in_a_row_ask_to_check_process(self):
+        for job_id in "abc":
+            self.see("NG", job_id)
+            reason = self.line.reason
+            self.restart()
+        self.assertIn("3번", reason)
+
+    def test_late_result_replaces_timeout(self):
+        self.see("ERROR", "a")
+        self.see("OK", "a")
+        self.assertEqual((self.line.counts["ERROR"], self.line.counts["OK"], len(self.line.recent)), (0, 1, 1))
+
+    def test_practice_is_not_counted(self):
+        self.line.act("practice_ng")
+        self.assertEqual((self.line.state, self.line.counts["NG"]), ("STOP_QUALITY", 0))
+
+
+class ScreenTest(QuietTest):
+    def setUp(self):
+        super().setUp()
+        self.web = ThreadingHTTPServer(("127.0.0.1", 0), Screen)
+        self.web.light, self.web.line = SignalLight(), Line()
+        threading.Thread(target=self.web.serve_forever, daemon=True).start()
+        self.addCleanup(self.web.server_close)
+        self.addCleanup(self.web.shutdown)
+
+    def request(self, method, path, body=None, content_type="application/json"):
+        conn = http.client.HTTPConnection("127.0.0.1", self.web.server_port, timeout=5)
+        self.addCleanup(conn.close)
+        conn.request(method, path, body, {"Content-Type": content_type})
+        answer = conn.getresponse()
+        return answer.status, answer.read()
+
+    def test_button_and_status(self):
+        self.web.light.on_job(None)
+        self.request("GET", "/api/status")
+        status, body = self.request("POST", "/api/line", json.dumps({"action": "start"}))
+        self.assertEqual((status, json.loads(body)["refused"]), (200, None))
+        self.web.light.on_job(job("a", "SUCCESS", "NG"))
+        data = json.loads(self.request("GET", "/api/status")[1])
+        self.assertEqual((data["status"], data["line"]["state"]), ("NG", "STOP_QUALITY"))
+
+    def test_wrong_requests_change_nothing(self):
+        for body in ("", "{", "[]", "{}", '{"action": []}', '{"action": "x"}'):
+            status, answer = self.request("POST", "/api/line", body)
+            self.assertEqual((status, bool(json.loads(answer)["refused"])), (200, True), body)
+        self.assertEqual(self.request("POST", "/api/line", '{"action": "start"}', "text/plain")[0], 404)
+        self.assertEqual(self.web.line.state, "IDLE")
 
 
 class ServerTest(unittest.TestCase):
