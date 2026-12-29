@@ -15,7 +15,7 @@ test -s "$TARGET" || {
 source "$TARGET"
 : "${PI_HOST:?target 파일에 PI_HOST가 없습니다}"
 
-FILES=(signal_light.py signal_rules.py signal_light.html django_api.py)
+FILES=(signal_light.py signal_rules.py line_rules.py signal_light.html django_api.py)
 
 echo "[light] 보내기 전 시험"
 python3 -B -m unittest
