@@ -1,0 +1,2 @@
+# ONNX 모델로 추론할 때만 쓴다 (Jetson 이미지 deploy/Dockerfile.jetson, 자동 검사)
+onnxruntime==1.32.0

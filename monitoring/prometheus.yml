@@ -19,6 +19,11 @@ scrape_configs:
     static_configs:
       - targets: ["ai-server:8001"]
 
+  # Jetson 에 AI 서버를 배포한 뒤 주석을 풀고 주소를 넣는다. 저장소에는 실제 주소를 올리지 않는다 (docs/11 2-3)
+  # - job_name: jetson
+  #   static_configs:
+  #     - targets: ["<jetson-ip>:8001"]
+
   - job_name: worker
     metrics_path: /metrics
     static_configs:

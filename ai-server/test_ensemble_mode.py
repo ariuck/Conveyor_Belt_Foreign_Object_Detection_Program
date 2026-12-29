@@ -27,7 +27,7 @@ class EnsembleModeTests(unittest.TestCase):
 
     def test_response_keeps_the_api_format(self):
         s = main.state
-        s.model, s.ensemble, s.ready, s.version = FakeDetector(), True, True, "ens_test"
+        s.model, s.runtime, s.ready, s.version = FakeDetector(), "ensemble", True, "ens_test"
         png = cv2.imencode(".png", np.full((320, 640, 3), 140, np.uint8))[1].tobytes()
         r = self.client.post("/predict", files={"file": ("a.png", png, "image/png")})
         self.assertEqual(r.status_code, 200, r.text)
