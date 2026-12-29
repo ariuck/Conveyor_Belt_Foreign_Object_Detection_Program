@@ -1,0 +1,92 @@
+# AI 서버 이미지 CI: 이미지를 만들고, 실행해서 추론까지 되면 배포 파일로 보관한다.
+# 코드 테스트는 ci.yml 이 따로 한다. EC2 로 보내는 일은 여기서 하지 않는다.
+name: FastAPI CI
+
+on:
+  push:
+    branches: [main]
+    paths:                      # 이 파일들이 바뀔 때만 실행한다
+      - "ai-server/**"
+      - "ci/**"
+      - "ai/subject8/models/final/final_best.pt"
+      - ".github/workflows/ai-ci.yml"
+  pull_request:                 # 합치기 전에도 검사한다 (배포 파일은 만들지 않는다)
+    paths:                      # 위 목록과 똑같이 적는다
+      - "ai-server/**"
+      - "ci/**"
+      - "ai/subject8/models/final/final_best.pt"
+      - ".github/workflows/ai-ci.yml"
+
+permissions:
+  contents: read                # 코드 읽기만 허용
+
+concurrency:
+  group: ai-ci-${{ github.ref }}
+  cancel-in-progress: true      # 같은 브랜치에 새 커밋이 오면 앞선 실행을 멈춘다
+
+env:
+  # 어떤 커밋의 몇 번째 실행으로 만든 이미지인지 이름에 남긴다
+  TAG: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+  IMAGE: kimchi-ai-ec2
+
+defaults:
+  run:
+    shell: bash                 # 중간 명령이 실패하면 바로 멈춘다 (pipefail 포함)
+
+jobs:
+  test:
+    name: 이미지 만들기 · 추론 검사
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: 필요한 폴더만 받기
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            ai-server
+            ci
+            ai/subject8/models/final
+
+      - name: 이미지 만들기
+        run: |
+          docker build --platform linux/amd64 -f ci/Dockerfile.ec2 \
+            --build-context model=ai/subject8/models/final \
+            -t "$IMAGE:$TAG" ai-server
+
+      - name: AI 서버 실행
+        run: |
+          docker run -d --name kimchi-ai-test \
+            --env-file ci/ai.env.example \
+            -p 127.0.0.1:28001:8001 \
+            "$IMAGE:$TAG"
+
+      - name: 추론 검사
+        run: python3 ci/probe.py 28001
+
+      - name: 실패하면 서버 로그 보기
+        if: failure()
+        run: docker logs --tail 50 kimchi-ai-test
+
+      # 여기부터는 검사를 통과한 main 에서만 실행된다
+      - name: 배포 파일 만들기
+        if: github.event_name == 'push'
+        run: |
+          mkdir -p release
+          docker save "$IMAGE:$TAG" | gzip > release/image.tar.gz
+          cp ci/ai.env.example release/ai.env
+          echo "$TAG" > release/tag.txt
+          ls -lh release
+
+      - name: 배포 파일 보관
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-${{ env.TAG }}
+          path: release/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0  # 이미 압축된 파일이다
+
+      - name: 테스트 컨테이너 지우기
+        if: always()
+        run: docker rm -f kimchi-ai-test || true
