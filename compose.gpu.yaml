@@ -1,8 +1,15 @@
 # AI 서버를 GPU 로 실행하는 선택 설정 (NVIDIA GPU 가 있는 PC 전용). 이미지는 CPU 와 같은 kimchi-ai:1.0 이다.
 # .env 에 아래 한 줄을 넣으면 평소처럼 docker compose up -d 만 해도 GPU 로 켜진다. GPU 가 없는 PC 에서 넣으면 AI 서버가 켜지지 않는다.
 #   COMPOSE_FILE=compose.yaml:compose.override.yaml:compose.gpu.yaml
+# 모델은 3개를 합친 ens_soup3 를 쓴다 (exp050 보다 이물 점수가 높고 초당 3장을 처리한다, docs/15 의 4장). exp050 으로 되돌리려면 .env 에 AI_ENSEMBLE_CONFIG= 를 넣는다.
 services:
   ai-server:
+    environment:
+      AI_ENSEMBLE_CONFIG: ${AI_ENSEMBLE_CONFIG-/app/subject8/configs/service_soup3.yaml}
+    volumes:
+      - ./ai/subject8/src:/app/subject8/src:ro
+      - ./ai/subject8/configs:/app/subject8/configs:ro
+      - ./ai/subject8/models:/app/subject8/models:ro
     deploy:
       resources:
         reservations:

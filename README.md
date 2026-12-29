@@ -101,7 +101,7 @@ group_3/
 │       ├── templates/kimchi/            # base, login, signup, inspection, history_detail, handover, review, dashboard
 │       └── static/kimchi/               # css/common.css · dashboard.css, js/api.js · auth.js · inspection.js · history.js · handover.js · review.js · dashboard.js
 ├── ai-server/                           # FastAPI AI 추론 서버 (:8001)
-│   ├── main.py                          # GET /health, POST /predict (YOLO11s exp050 · imgsz 2240 · conf 0.25, 선택: 최종 모델 ens_v11_2 + OpenCV)
+│   ├── main.py                          # GET /health, POST /predict (YOLO11s exp050 · imgsz 2240 · conf 0.25, GPU: ens_soup3 · 선택: 최종 모델 ens_v11_2 + OpenCV)
 │   ├── onnx_detector.py                 # Jetson 용 ONNX 추론 (AI_WEIGHT_PATH 가 .onnx 일 때)
 │   ├── image_validation.py, metrics.py, Dockerfile, requirements.txt (Jetson 은 requirements-onnx.txt), test_*.py
 │   └── models/best.pt                   # ai/subject8/models/final/final_best.pt 복사본 (Git 제외)
@@ -182,8 +182,8 @@ uvicorn main:app --host 127.0.0.1 --port 8001
 cd ai-server && AI_ENSEMBLE_CONFIG=../ai/subject8/configs/best_model_v11_2.yaml uvicorn main:app --host 127.0.0.1 --port 8001
 ```
 - 사진 한 장 약 2초(RTX 3060), 동시 4장이면 마지막 사진이 약 8초(한 장씩 처리하므로 계산한 값)다 (Django 제한 10초 안). `/health` 의 `model_version` 이 `ens_v11_2` 이면 켜진 것이다.
-- 결과에 모델 이름이 남으려면 DB 에 모델이 등록돼 있어야 한다. `migrate` 는 `exp050` · `ens_v8` 만 등록하므로 관리자 화면(`/admin/kimchi/aimodel/`)에서 `yolo11s_cabbage` · `ens_v11_2` 를 추가한다. 사용 버전으로 전환하면 "활성 모델과 다름" 경고가 사라진다.
-- 기본값은 그대로 `exp050` 이다. Docker Compose 는 이미지에 `ai/subject8` 이 없어 `exp050` 만 쓴다.
+- 결과에 모델 이름이 남으려면 DB 에 모델이 등록돼 있어야 한다. `migrate` 가 `exp050` · `ens_v8` · `ens_soup3` · `ens_v11_2` 를 등록한다. 관리자 화면(`/admin/kimchi/aimodel/`)에서 쓰는 모델을 사용 버전으로 전환하면 "활성 모델과 다름" 경고가 사라진다.
+- 라인 판정에는 이 모델 대신 `ens_soup3` 를 쓴다: `AI_ENSEMBLE_CONFIG=../ai/subject8/configs/service_soup3.yaml` (사진 한 장 0.23초). Docker Compose 는 CPU 면 `exp050`, GPU 설정(`compose.gpu.yaml`)을 켜면 `ens_soup3` 를 쓴다. 고른 이유는 [docs/15](docs/15_이물검출성능정리.md).
 
 ### ② Django 운영 웹·API 서버 실행 (`drf/` — 포트 `8000`)
 ```bash

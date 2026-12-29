@@ -1,0 +1,13 @@
+# PC GPU 서비스용 조합 (2026-12-30): 평균 모델 3개만 합친다. 가장 정확한 최종 모델은 best_model_v11_2.yaml
+# 고른 이유: 모델 177개와 조합 5개를 같은 Val 로 다시 채점했을 때 사진 1장 0.5초 안에서 이물 mAP50-95 가 가장 높다 (scripts/131)
+# Val 0.8794 → 0.8935 (exp050 보다 +1.4%p, 95% 구간 +0.6 ~ +3.0) · 사진 1장 0.23초 (RTX 3060)
+# 갈변 전담 모델이 없어 갈변은 거의 찾지 못한다 (exp050 과 같다)
+version: ens_soup3
+models:
+  - soup3_v6_cp3_seed123
+  - soup3_v6_cp3_seed7
+  - soup3_v6_cp3_seed42
+imgsz: 2240
+flips: [none]
+wbf_iou: 0.7
+conf: 0.25          # exp050 과 같은 서비스 기준
