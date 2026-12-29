@@ -1,7 +1,7 @@
 # 조각김치(배추) 이물검출 AI 서빙 및 품질 분석 시스템
 
 > **AI Campus · 3조 김치워리어**  
-> 팀 피그마: [3조 김치워리어 (v1.1)](https://www.figma.com/design/l6y6xXDBbAqLZx05B7PQYF) · 모델 학습 결과 보존 태그: [`subject7-8-final`](https://github.com/ariuck/group_3/tree/subject7-8-final)
+> 팀 피그마: [3조 김치워리어 (v1.1)](https://www.figma.com/design/l6y6xXDBbAqLZx05B7PQYF) · 모델 학습 결과 보존 태그: [`subject7-8-final`](https://github.com/tjrqja021206-a11y/Conveyor_Belt_Foreign_Object_Detection_Program/tree/subject7-8-final)
 
 ---
 
@@ -13,8 +13,10 @@
 | **처리 속도** | 라인 3개(초당 3장)에서 평균 완료시간 31.8초 → **0.22초**, 처리 한계 초당 약 2.2장 → **약 17장** (AI 추론을 CPU 에서 GPU 로, 모델은 같은 `exp050`). GPU 가 없으면 초당 2장까지다 | [docs/10 2-5](docs/10_시스템모니터링및최적화보고서.md) |
 | **장애 대응** | AI 서버가 2분 꺼졌을 때 실패한 검사 300건 중 125건 → **0건** (자동 재시도). 약 1분 만에 알림이 울리고 Grafana 가 Discord 로 보낸다 | [docs/10 2-5](docs/10_시스템모니터링및최적화보고서.md) |
 | **코드 최적화** | 대시보드 요약 응답 14.56 → **3.26ms**, 판정 검토 쿼리 11 → **4개** | [docs/10 5장](docs/10_시스템모니터링및최적화보고서.md) |
+| **장비 연동** | 촬영을 요청한 뒤 Raspberry Pi 4 실물 신호등에 결과가 뜨기까지 **1.6 ~ 2.9초** (모의 카메라, AI 추론은 PC) | [docs/11 4장](docs/11_EdgeAI및장비연동보고서.md) |
+| **자동 검사 · 배포** | PR 마다 코드를 테스트하고, AI 서버 · 모델 · 배포 파일이 바뀌면 EC2 · Jetson 용 이미지로 추론까지 검사한다. 배포한 버전이 추론에 실패하면 이전 버전으로 되돌린다 (PC 에서 시험) | [docs/12 3장](docs/12_서비스배포및운영보고서.md) |
 
-**아직 안 되는 것:** 갈변은 거의 찾지 못한다(Test 5.6%). 정상 김치에서 잘못 울리는 비율은 재지 못했고, 웹 신호등은 Raspberry Pi 4 실물에서 확인했지만 Jetson 배포 이미지는 PC 에서만 확인했고 실물 Jetson · 카메라 · 컨베이어는 연결 전이다. 최종 모델은 GPU 에서도 1장에 약 2초라 서비스 기본값은 아직 `exp050` 이다.
+**아직 안 되는 것:** 갈변은 거의 찾지 못한다(Test 5.6%). 정상 김치에서 잘못 울리는 비율은 재지 못했다. 실물 Jetson · 카메라 · 컨베이어는 아직 연결하지 않았고 EC2 에도 배포하지 않았다 (Jetson 용 이미지는 PC 와 GitHub ARM64 서버에서만 확인). 최종 모델은 GPU 에서도 1장에 약 2초라 서비스 기본값은 아직 `exp050` 이다.
 
 | Class 별 Test 점수 | 초당 3장일 때 Grafana 대시보드 |
 | :---: | :---: |
@@ -31,7 +33,7 @@
 ## 2. 주요 기능
 
 - **회원가입 · 로그인 · 권한 관리 (`F-001`, `F-002`)**: 가입 신청 시 승인 대기(`PENDING`) 저장, 관리자 승인 후 로그인 → JWT(Access · Refresh) 발급, 작업자/관리자 접근 제어
-- **배추 이물 검사 및 NG 조치 (`F-003`)**: 담당 라인 시작·정지, 단건 검사 실행, 카메라 촬영 검사, BBox 시각화, NG 판정 건 `[제거]`/`[재투입]` 조치 기록
+- **배추 이물 검사 및 NG 조치 (`F-003`)**: 담당 라인 시작·정지, 단건 검사 실행, 카메라 촬영 검사, BBox 시각화, NG 판정 건 `[제거]`/`[재투입]` 조치 기록, Raspberry Pi 웹 신호등으로 최근 판정 표시 (정상 녹색 · 판정보류 황색 · 불량 적색)
 - **검사 이력 · 교대 인수인계 (`F-004`)**: 날짜·교대·라인·판정 필터 조회, 상세 BBox·판정 근거 확인, 교대별 인수인계 보고서·메모 작성 및 관리자 확인
 - **관리자 통계 · 판정 검토 · 관리 (`F-005`)**: Data Mart 갱신, 품질 대시보드(불량률 · 확인할 일 · 교대 · 날짜 · 이물 · 장치 차트), 판정보류(`UNKNOWN`) 최종 확정 및 실패(`FAILED`) 작업 재시도, Django Admin 마스터 관리
 
@@ -48,6 +50,9 @@
 | 운영 DB | 로컬 WSL 검증: PostgreSQL 18.7 · Compose: `postgres:17-alpine` · 앱 DB `kimchi_db` · psycopg 3.3.2 (SQLite3는 로컬 테스트용) |
 | 데이터 / 분석 | Pandas 3.1, PyArrow 22 (Parquet Lakehouse · Data Mart) |
 | 프론트엔드 | Django Templates, HTML5, CSS3, Vanilla JS (`fetch`), Chart.js |
+| 장비 | 카메라 PC(Windows · 다흥 Galaxy SDK · Pillow), Jetson(ONNX Runtime), Raspberry Pi 4(Python 기본 기능만 사용) |
+| 모니터링 | Prometheus 3.5.0, Grafana 12.1.1, Discord 알림 |
+| 배포 / 자동 검사 | Docker Compose, Kubernetes(Minikube), GitHub Actions |
 
 ---
 
@@ -60,10 +65,14 @@ flowchart LR
     DRF -->|"Job(PENDING) 저장 후<br/>job_id 등록"| MQ[("Redis<br/>작업 큐")]
     MQ --> WK["Celery Worker (drf/kimchi/tasks.py)<br/>services.execute_inspection()"]
     WK <-->|"상태 RUNNING → SUCCESS/FAILED<br/>결과 저장"| DB
-    WK -->|"내부 HTTP POST /predict (:8001)<br/>X-Job-ID"| AI["FastAPI AI 서빙 (ai-server/main.py)<br/>YOLO best.pt · OpenCV 품질 지표"]
+    WK -->|"내부 HTTP POST /predict (:8001)<br/>X-Job-ID"| AI["FastAPI AI 서빙 (ai-server/main.py)<br/>PC: YOLO best.pt / Jetson: ONNX<br/>OpenCV 품질 지표"]
+    CAM["카메라 PC<br/>edge/win_camera.py"] -->|"촬영 요청 조회 · 사진 업로드"| DRF
+    PI["Raspberry Pi 웹 신호등<br/>edge/signal_light.py"] -->|"1초마다 최근 결과 조회 (I-08)"| DRF
     DB -->|"Bronze → Silver → Gold"| LH["Lakehouse · Data Mart<br/>(Parquet / JSON)"]
     LH -->|"D-01 ~ D-08"| UI
 ```
+
+AI 추론은 기본으로 PC 의 `ai-server` 가 합니다. `.env` 의 `AI_SERVER_URL` 을 Jetson 주소로 바꾸면 Jetson 이 대신합니다 (실물 Jetson 은 연결 전).
 
 ---
 
@@ -77,7 +86,7 @@ group_3/
 ├── compose.gpu.yaml                     # (선택) AI 서버를 NVIDIA GPU 로 실행
 ├── .env.example                         # Docker 환경변수 예시 (.env 는 Git 제외)
 ├── docs/                                # 설계 · 명세 · 검증 · 보고서 (안내: docs/README.md)
-│   ├── 00_전체연결가이드.md ~ 15_이물검출성능정리.md
+│   ├── 00_전체연결가이드.md ~ 16_복합장애시나리오_자동확장비교.md
 │   ├── api_collection/                  # Insomnia · Postman 컬렉션, AI 추론 증빙 (curl · 화면 캡처)
 │   └── images/                          # ERD · 화면 흐름도 SVG, 화면 · 모니터링 캡처
 ├── drf/                                 # Django + DRF 웹·API·템플릿 프로젝트
@@ -85,24 +94,25 @@ group_3/
 │   ├── mysite/                          # settings.py, urls.py, celery.py
 │   ├── scripts/                         # PostgreSQL 계정 · DB 준비 스크립트
 │   └── kimchi/                          # 운영 DB 11테이블 · API 33개 · Lakehouse · 화면
-│       ├── models.py, serializers.py, services.py, tasks.py, ai_client.py, lakehouse.py
+│       ├── models.py, serializers.py, services.py, tasks.py, ai_client.py, lakehouse.py, shifts.py
 │       ├── api_views.py, api_captures.py, captures.py, api_dashboard.py, api_urls.py, views.py, admin.py
 │       ├── authentication.py, permissions.py, metrics.py, pipeline_metrics.py
-│       ├── management/commands/         # seed_demo, refresh_marts, fail_stuck_jobs
+│       ├── management/commands/         # seed_demo, refresh_marts, fail_stuck_jobs, cleanup_inspection_images
 │       ├── templates/kimchi/            # base, login, signup, inspection, history_detail, handover, review, dashboard
-│       └── static/kimchi/               # css/common.css, js/api.js · auth.js · inspection.js · history.js · handover.js · review.js
+│       └── static/kimchi/               # css/common.css · dashboard.css, js/api.js · auth.js · inspection.js · history.js · handover.js · review.js · dashboard.js
 ├── ai-server/                           # FastAPI AI 추론 서버 (:8001)
 │   ├── main.py                          # GET /health, POST /predict (YOLO11s exp050 · imgsz 2240 · conf 0.25, 선택: 최종 모델 ens_v10_2 + OpenCV)
 │   ├── onnx_detector.py                 # Jetson 용 ONNX 추론 (AI_WEIGHT_PATH 가 .onnx 일 때)
-│   ├── metrics.py, Dockerfile, requirements.txt, test_server.py
+│   ├── image_validation.py, metrics.py, Dockerfile, requirements.txt (Jetson 은 requirements-onnx.txt), test_*.py
 │   └── models/best.pt                   # ai/subject8/models/final/final_best.pt 복사본 (Git 제외)
 ├── edge/                                # 장비 프로그램: 카메라 PC 촬영(win_camera.py), Raspberry Pi 웹 신호등(signal_light.py) — docs/11
-├── deploy/                              # AI 서버 배포: EC2 · Jetson 이미지, 전송 · 교체 · 복구 스크립트 — docs/12 2-6
+├── deploy/                              # AI 서버 배포(EC2 · Jetson 이미지, 전송 · 교체 · 복구)와 신호등 전송 · 실행 스크립트 — docs/12 2-6, docs/11 3-2
 ├── ci/                                  # 배포한 AI 서버의 추론 검사(probe.py)
 ├── .github/workflows/                   # 자동 검사: ci.yml(코드), ai-ci.yml(이미지) — docs/12 3장
 ├── k8s-monitoring/                      # Kubernetes 배포 설정 12개 (00-namespace ~ 11-hpa), GPU 선택 설정 gpu/, AI 이미지 Dockerfile.ai
 ├── monitoring/                          # prometheus.yml, Grafana 데이터소스 · 대시보드 · 알림 자동 설정
 ├── scripts/                             # 문서 링크 점검, API 컬렉션 생성, 부하 · DB 연결 측정, 정상 · 지연 · 오류 기능 확인(smoke_test.py), Kubernetes 실행(start_k8s.sh) · 운영 시나리오(k8s_scenario.py)
+├── figma_scripts/                       # 팀 피그마에 넣을 그림(SVG)을 만드는 스크립트
 └── ai/                                  # 라벨링 · YOLO 학습/평가
     ├── subject7/
     └── subject8/
@@ -283,15 +293,33 @@ Insomnia 또는 Postman 에서 [`docs/api_collection/kimchi_api.postman_collecti
 - **`S 보안 확인`**: 토큰 없음 `401` · 잘못된 메서드 `405` · API 밖 화면의 CSRF `403` 은 보안이 정상 동작한 결과입니다.
 - 사용법 · 결과 해석: [docs/api_collection/README.md](docs/api_collection/README.md) · AI 추론 화면 증빙: [docs/06 1-7](docs/06_실행검증및연결도.md#1-7-ai-추론-데이터-전달-증빙--insomnia-화면-2026-12-15)
 
+### ⑧ 장비 연결 · AI 서버 배포 (선택)
+④ 또는 ⑤ 로 PC 의 서비스를 켠 뒤 필요한 장비만 연결합니다. 장비 주소와 계정은 저장소에 올리지 않고 PC 의 `~/.config/kimchi/target` 에만 적습니다. 준비물과 계정 만들기는 표의 문서에 있습니다.
+
+| 하려는 일 | 명령 | 자세한 방법 |
+| --- | --- | --- |
+| 카메라 촬영 검사 (카메라 PC) | `python edge/win_camera.py --server http://127.0.0.1:8000 --device LINE1-CAM01 --user <카메라 계정>` | [docs/11 2-4](docs/11_EdgeAI및장비연동보고서.md) |
+| 신호등 프로그램 보내기 (처음 · 코드가 바뀐 때) | `bash deploy/send_light.sh` | [docs/11 3-2](docs/11_EdgeAI및장비연동보고서.md) |
+| 신호등 켜기 → `http://127.0.0.1:18080` | `bash deploy/run_light.sh` | [docs/11 3-2](docs/11_EdgeAI및장비연동보고서.md) |
+| AI 서버를 Jetson 에 배포 (실물 확인 전) | `bash deploy/watch.sh jetson` | [docs/12 2-6](docs/12_서비스배포및운영보고서.md) |
+| AI 서버를 EC2 에 배포 (실제 배포 전) | `bash deploy/watch.sh ec2` | [docs/12 2-6](docs/12_서비스배포및운영보고서.md) |
+
+- 카메라가 없으면 첫 번째 명령에 `--image <사진 파일>` 을 붙여 연습할 수 있습니다.
+- `watch.sh` 는 켜 둔 동안 `main` 에서 새로 통과한 이미지만 배포합니다. `main` 에 합치는 것만으로는 장비가 바뀌지 않습니다.
+
 ---
 
 > **Compose 실행 범위:** 현재 Django 컨테이너는 `runserver --insecure`를 사용하므로 로컬 통합·시연용입니다. 포트도 `127.0.0.1`에만 바인딩됩니다. 이 구성을 인터넷 공개 운영 서버로 사용하지 말고, 실제 배포 전에는 운영용 WSGI 서버, HTTPS 리버스 프록시, 정적 파일 제공 및 비밀값 관리를 별도로 구성해야 합니다.
 
 ## 8. 설계 문서 링크 (`docs/`)
 
-- [docs/README.md](docs/README.md) — 문서 전체 안내
-- [01_기능정의서.md](docs/01_기능정의서.md) · [02_ERD.md](docs/02_ERD.md) · [03_테이블명세서.md](docs/03_테이블명세서.md)
-- [04_API명세서.md](docs/04_API명세서.md) · [05_화면설계서.md](docs/05_화면설계서.md) · [06_실행검증및연결도.md](docs/06_실행검증및연결도.md) · [07_공통개발규약.md](docs/07_공통개발규약.md)
-- [00_전체연결가이드.md](docs/00_전체연결가이드.md) (ID 연결표 · 기능별 코드 흐름) · [08_AI모델개발계획및설계서.md](docs/08_AI모델개발계획및설계서.md) · [09_AI실험및성능개선보고서.md](docs/09_AI실험및성능개선보고서.md)
-- [10_시스템모니터링및최적화보고서.md](docs/10_시스템모니터링및최적화보고서.md) · [11_EdgeAI및장비연동보고서.md](docs/11_EdgeAI및장비연동보고서.md) · [12_서비스배포및운영보고서.md](docs/12_서비스배포및운영보고서.md)
-- [15_이물검출성능정리.md](docs/15_이물검출성능정리.md) — 이물 5종 검출 성능 · 모델 선택 근거 · 한계
+문서별 자세한 안내는 [docs/README.md](docs/README.md) 에 있습니다.
+
+| 구분 | 문서 |
+| --- | --- |
+| 처음 볼 문서 | [00 전체연결가이드](docs/00_전체연결가이드.md) (ID 연결표 · 기능별 코드 흐름) |
+| 설계 · 명세 | [01 기능정의서](docs/01_기능정의서.md) · [02 ERD](docs/02_ERD.md) · [03 테이블명세서](docs/03_테이블명세서.md) · [04 API명세서](docs/04_API명세서.md) · [05 화면설계서](docs/05_화면설계서.md) |
+| 검증 · 규칙 | [06 실행검증및연결도](docs/06_실행검증및연결도.md) · [07 공통개발규약](docs/07_공통개발규약.md) |
+| AI 모델 | [08 AI모델개발계획및설계서](docs/08_AI모델개발계획및설계서.md) · [09 AI실험및성능개선보고서](docs/09_AI실험및성능개선보고서.md) · [15 이물검출성능정리](docs/15_이물검출성능정리.md) |
+| 운영 · 장비 · 배포 | [10 시스템모니터링및최적화보고서](docs/10_시스템모니터링및최적화보고서.md) · [11 EdgeAI및장비연동보고서](docs/11_EdgeAI및장비연동보고서.md) · [12 서비스배포및운영보고서](docs/12_서비스배포및운영보고서.md) · [16 복합장애시나리오_자동확장비교](docs/16_복합장애시나리오_자동확장비교.md) |
+| 확장 계획 | [13 스마트팩토리확장계획서](docs/13_스마트팩토리확장계획서.md) · [14 스마트팩토리운영시나리오](docs/14_스마트팩토리운영시나리오.md) |
