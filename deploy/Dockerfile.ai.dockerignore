@@ -1,0 +1,6 @@
+# 이미지에 필요한 파일만 보낸다 (학습 사진 · 다른 가중치 · .env 가 들어가지 않도록 전부 막고 골라서 연다)
+*
+!ai-server/requirements.txt
+!ai-server/*.py
+ai-server/test_*.py
+!ai/subject8/models/final/final_best.pt
