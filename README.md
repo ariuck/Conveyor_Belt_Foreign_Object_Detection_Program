@@ -9,14 +9,14 @@
 
 | 구분 | 결과 (실측) | 근거 |
 | --- | --- | --- |
-| **이물 검출** | 처음 보는 사진 81장에서 이물 5종 mAP50-95 82.4% → **87.3%** (최종 모델 `ens_v10_2`). 갈변까지 넣은 6종 공식 점수는 68.7% → **73.7%** | [docs/15](docs/15_이물검출성능정리.md) |
+| **이물 검출** | 처음 보는 사진 81장에서 이물 5종 mAP50-95 82.4% → **87.3%** (최종 모델 `ens_v11_2`). 갈변까지 넣은 6종 평균은 68.7% → **74.3%** | [docs/15](docs/15_이물검출성능정리.md) |
 | **처리 속도** | 라인 3개(초당 3장)에서 평균 완료시간 31.8초 → **0.22초**, 처리 한계 초당 약 2.2장 → **약 17장** (AI 추론을 CPU 에서 GPU 로, 모델은 같은 `exp050`). GPU 가 없으면 초당 2장까지다 | [docs/10 2-5](docs/10_시스템모니터링및최적화보고서.md) |
 | **장애 대응** | AI 서버가 2분 꺼졌을 때 실패한 검사 300건 중 125건 → **0건** (자동 재시도). 약 1분 만에 알림이 울리고 Grafana 가 Discord 로 보낸다 | [docs/10 2-5](docs/10_시스템모니터링및최적화보고서.md) |
 | **코드 최적화** | 대시보드 요약 응답 14.56 → **3.26ms**, 판정 검토 쿼리 11 → **4개** | [docs/10 5장](docs/10_시스템모니터링및최적화보고서.md) |
 | **장비 연동** | 촬영을 요청한 뒤 Raspberry Pi 4 실물 신호등에 결과가 뜨기까지 **1.6 ~ 2.9초** (모의 카메라, AI 추론은 PC) | [docs/11 4장](docs/11_EdgeAI및장비연동보고서.md) |
 | **자동 검사 · 배포** | PR 마다 코드를 테스트하고, AI 서버 · 모델 · 배포 파일이 바뀌면 EC2 · Jetson 용 이미지로 추론까지 검사한다. 배포한 버전이 추론에 실패하면 이전 버전으로 되돌린다 (PC 에서 시험) | [docs/12 3장](docs/12_서비스배포및운영보고서.md) |
 
-**아직 안 되는 것:** 갈변은 거의 찾지 못한다(Test 5.6%). 정상 김치에서 잘못 울리는 비율은 재지 못했다. 실물 카메라 · 컨베이어는 아직 연결하지 않았고 EC2 에도 배포하지 않았다 (실물 Jetson 은 배포 후 시험 그림으로만 확인). 최종 모델은 GPU 에서도 1장에 약 2초라 서비스 기본값은 아직 `exp050` 이다.
+**아직 안 되는 것:** 갈변은 자동 판정에 쓸 수 없다(Test 9.5%). 229곳 중 144곳을 찾지만 틀린 표시도 많아 사람이 확인할 후보로만 쓴다. 정상 김치에서 잘못 울리는 비율은 재지 못했다. 실물 카메라 · 컨베이어는 아직 연결하지 않았고 EC2 에도 배포하지 않았다 (실물 Jetson 은 배포 후 시험 그림으로만 확인). 최종 모델은 GPU 에서도 1장에 약 2초라 서비스 기본값은 아직 `exp050` 이다.
 
 | Class 별 Test 점수 | 초당 3장일 때 Grafana 대시보드 |
 | :---: | :---: |
@@ -101,7 +101,7 @@ group_3/
 │       ├── templates/kimchi/            # base, login, signup, inspection, history_detail, handover, review, dashboard
 │       └── static/kimchi/               # css/common.css · dashboard.css, js/api.js · auth.js · inspection.js · history.js · handover.js · review.js · dashboard.js
 ├── ai-server/                           # FastAPI AI 추론 서버 (:8001)
-│   ├── main.py                          # GET /health, POST /predict (YOLO11s exp050 · imgsz 2240 · conf 0.25, 선택: 최종 모델 ens_v10_2 + OpenCV)
+│   ├── main.py                          # GET /health, POST /predict (YOLO11s exp050 · imgsz 2240 · conf 0.25, 선택: 최종 모델 ens_v11_2 + OpenCV)
 │   ├── onnx_detector.py                 # Jetson 용 ONNX 추론 (AI_WEIGHT_PATH 가 .onnx 일 때)
 │   ├── image_validation.py, metrics.py, Dockerfile, requirements.txt (Jetson 은 requirements-onnx.txt), test_*.py
 │   └── models/best.pt                   # ai/subject8/models/final/final_best.pt 복사본 (Git 제외)
@@ -177,12 +177,12 @@ uvicorn main:app --host 127.0.0.1 --port 8001
 # 상태 확인: http://127.0.0.1:8001/health  |  Swagger: http://127.0.0.1:8001/docs
 ```
 
-**조합 검출기(`ens_v10_2`)로 실행 — GPU 필요, 최종 모델 (처음 보는 사진의 갈변은 많이 놓침: Test 갈변 mAP50-95 0.056)**
+**조합 검출기(`ens_v11_2`)로 실행 — GPU 필요, 최종 모델 (갈변 표시가 거의 모든 사진에 나와 지금 판정 기준으로는 대부분 불량이 된다. 라인 판정에는 쓰지 않는다)**
 ```bash
-cd ai-server && AI_ENSEMBLE_CONFIG=../ai/subject8/configs/best_model_v10_2.yaml uvicorn main:app --host 127.0.0.1 --port 8001
+cd ai-server && AI_ENSEMBLE_CONFIG=../ai/subject8/configs/best_model_v11_2.yaml uvicorn main:app --host 127.0.0.1 --port 8001
 ```
-- 사진 한 장 약 2초(RTX 3060), 동시 4장이면 마지막 사진이 약 8초(한 장씩 처리하므로 계산한 값)다 (Django 제한 10초 안). `/health` 의 `model_version` 이 `ens_v10_2` 이면 켜진 것이다.
-- 결과에 모델 이름이 남으려면 DB 에 모델이 등록돼 있어야 한다. `migrate` 는 `exp050` · `ens_v8` 만 등록하므로 관리자 화면(`/admin/kimchi/aimodel/`)에서 `yolo11s_cabbage` · `ens_v10_2` 를 추가한다. 사용 버전으로 전환하면 "활성 모델과 다름" 경고가 사라진다.
+- 사진 한 장 약 2초(RTX 3060), 동시 4장이면 마지막 사진이 약 8초(한 장씩 처리하므로 계산한 값)다 (Django 제한 10초 안). `/health` 의 `model_version` 이 `ens_v11_2` 이면 켜진 것이다.
+- 결과에 모델 이름이 남으려면 DB 에 모델이 등록돼 있어야 한다. `migrate` 는 `exp050` · `ens_v8` 만 등록하므로 관리자 화면(`/admin/kimchi/aimodel/`)에서 `yolo11s_cabbage` · `ens_v11_2` 를 추가한다. 사용 버전으로 전환하면 "활성 모델과 다름" 경고가 사라진다.
 - 기본값은 그대로 `exp050` 이다. Docker Compose 는 이미지에 `ai/subject8` 이 없어 `exp050` 만 쓴다.
 
 ### ② Django 운영 웹·API 서버 실행 (`drf/` — 포트 `8000`)
