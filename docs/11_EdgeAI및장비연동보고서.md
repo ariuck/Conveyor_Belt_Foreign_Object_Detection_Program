@@ -75,10 +75,16 @@ Jetson 은 PC 와 CPU 종류가 달라(ARM64) PC 이미지를 그대로 쓸 수 
    curl http://<jetson-ip>:8001/health
    ```
 
-2. 저장소 루트 `.env` 에 `AI_SERVER_URL=http://<jetson-ip>:8001` 을 적고 다시 켭니다. Kubernetes 는 `k8s-monitoring/01-config.yaml` 의 같은 값을 바꿉니다.
+2. 저장소 루트 `.env` 에 `AI_SERVER_URL=http://<jetson-ip>:8001` 을 적고 다시 켭니다.
 
    ```bash
    docker compose up -d django worker
+   ```
+
+   Kubernetes 는 아래 명령으로 바꿉니다. 저장소에 올라가는 `k8s-monitoring/01-config.yaml` 에는 장비 주소를 적지 않습니다.
+
+   ```bash
+   kubectl --context=kimchi-k8s -n kimchi set env deployment/django deployment/worker AI_SERVER_URL=http://<jetson-ip>:8001
    ```
 
 3. 검사를 1건 실행하고 **같은 검사 작업 ID** 가 Jetson 로그에 있는지 봅니다. `/health` 만으로는 추론을 Jetson 이 했다는 증거가 되지 않습니다.
