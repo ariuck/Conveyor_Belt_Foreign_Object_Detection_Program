@@ -1,0 +1,145 @@
+"""Raspberry Pi 에서 실행하는 웹 신호등 — 장치의 가장 최근 검사 결과를 녹색 · 황색 · 적색으로 보여 준다.
+
+1초마다 Django 에 최근 검사를 묻고(I-08), 브라우저에는 신호등 화면과 현재 상태를 제공한다.
+검사 기록은 읽기만 한다. 실제 LED · 릴레이(GPIO)는 쓰지 않는다.
+
+실행 (Raspberry Pi, 추가 설치 없음)
+  python3 signal_light.py --device LINE1-CAM01 --user 계정이름
+  비밀번호는 실행하면 물어본다 (환경변수 KIMCHI_PASSWORD 가 있으면 그 값을 쓴다).
+  화면은 http://127.0.0.1:8080 이다. PC 에서 보는 방법은 docs/11 3장에 있다.
+"""
+
+import argparse
+import json
+import sys
+import threading
+import time
+from http.client import HTTPException
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlencode
+
+from django_api import Server, ServerError, read_password
+from signal_rules import classify
+
+PAGE = Path(__file__).with_name("signal_light.html")
+POLL_SECONDS = 1
+SERVER_TIMEOUT = 3
+LOGIN_RETRY_SECONDS = 10    # 로그인은 1분에 10번까지만 받아 주므로 천천히 다시 시도한다
+SLOW_JOB_SECONDS = 60       # 검사 화면이 결과를 기다리는 시간과 같다
+STALE_SECONDS = 15          # 조회가 이만큼 멈추면 이전 불을 믿지 않는다
+
+
+class SignalLight:
+    """지금 켜야 할 불. 조회하는 쪽이 바꾸고 화면이 읽는다."""
+
+    def __init__(self):
+        self.state = {}
+        self.updated = 0.0
+        self.connected = False
+        self.old_id = None        # 연결하기 전에 이미 끝난 검사. 새 결과로 보이지 않게 건너뛴다
+        self.current_id = None
+        self.started = 0.0
+        self.show("START", "Django 에 연결하고 있습니다.")
+
+    def show(self, status, detail, job=None):
+        job = job or {}
+        state = {"status": status, "detail": detail, "job_id": job.get("job_id"), "device_id": job.get("device_id"),
+                 "created_at": job.get("created_at")}
+        if state != self.state:
+            print(time.strftime("%H:%M:%S"), status, state["job_id"] or "-", detail, flush=True)
+        self.state, self.updated = state, time.monotonic()
+
+    def on_job(self, job):
+        job_id = job["job_id"] if job else None
+        if not self.connected:
+            self.connected = True
+            finished = job and job["status"] in ("SUCCESS", "FAILED")
+            self.old_id = job_id if finished and job_id != self.current_id else None
+        if job is None or job_id == self.old_id:
+            self.show("WAITING", "새 검사를 기다리고 있습니다.")
+            return
+        if job_id != self.current_id:
+            self.current_id, self.started = job_id, time.monotonic()
+        status, detail = classify(job)
+        if status == "RUNNING" and time.monotonic() - self.started > SLOW_JOB_SECONDS:
+            status, detail = "ERROR", f"검사가 {SLOW_JOB_SECONDS}초 넘게 끝나지 않았습니다."
+        self.show(status, detail, job)
+
+    def on_error(self, detail):
+        """조회하지 못하면 이전 불을 끈다. 지난 결과가 지금 결과로 보이면 안 된다."""
+        self.connected = False
+        self.show("ERROR", detail)
+
+    def read(self):
+        if time.monotonic() - self.updated > STALE_SECONDS:
+            return {"status": "ERROR", "detail": "조회가 멈췄습니다. 신호등 프로그램을 다시 실행하세요."}
+        return self.state
+
+
+def watch(server, light, device):
+    path = "jobs/latest/?" + urlencode({"device_id": device})
+    while True:
+        wait = POLL_SECONDS
+        try:
+            light.on_job(server.call(path))
+        except ServerError as exc:
+            light.on_error(f"서버 오류: {exc}")
+            if exc.status in (401, 403, 429):
+                wait = LOGIN_RETRY_SECONDS
+        except (OSError, HTTPException) as exc:
+            print(f"연결 오류: {exc}", flush=True)
+            light.on_error("Django 에 연결하지 못했습니다. SSH 연결과 서버를 확인하세요.")
+        except (ValueError, KeyError, TypeError) as exc:
+            light.on_error(f"응답 형식이 다릅니다: {type(exc).__name__}")
+        time.sleep(wait)
+
+
+class Screen(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path == "/":
+            body, mime = PAGE.read_bytes(), "text/html"
+        elif self.path == "/api/status":
+            body, mime = json.dumps(self.server.light.read(), ensure_ascii=False).encode(), "application/json"
+        else:
+            self.send_error(404)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", f"{mime}; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass   # 화면이 1초마다 조회하므로 남기지 않는다
+
+
+def main():
+    parser = argparse.ArgumentParser(description="최근 검사 결과를 신호등으로 보여 준다")
+    parser.add_argument("--server", default="http://127.0.0.1:18000", help="Django 주소 (SSH 로 연결한 PC)")
+    parser.add_argument("--device", required=True, help="장치 이름 (예: LINE1-CAM01)")
+    parser.add_argument("--user", required=True, help="신호등용 계정")
+    parser.add_argument("--port", type=int, default=8080, help="신호등 화면 포트")
+    args = parser.parse_args()
+
+    server = Server(args.server, args.user, read_password(), timeout=SERVER_TIMEOUT)
+    try:
+        server.login()
+    except (ServerError, OSError) as exc:
+        print(f"시작하지 못했습니다: {exc}")
+        return 1
+    # 이 장비 안에서만 열린다. 다른 컴퓨터는 SSH 로 연결해서 본다
+    with ThreadingHTTPServer(("127.0.0.1", args.port), Screen) as web:
+        web.light = SignalLight()
+        threading.Thread(target=watch, args=(server, web.light, args.device), daemon=True).start()
+        print(f"신호등 화면: http://127.0.0.1:{args.port} (끝내려면 Ctrl+C)", flush=True)
+        try:
+            web.serve_forever()
+        except KeyboardInterrupt:
+            print("신호등을 끝냅니다.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

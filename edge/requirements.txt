@@ -1,0 +1,3 @@
+# 카메라 PC(Windows)용. 다흥 카메라의 gxipy 는 pip 가 아니라 Galaxy SDK 에 들어 있다.
+numpy
+pillow

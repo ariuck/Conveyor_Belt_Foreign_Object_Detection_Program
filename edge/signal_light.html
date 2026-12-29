@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>검사 신호등</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 20px;
+    background: #f6f7f9; color: #191919; font: 16px/1.5 "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  }
+  main { width: min(100%, 640px); padding: 28px; background: #fff; border: 1px solid #e3e5e8; border-radius: 12px; }
+  h1 { margin: 0 0 16px; font-size: 18px; }
+  .lamps { display: flex; justify-content: space-evenly; gap: 12px; padding: 28px 12px; background: #191919; border-radius: 12px; }
+  .lamp { flex: 1; text-align: center; color: #b4b4b4; }
+  .lamp i { display: block; width: min(100%, 120px); aspect-ratio: 1; margin: 0 auto 10px; border-radius: 50%; background: #3a3a3a; }
+  [data-status="OK"] .ok, [data-status="UNKNOWN"] .unknown, [data-status="NG"] .ng { color: #fff; font-weight: 700; }
+  [data-status="OK"] .ok i { background: #22c55e; }
+  [data-status="UNKNOWN"] .unknown i { background: #fbb315; }
+  [data-status="NG"] .ng i { background: #ef3b3b; }
+  h2 { margin: 24px 0 4px; font-size: 36px; line-height: 1.2; }
+  [data-status="OK"] h2 { color: #15803d; }
+  [data-status="NG"] h2, [data-status="ERROR"] h2 { color: #b42318; }
+  [data-status="UNKNOWN"] h2 { color: #b45309; }
+  p { margin: 0 0 20px; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; padding-top: 16px; border-top: 1px solid #e3e5e8; font-size: 14px; }
+  dt { color: #666; }
+  dd { margin: 0; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main id="panel" data-status="START">
+  <h1>검사 신호등</h1>
+  <div class="lamps">
+    <div class="lamp ok"><i></i>정상</div>
+    <div class="lamp unknown"><i></i>판정보류</div>
+    <div class="lamp ng"><i></i>불량</div>
+  </div>
+  <h2 id="title" aria-live="polite">연결 중</h2>
+  <p id="detail"></p>
+  <dl>
+    <dt>장치</dt><dd id="device"></dd>
+    <dt>검사 접수</dt><dd id="created"></dd>
+    <dt>작업 ID</dt><dd id="job"></dd>
+  </dl>
+</main>
+<script>
+const TITLES = {
+  START: "연결 중", WAITING: "검사 대기", RUNNING: "검사 중",
+  OK: "정상 (OK)", NG: "불량 (NG)", UNKNOWN: "판정보류", ERROR: "오류",
+};
+const setText = (id, value) => { document.getElementById(id).textContent = value || "-"; };
+
+function draw(state) {
+  document.getElementById("panel").dataset.status = state.status;   // 불 색은 CSS 가 이 값을 보고 바꾼다
+  setText("title", TITLES[state.status]);
+  setText("detail", state.detail);
+  setText("device", state.device_id);
+  setText("created", state.created_at && new Date(state.created_at).toLocaleString("ko-KR"));
+  setText("job", state.job_id);
+}
+
+async function poll() {
+  try {
+    const res = await fetch("/api/status", { cache: "no-store", signal: AbortSignal.timeout(3000) });
+    if (!res.ok) throw new Error();
+    draw(await res.json());
+  } catch {
+    draw({ status: "ERROR", detail: "신호등 프로그램에 연결하지 못했습니다." });
+  }
+  setTimeout(poll, 1000);
+}
+poll();
+</script>
+</body>
+</html>
