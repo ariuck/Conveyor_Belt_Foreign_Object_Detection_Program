@@ -63,7 +63,7 @@ class DahengCamera:
         manager = gx.DeviceManager()
         count, _ = manager.update_device_list()
         if count == 0:
-            raise RuntimeError("다흥 카메라를 찾지 못했습니다. USB 연결을 확인하고, Galaxy Viewer 가 켜져 있으면 끄세요.")
+            raise RuntimeError("다흥 카메라 없음, USB 연결 확인 · Galaxy Viewer 종료 필요")
         self.camera = manager.open_device_by_index(1)
         self.camera.TriggerMode.set(gx.GxSwitchEntry.ON)
         self.camera.TriggerSource.set(gx.GxTriggerSourceEntry.SOFTWARE)
@@ -77,7 +77,7 @@ class DahengCamera:
         self.camera.TriggerSoftware.send_command()
         raw = self.camera.data_stream[0].get_image(timeout=SHOT_TIMEOUT_MS)
         if raw is None or raw.get_status() != 0:    # 0 = 정상 프레임
-            raise RuntimeError("카메라가 사진을 보내지 않았거나 사진이 온전하지 않습니다.")
+            raise RuntimeError("카메라 사진이 없거나 온전하지 않음")
         buffer = io.BytesIO()
         Image.fromarray(raw.convert("RGB").get_numpy_array()).save(buffer, "JPEG", quality=JPEG_QUALITY)
         return buffer.getvalue()
@@ -114,7 +114,7 @@ def handle(server, camera, capture_id):
         try:
             result = server.send_photo(capture_id, jpeg)
             # 다시 보낸 사진이면 처음 보낸 것이 아직 처리 중이라 검사 번호가 없을 수 있다
-            job = f"검사 {result['job_id'][:8]}" if result["job_id"] else result["error_message"] or "서버가 처리하고 있습니다"
+            job = f"검사 {result['job_id'][:8]}" if result["job_id"] else result["error_message"] or "서버 처리 중"
             print(f"  업로드 완료 {len(jpeg) / 1024:.0f}KB, {job}", flush=True)
             return
         except (OSError, http.client.HTTPException) as exc:   # 같은 사진을 다시 보내도 서버는 검사를 하나만 만든다
@@ -136,7 +136,7 @@ def run(server, camera, device):
                 return 1
             time.sleep(RETRY_SECONDS)
         except (OSError, http.client.HTTPException, ValueError) as exc:
-            print(f"서버에 연결하지 못했습니다. {RETRY_SECONDS}초 뒤 다시 시도합니다: {exc}", flush=True)
+            print(f"서버 연결 실패, {RETRY_SECONDS}초 뒤 다시 시도: {exc}", flush=True)
             time.sleep(RETRY_SECONDS)
         time.sleep(POLL_SECONDS)
 
@@ -155,15 +155,15 @@ def main():
         server.login()
         camera = PracticeCamera(args.image) if args.image else DahengCamera(args.exposure)
     except ImportError as exc:
-        print(f"필요한 프로그램이 없습니다: {exc}. 파일 위쪽 '준비'를 확인하세요.")
+        print(f"필요한 프로그램 없음: {exc} (파일 위쪽 '준비' 확인)")
         return 1
     except (ServerError, RuntimeError, OSError) as exc:
-        print(f"시작하지 못했습니다: {exc}")
+        print(f"시작 실패: {exc}")
         return 1
     try:
         return run(server, camera, args.device)
     except KeyboardInterrupt:
-        print("촬영 프로그램을 끝냅니다.")
+        print("촬영 프로그램 종료")
         return 0
     finally:
         camera.close()

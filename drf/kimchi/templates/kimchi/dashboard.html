@@ -15,7 +15,7 @@
     <h1>품질 대시보드</h1>
     <p class="muted" id="dashboard-last-gen">집계 기준: -</p>
   </div>
-  <button id="dashboard-refresh-btn" type="button" title="검사 결과를 다시 모아 숫자를 최신으로 만들어요">데이터 갱신</button>
+  <button id="dashboard-refresh-btn" type="button" title="검사 결과를 다시 집계">데이터 갱신</button>
 </section>
 
 <section class="dash-filters" aria-label="조회 조건">
@@ -50,7 +50,7 @@
     </div>
     <div class="mix" id="dashboard-mix" role="img" aria-label="판정 비율"></div>
     <ul class="mix-legend" id="dashboard-mix-legend"></ul>
-    <p class="hint">불량률 = NG ÷ (OK + NG) · 판정보류는 계산에서 빼요</p>
+    <p class="hint">불량률 = NG ÷ (OK + NG) · 판정보류는 계산에서 제외</p>
   </article>
   <div class="measures">
     <article class="measure">
@@ -91,7 +91,7 @@
   <article class="panel" id="dashboard-shift-panel">
     <h2>교대별 판정</h2>
     <div class="chart"><canvas id="dashboard-shift-chart" aria-label="교대별 OK NG 판정보류 누적 가로 막대"></canvas></div>
-    <p class="empty" id="dashboard-shift-empty">이 기간에는 검사 결과가 없어요.</p>
+    <p class="empty" id="dashboard-shift-empty">이 기간의 검사 결과 없음</p>
     <details><summary>표로 보기</summary><div class="table-wrap"><table id="dashboard-shift-table"></table></div></details>
   </article>
 
@@ -99,14 +99,14 @@
     <h2>이물 유형</h2>
     <p class="sub" id="dashboard-defect-sub">확신도가 NG 기준 이상인 이물 수</p>
     <div class="chart"><canvas id="dashboard-defect-chart" aria-label="이물 유형별 검출 수 가로 막대"></canvas></div>
-    <p class="empty" id="dashboard-defect-empty">이 기간에는 확정 이물이 없어요.</p>
+    <p class="empty" id="dashboard-defect-empty">이 기간의 확정 이물 없음</p>
     <details><summary>표로 보기</summary><div class="table-wrap"><table id="dashboard-defect-table"></table></div></details>
   </article>
 
   <article class="panel" id="dashboard-device-panel">
     <h2>장치별 판정</h2>
     <div class="chart"><canvas id="dashboard-device-chart" aria-label="장치별 OK NG 판정보류 누적 가로 막대"></canvas></div>
-    <p class="empty" id="dashboard-device-empty">이 기간에는 검사한 장치가 없어요.</p>
+    <p class="empty" id="dashboard-device-empty">이 기간에 검사한 장치 없음</p>
     <details><summary>표로 보기</summary><div class="table-wrap"><table id="dashboard-device-table"></table></div></details>
   </article>
 
@@ -123,7 +123,7 @@
   <div class="panel-head">
     <div>
       <h2>최근 실패 작업 <span class="live">실시간</span></h2>
-      <p class="sub">모든 교대의 실패를 보여 줘요. 재시도는 판정 검토에서 해요.</p>
+      <p class="sub">모든 교대의 실패 목록. 재시도는 판정 검토에서</p>
     </div>
     <a class="link-btn" href="/review/">판정 검토로 이동</a>
   </div>

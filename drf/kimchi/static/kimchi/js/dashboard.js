@@ -133,7 +133,7 @@
     $("dashboard-action-rate").textContent = pct(s.ng_action_rate_pct);
     $("dashboard-action-sub").textContent = s.ng
       ? `NG ${num(s.ng)}건 중 제거 · 재투입을 기록한 비율`
-      : "NG 가 없어 조치할 것이 없어요";
+      : "조치할 NG 없음";
   }
   function clearSummary() {
     for (const id of ["ng-rate", "unknown-rate", "fail-rate", "ai-ms", "action-rate"]) $(`dashboard-${id}`).textContent = "—";
@@ -155,14 +155,14 @@
       items.push(`재시도 안 한 실패 작업 <b>${num(fails.open_count)}</b>건${shift ? " (모든 교대)" : ""}`);
     }
     const box = $("dashboard-attention");
-    const staleNote = stale ? `<span class="muted">집계한 뒤 새 실패가 생겼어요. [데이터 갱신]을 누르면 위 숫자에도 반영돼요.</span>` : "";
+    const staleNote = stale ? `<span class="muted">집계 후 새 실패 발생, [데이터 갱신]으로 위 숫자에 반영</span>` : "";
     if (!items.length) {
       box.className = "attention";
-      box.innerHTML = `${ICON.check}<span>확인이 필요한 판정보류 · 실패 작업이 없어요.</span>${staleNote}`;
+      box.innerHTML = `${ICON.check}<span>확인할 판정보류 · 실패 작업 없음</span>${staleNote}`;
       return;
     }
     box.className = "attention todo";
-    box.innerHTML = `${ICON.alert}<strong>확인이 필요해요</strong>` +
+    box.innerHTML = `${ICON.alert}<strong>확인 필요</strong>` +
       items.map((i) => `<span class="item">${i}</span>`).join("") + staleNote +
       `<span class="spacer"></span><a class="link-btn" href="/review/">판정 검토로 이동</a>`;
   }
@@ -209,7 +209,7 @@
 
   function renderDefects(d) {
     $("dashboard-defect-sub").textContent = d.total
-      ? `확정 이물 ${num(d.total)}개 · 확신도가 NG 기준 이상인 것만 세요`
+      ? `확정 이물 ${num(d.total)}개 · 확신도가 NG 기준 이상인 것만`
       : "확신도가 NG 기준 이상인 이물 수";
     fitHeight("defect", d.items.length, false);
     draw("defect", { type: "bar", options: baseOptions(), data: {
@@ -238,10 +238,10 @@
 
   function renderModels(d, shift) {
     $("dashboard-model-sub").textContent = shift
-      ? "모델 통계는 교대를 나누지 않고 기간 전체로 세요"
+      ? "모델 통계는 교대 구분 없이 기간 전체"
       : "모델 버전별 추론 수와 평균 시간";
     if (!d.items.length) {
-      $("dashboard-model-table").innerHTML = `<tbody><tr><td class="muted">이 기간에는 추론 기록이 없어요</td></tr></tbody>`;
+      $("dashboard-model-table").innerHTML = `<tbody><tr><td class="muted">이 기간의 추론 기록 없음</td></tr></tbody>`;
     } else {
       table("dashboard-model-table",
         [["모델 · 버전"], ["추론 수", "num"], ["평균 응답", "num"], ["모델 추론", "num"]],
@@ -249,7 +249,7 @@
                             num(i.event_count), ms(i.avg_ai_http_ms), ms(i.avg_inference_ms)]));
     }
     $("dashboard-ai-sub").textContent = shift
-      ? "교대를 나누지 않은 기간 전체 값이에요"
+      ? "교대 구분 없는 기간 전체 값"
       : d.items.length === 1
         ? `${d.items[0].model_version} · 모델 추론만 ${ms(d.items[0].avg_inference_ms)}`
         : "Django → AI 서버 왕복";
@@ -265,7 +265,7 @@
   async function loadFailures() {
     const d = await get("/dashboard/failures/", { shift: "", page: state.failPage, page_size: 10 });
     if (!d.items.length) {
-      $("dashboard-fail-table").innerHTML = `<tbody><tr><td class="muted">이 기간에는 실패한 작업이 없어요</td></tr></tbody>`;
+      $("dashboard-fail-table").innerHTML = `<tbody><tr><td class="muted">이 기간의 실패 작업 없음</td></tr></tbody>`;
     } else {
       // 내용 앞에 오류 코드가 한 번 더 붙어 오면("AI_INVALID_IMAGE: …") 오류 칸과 겹치므로 뗀다
       const detail = (i) => {
@@ -292,7 +292,7 @@
   async function loadLatest() {
     const s = await apiFetch(`${API}/marts/latest/`);
     if (!s || s.id === null) {
-      $("dashboard-last-gen").textContent = "아직 집계한 데이터가 없어요";
+      $("dashboard-last-gen").textContent = "집계한 데이터 없음";
       return null;
     }
     const t = kst(s.generated_at, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -303,8 +303,8 @@
   async function loadAll() {
     const seq = ++state.seq;
     const from = $("dashboard-from").value, to = $("dashboard-to").value;
-    if (from && to && from > to) { say("시작일이 종료일보다 늦어요."); return; }
-    say(hasChartLib ? "" : "차트 도구를 불러오지 못해 표로 보여 드려요.");
+    if (from && to && from > to) { say("시작일이 종료일보다 늦음"); return; }
+    say(hasChartLib ? "" : "차트 불러오기 실패, 표로 표시");
     document.querySelector("main").setAttribute("aria-busy", "true");
     try {
       state.failPage = 1;
@@ -313,7 +313,7 @@
       if (!latest) {
         clearSummary();
         renderAttention(null, fails, false);
-        say("아직 집계한 데이터가 없어요. [데이터 갱신]을 눌러 주세요.");
+        say("집계한 데이터 없음, [데이터 갱신] 필요");
         return;
       }
       const shift = $("dashboard-shift").value;
@@ -332,7 +332,7 @@
       renderAttention(s, fails, !shift && fails.count > s.failed_job_count, shift);
     } catch (e) {
       if (seq !== state.seq) return;
-      say(e.status === 403 ? "관리자만 볼 수 있어요. 관리자 계정으로 다시 로그인해 주세요." : `불러오지 못했어요: ${e.message}`);
+      say(e.status === 403 ? "관리자 전용, 관리자 계정으로 로그인 필요" : `불러오기 실패: ${e.message}`);
     } finally {
       if (seq === state.seq) document.querySelector("main").removeAttribute("aria-busy");
     }
@@ -355,9 +355,9 @@
     try {
       await apiFetch(`${API}/marts/refresh/`, { method: "POST" });
       await loadAll();
-      say("최신 데이터로 다시 집계했어요.", true);
+      say("최신 데이터로 집계 완료", true);
     } catch (e) {
-      say(`갱신하지 못했어요: ${e.message} (이전 숫자는 그대로예요)`);
+      say(`갱신 실패: ${e.message} (이전 숫자 유지)`);
     } finally {
       btn.disabled = false;
       btn.textContent = "데이터 갱신";

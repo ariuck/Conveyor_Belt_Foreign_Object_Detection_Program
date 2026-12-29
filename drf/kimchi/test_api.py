@@ -226,7 +226,7 @@ class JWTAuthTest(APITestCase):
             responses = [self.client.post("/api/v1/auth/login/", body, format="json") for _ in range(4)]
         cache.clear()
         codes = [r.status_code for r in responses]
-        self.assertIn("로그인 시도가 너무 많습니다", responses[3].data["detail"])
+        self.assertIn("로그인 시도 초과", responses[3].data["detail"])
         self.assertTrue(responses[3].has_header("Retry-After"))
         self.assertEqual(codes[:3], [status.HTTP_401_UNAUTHORIZED] * 3)
         self.assertEqual(codes[3], status.HTTP_429_TOO_MANY_REQUESTS)

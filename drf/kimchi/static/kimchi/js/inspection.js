@@ -16,7 +16,7 @@ function loadImage(blob) {
     const url = URL.createObjectURL(blob);
     const img = new Image();
     img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("사진을 표시할 수 없는 형식입니다.")); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("사진을 표시할 수 없는 형식")); };
     img.src = url;
   });
 }
@@ -103,7 +103,7 @@ async function renderCanvas(ev) {
   if (!canvas) return;
   const seq = ++canvasSeq;
   if (!ev) {
-    drawLabel(drawBackground(canvas, null), "검사 결과가 표시됩니다.", 24, 24, "#3a4f49");
+    drawLabel(drawBackground(canvas, null), "검사 대기", 24, 24, "#3a4f49");
     return;
   }
 
@@ -242,7 +242,7 @@ function renderRecent(events) {
     const td = document.createElement("td");
     td.colSpan = 6;
     td.className = "muted";
-    td.textContent = "최근 검사 기록이 없습니다.";
+    td.textContent = "최근 검사 기록 없음";
     tr.appendChild(td);
     tbody.appendChild(tr);
     return;
@@ -308,7 +308,7 @@ async function pollJob(jobId, msg) {
 async function showJobResult(jobId, msg) {
   const job = await pollJob(jobId, msg);
   if (!job) {
-    setMsg(msg, `처리가 늦어지고 있습니다. 판정 이력에서 나중에 확인하세요. (작업 ${String(jobId).slice(0, 8)})`);
+    setMsg(msg, `처리 지연, 나중에 검사 이력에서 확인 (작업 ${String(jobId).slice(0, 8)})`);
   } else if (job.status === "FAILED") {
     setMsg(msg, `작업 실패: ${job.error_message || "AI 추론 오류"}`);
   } else if (job.event_id) {
@@ -340,7 +340,7 @@ function updateDeviceStatusBar() {
   const bar = document.getElementById("line-status-bar");
   const dev = devices.find((d) => String(d.id) === sel.value);
   if (!dev) {
-    bar.textContent = "담당 장치가 없습니다.";
+    bar.textContent = "담당 장치 없음";
     bar.classList.remove("running");
     return;
   }
@@ -392,7 +392,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const updated = await apiFetch(`/api/v1/lines/${sel.value}/start/`, { method: "POST" });
       devices = devices.map((d) => (d.id === updated.id ? updated : d));
       updateDeviceStatusBar();
-      setMsg(msg, "라인 검사를 시작했습니다.", true);
+      setMsg(msg, "라인 검사 시작", true);
     } catch (err) {
       setMsg(msg, err.message);
     } finally {
@@ -409,7 +409,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const updated = await apiFetch(`/api/v1/lines/${sel.value}/stop/`, { method: "POST" });
       devices = devices.map((d) => (d.id === updated.id ? updated : d));
       updateDeviceStatusBar();
-      setMsg(msg, "라인 검사를 정지했습니다.", true);
+      setMsg(msg, "라인 검사 정지", true);
     } catch (err) {
       setMsg(msg, err.message);
     } finally {
@@ -421,14 +421,14 @@ document.addEventListener("DOMContentLoaded", () => {
     const btn = e.currentTarget;
     const dev = devices.find((d) => String(d.id) === sel.value);
     if (!dev) {
-      setMsg(msg, "검사할 장치를 선택하세요.");
+      setMsg(msg, "검사할 장치 선택 필요");
       return;
     }
     // 실제 사진이 있어야 검사한다 (이미지 없이 OK 로 저장하는 Mock 경로 제거)
     const fileInput = document.getElementById("inspection-file");
     const file = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
     if (!file) {
-      setMsg(msg, "검사할 배추 이미지를 먼저 선택하세요.");
+      setMsg(msg, "검사할 배추 이미지 먼저 선택");
       return;
     }
     btn.disabled = true;   // 결과가 나올 때까지 같은 요청을 다시 보내지 않게 한다
@@ -462,7 +462,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const btn = e.currentTarget;
     const dev = devices.find((d) => String(d.id) === sel.value);
     if (!dev) {
-      setMsg(msg, "검사할 장치를 선택하세요.");
+      setMsg(msg, "검사할 장치 선택 필요");
       return;
     }
     btn.disabled = true;
@@ -490,7 +490,7 @@ document.addEventListener("DOMContentLoaded", () => {
       });
       renderEventDetail(updated);
       const actionLabel = actionType === "REMOVED" ? "제거" : "재투입";
-      setMsg(msg, `NG 조치(${actionLabel})가 기록되었습니다.`, true);
+      setMsg(msg, `NG 조치(${actionLabel}) 기록 완료`, true);
       const evRes = await apiFetch("/api/v1/events/");
       renderRecent(evRes.results || []);
     } catch (err) {

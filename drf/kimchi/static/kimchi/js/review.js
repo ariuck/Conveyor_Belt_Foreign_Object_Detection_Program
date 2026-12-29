@@ -11,7 +11,7 @@ function renderDetail(item) {
   panel.textContent = "";
 
   if (!item) {
-    panel.appendChild(mutedText("목록에서 항목을 선택하세요."));
+    panel.appendChild(mutedText("목록에서 항목 선택"));
     unkBox.style.display = "none";
     failBox.style.display = "none";
     return;
@@ -62,7 +62,7 @@ async function loadQueue(type, preserveMsg = false) {
     if (!queueItems.length) {
       const li = document.createElement("li");
       li.className = "muted";
-      li.textContent = "검토 대기 항목이 없습니다.";
+      li.textContent = "검토 대기 항목 없음";
       list.appendChild(li);
       return;
     }
@@ -101,7 +101,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!selectedItem) return;
     const reason = document.getElementById("review-reason-input").value.trim();
     if (!reason) {
-      setMsg(msg, "정정 사유를 입력하세요.");
+      setMsg(msg, "정정 사유 입력 필요");
       return;
     }
     btn.disabled = true;
@@ -112,7 +112,7 @@ document.addEventListener("DOMContentLoaded", () => {
         body: JSON.stringify({ final_decision: finalDecision, review_reason: reason }),
       });
       document.getElementById("review-reason-input").value = "";
-      setMsg(msg, `${finalDecision}로 최종 확정되었습니다.`, true);
+      setMsg(msg, `${finalDecision} 최종 확정`, true);
       await loadQueue("unknown", true);
     } catch (err) {
       setMsg(msg, err.message);
@@ -133,7 +133,7 @@ document.addEventListener("DOMContentLoaded", () => {
     setMsg(msg, "");
     try {
       await apiFetch(`/api/v1/jobs/${selectedItem.id}/retry/`, { method: "POST" });
-      setMsg(msg, "실패 작업 재시도 요청이 접수되었습니다.", true);
+      setMsg(msg, "실패 작업 재시도 요청 완료", true);
       await loadQueue("failed", true);
     } catch (err) {
       setMsg(msg, err.message);

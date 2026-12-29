@@ -162,7 +162,7 @@ def call_fastapi_predict(
         raise AIServerError("AI_SERVER_UNAVAILABLE", f"FastAPI 연결 끊김: {exc}", retryable=True)
     except ValueError as exc:   # JSON 이 아닌 응답 (JSONDecodeError · UnicodeDecodeError)
         _log_fastapi_error(job_id, "AI_BAD_RESPONSE", t0, detail=str(exc))
-        raise AIServerError("AI_BAD_RESPONSE", f"FastAPI 응답이 JSON 이 아닙니다: {exc}")
+        raise AIServerError("AI_BAD_RESPONSE", f"FastAPI 응답이 JSON 이 아님: {exc}")
     except Exception as exc:
         _log_fastapi_error(job_id, "AI_SERVER_ERROR", t0, logging.ERROR, exc_info=True, detail=f"{type(exc).__name__}: {exc}")
         raise AIServerError("AI_SERVER_ERROR", f"FastAPI 호출 오류: {exc}")

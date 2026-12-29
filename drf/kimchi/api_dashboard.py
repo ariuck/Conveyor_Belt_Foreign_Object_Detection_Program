@@ -58,16 +58,16 @@ class DashboardAPIView(APIView):
             d_from = parse_date(request.query_params.get("from"))
             d_to = parse_date(request.query_params.get("to"))
         except ValueError:
-            return None, None, _error("INVALID_DATE", "날짜는 YYYY-MM-DD 형식이어야 합니다.")
+            return None, None, _error("INVALID_DATE", "날짜는 YYYY-MM-DD 형식만 가능")
         if d_from and d_to and d_from > d_to:
-            return None, None, _error("INVALID_RANGE", "시작일이 종료일보다 늦습니다.")
+            return None, None, _error("INVALID_RANGE", "시작일이 종료일보다 늦음")
         return d_from, d_to, None
 
     @staticmethod
     def shift_param(request):
         shift = request.query_params.get("shift") or None
         if shift and shift not in SHIFT_ORDER:
-            return None, _error("INVALID_SHIFT", "shift 는 OFF_SHIFT · DAY · NIGHT 중 하나여야 합니다.")
+            return None, _error("INVALID_SHIFT", "shift 는 OFF_SHIFT · DAY · NIGHT 만 가능")
         return shift, None
 
     @staticmethod
@@ -90,7 +90,7 @@ class MartViewMixin(DashboardAPIView):
     def get(self, request):
         snapshot = MartSnapshot.objects.order_by("-generated_at", "-id").first()
         if snapshot is None:
-            return _error("NO_SNAPSHOT", "아직 Data Mart 가 없습니다. 먼저 [데이터 갱신]을 실행하세요.",
+            return _error("NO_SNAPSHOT", "Data Mart 없음, 먼저 [데이터 갱신] 실행 필요",
                           status.HTTP_404_NOT_FOUND)
         d_from, d_to, err = self.date_range(request)
         if err:
@@ -274,7 +274,7 @@ class FailuresView(DashboardAPIView):
             page_size = min(max(int(request.query_params.get("page_size", 20)), 1), 100)
             page_no = max(int(request.query_params.get("page", 1)), 1)
         except ValueError:
-            return _error("INVALID_PAGE", "page · page_size 는 숫자여야 합니다.")
+            return _error("INVALID_PAGE", "page · page_size 는 숫자만 가능")
         page = Paginator(qs, page_size).get_page(page_no)
         items = []
         for j in page.object_list:

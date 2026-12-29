@@ -42,7 +42,7 @@ class SignalLight:
         self.old_id = None        # 연결하기 전에 이미 끝난 검사. 새 결과로 보이지 않게 건너뛴다
         self.current_id = None
         self.started = 0.0
-        self.show("START", "Django 에 연결하고 있습니다.")
+        self.show("START", "Django 연결 중")
 
     def show(self, status, detail, job=None):
         job = job or {}
@@ -59,13 +59,13 @@ class SignalLight:
             finished = job and job["status"] in ("SUCCESS", "FAILED")
             self.old_id = job_id if finished and job_id != self.current_id else None
         if job is None or job_id == self.old_id:
-            self.show("WAITING", "새 검사를 기다리고 있습니다.")
+            self.show("WAITING", "새 검사 기다리는 중")
             return
         if job_id != self.current_id:
             self.current_id, self.started = job_id, time.monotonic()
         status, detail = classify(job)
         if status == "RUNNING" and time.monotonic() - self.started > SLOW_JOB_SECONDS:
-            status, detail = "ERROR", f"검사가 {SLOW_JOB_SECONDS}초 넘게 끝나지 않았습니다."
+            status, detail = "ERROR", f"{SLOW_JOB_SECONDS}초 넘게 검사가 끝나지 않음"
         self.show(status, detail, job)
 
     def on_error(self, detail):
@@ -75,7 +75,7 @@ class SignalLight:
 
     def read(self):
         if time.monotonic() - self.updated > STALE_SECONDS:
-            return {"status": "ERROR", "detail": "조회가 멈췄습니다. 신호등 프로그램을 다시 실행하세요."}
+            return {"status": "ERROR", "detail": "조회 멈춤, 신호등 프로그램 다시 실행 필요"}
         return self.state
 
 
@@ -91,9 +91,9 @@ def watch(server, light, line, device):
                 wait = LOGIN_RETRY_SECONDS
         except (OSError, HTTPException) as exc:
             print(f"연결 오류: {exc}", flush=True)
-            light.on_error("Django 에 연결하지 못했습니다. SSH 연결과 서버를 확인하세요.")
+            light.on_error("Django 연결 실패, SSH 연결과 서버 확인 필요")
         except (ValueError, KeyError, TypeError) as exc:
-            light.on_error(f"응답 형식이 다릅니다: {type(exc).__name__}")
+            light.on_error(f"응답 형식 오류: {type(exc).__name__}")
         line.update(light.read())      # 화면을 아무도 보지 않아도 불량이 나오면 멈춘다
         time.sleep(wait)
 
@@ -148,7 +148,7 @@ def main():
     try:
         server.login()
     except (ServerError, OSError) as exc:
-        print(f"시작하지 못했습니다: {exc}")
+        print(f"시작 실패: {exc}")
         return 1
     # 이 장비 안에서만 열린다. 다른 컴퓨터는 SSH 로 연결해서 본다
     with ThreadingHTTPServer(("127.0.0.1", args.port), Screen) as web:
@@ -158,7 +158,7 @@ def main():
         try:
             web.serve_forever()
         except KeyboardInterrupt:
-            print("신호등을 끝냅니다.")
+            print("신호등 종료")
     return 0
 
 
