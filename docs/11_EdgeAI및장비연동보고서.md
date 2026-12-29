@@ -26,7 +26,7 @@ flowchart LR
 | 장비 | 역할 | 통신 방식 | 현재 상태 |
 | :--- | :--- | :--- | :---: |
 | **PC (Docker Compose)** | Django · Celery Worker · PostgreSQL · Redis · 모니터링 | HTTP / Redis / TCP | ✅ 실기동 검증 완료 |
-| **Jetson Orin Nano Super** | AI 추론 서버 (`ai-server`, 2장) | HTTP `:8001` (사설 네트워크) | ✅ 실물 배포 · 추론 확인 (2026-12-29, 2-3) |
+| **Jetson Orin Nano Super** | AI 추론 서버 (`ai-server`, 2장) | HTTP `:8001` (사설 네트워크) | ✅ 실물 배포 · 추론 확인 (2026-12-29, 2-4) |
 | **Raspberry Pi 4** | 최근 검사 결과를 웹 신호등으로 표시 (3장) | SSH 연결 안의 HTTP | ✅ 실물 확인 (2026-12-29) |
 | **카메라 PC (Windows)** | 촬영 요청을 받아 사진을 찍어 올림 (2-4) | USB → HTTP | ✅ 모의 카메라 검증 / ⏳ 실물 예정 |
 | **컨베이어 벨트** | 배추 이송 및 연속 촬영 | — | ⏳ 예정 |
@@ -259,7 +259,7 @@ PC 한 대에서 모의 카메라 → Django → Redis → Worker → Jetson 용
 
 ### 4-2. 남은 실물 확인 순서 (`⏳ 예정`)
 
-1. ✅ Jetson 배포 → `/health` → 검사 1건의 작업 ID 를 Jetson 로그에서 확인 (2026-12-29, 2-3)
+1. ✅ Jetson 배포 → `/health` → 검사 1건의 작업 ID 를 Jetson 로그에서 확인 (2026-12-29, 2-4)
 2. 다흥 카메라로 촬영 검사 1건
 3. 두 장비를 연결한 상태로 Raspberry Pi 신호등에서 같은 작업 ID 확인
 4. 컨베이어에서 정상 · 이물 배추를 차례로 검사하고 5장 표를 채움
