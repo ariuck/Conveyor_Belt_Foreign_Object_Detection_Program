@@ -113,7 +113,9 @@ def handle(server, camera, capture_id):
     for attempt in range(1, UPLOAD_TRIES + 1):
         try:
             result = server.send_photo(capture_id, jpeg)
-            print(f"  업로드 완료 {len(jpeg) / 1024:.0f}KB, 검사 {result['job_id'][:8]}", flush=True)
+            # 다시 보낸 사진이면 처음 보낸 것이 아직 처리 중이라 검사 번호가 없을 수 있다
+            job = f"검사 {result['job_id'][:8]}" if result["job_id"] else result["error_message"] or "서버가 처리하고 있습니다"
+            print(f"  업로드 완료 {len(jpeg) / 1024:.0f}KB, {job}", flush=True)
             return
         except (OSError, http.client.HTTPException) as exc:   # 같은 사진을 다시 보내도 서버는 검사를 하나만 만든다
             print(f"  업로드 실패 {attempt}/{UPLOAD_TRIES}: {exc}", flush=True)

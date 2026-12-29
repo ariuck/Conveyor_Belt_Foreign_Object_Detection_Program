@@ -36,7 +36,10 @@ class Server:
         try:
             with urllib.request.urlopen(request, timeout=self.timeout) as response:
                 raw = response.read()
-                return json.loads(raw) if raw else None
+                try:
+                    return json.loads(raw) if raw else None
+                except ValueError:   # 주소가 틀려 다른 프로그램이 답한 경우
+                    raise ServerError(response.status, "NOT_JSON", "김치 서버의 응답이 아닙니다. 주소를 확인하세요.") from None
         except urllib.error.HTTPError as exc:
             try:
                 data = json.loads(exc.read())

@@ -2,9 +2,10 @@
 import contextlib
 import io
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import signal_light
+import win_camera
 from django_api import Server, ServerError
 from signal_light import SignalLight
 from signal_rules import classify
@@ -93,6 +94,15 @@ class ServerTest(unittest.TestCase):
             self.assertRaises(ServerError, server.call, "jobs/latest/")
         send.assert_called_once()
 
+    def test_answer_from_another_program_is_explained(self):
+        answer = MagicMock(status=200)
+        answer.__enter__.return_value = answer
+        answer.read.return_value = b"<html>"
+        with patch("urllib.request.urlopen", return_value=answer):
+            with self.assertRaises(ServerError) as raised:
+                Server("http://x", "u", "p").login()
+        self.assertEqual(raised.exception.code, "NOT_JSON")
+
 
 class CameraTest(QuietTest):
     def test_camera_failure_is_reported_to_screen(self):
@@ -108,6 +118,14 @@ class CameraTest(QuietTest):
 
         handle(FakeServer(), BrokenCamera(), "capture-1")
         self.assertEqual(calls, [("capture-1", "USB 끊김")])
+
+    def test_photo_sent_again_while_server_is_still_working(self):
+        server, camera = MagicMock(), MagicMock()
+        camera.shoot.return_value = b"jpeg"
+        server.send_photo.side_effect = [TimeoutError("응답 없음"), {"job_id": None, "error_message": None}]
+        with patch.object(win_camera.time, "sleep"):
+            handle(server, camera, "capture-1")
+        self.assertEqual(server.send_photo.call_count, 2)
 
 
 if __name__ == "__main__":
