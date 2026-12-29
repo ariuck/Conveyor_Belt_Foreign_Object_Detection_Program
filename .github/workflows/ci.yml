@@ -22,6 +22,10 @@ jobs:
       DJANGO_DEBUG: "1"   # 테스트용 개발 모드 (운영 키 없이 SQLite 로 돈다. Celery 는 테스트에서 즉시 실행)
     steps:
       - uses: actions/checkout@v4
+        with:
+          # 저장소에 모델 파일이 많아(약 5GB) 검사할 폴더만 받는다. 아래 작업도 같다
+          sparse-checkout: |
+            drf
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -40,6 +44,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            ai-server
+            ai/subject8/configs
+            ai/subject8/scripts
+            ai/subject8/src
+            ai/subject8/tests
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
@@ -67,6 +78,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            deploy
+            edge
       - name: 카메라 · 신호등 테스트
         working-directory: edge
         run: python3 -m unittest

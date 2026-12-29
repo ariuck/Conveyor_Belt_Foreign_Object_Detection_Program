@@ -58,13 +58,21 @@ jobs:
         uses: actions/checkout@v7
         with:
           persist-credentials: false
+          # 저장소에 모델 파일이 많아(약 5GB) 이미지에 필요한 폴더만 받는다
+          sparse-checkout: |
+            ai-server
+            ai/subject8/models/final
+            ci
+            deploy
 
       # 이미지 이름 · Dockerfile · 메모리 제한은 배포할 때와 같은 파일에서 읽는다
       - name: 장비 설정 읽기
         run: grep -E '^[A-Z_]+=' "deploy/${{ matrix.device }}.env" >> "$GITHUB_ENV"
 
       - name: CPU 전용 AI 이미지 생성
-        run: docker build -f "$DOCKERFILE" -t "$IMAGE:$TAG" .
+        run: |
+          docker build -f "$DOCKERFILE" -t "$IMAGE:$TAG" .
+          docker image inspect -f '{{.Architecture}} {{.Id}}' "$IMAGE:$TAG"
 
       - name: AI 컨테이너 실행
         run: |
