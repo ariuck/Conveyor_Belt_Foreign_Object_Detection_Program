@@ -24,7 +24,7 @@ python3 -B -m unittest
 # SSH 접속 한 번으로 끝내 비밀번호를 여러 번 묻지 않는다.
 echo "[light] $PI_HOST 로 전송"
 SUMS=$(sha256sum "${FILES[@]}")
-tar -cf - "${FILES[@]}" | ssh "$PI_HOST" "set -e
+tar -cf - "${FILES[@]}" | ssh -o ConnectTimeout=10 "$PI_HOST" "set -e
   rm -rf ~/kimchi-light-new
   mkdir ~/kimchi-light-new
   cd ~/kimchi-light-new

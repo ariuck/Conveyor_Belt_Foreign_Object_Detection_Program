@@ -65,7 +65,10 @@ done
 test "$(cat tag.txt)" = "$TAG" || fail "tag.txt와 배포할 TAG가 다릅니다"
 
 # 새로운 Docker 이미지 등록 및 확인. 등록이 끝난 압축 파일은 지운다.
-dk load -i image.tar.gz
+dk load -i image.tar.gz || {
+  rm -f image.tar.gz
+  fail "이미지를 등록하지 못했습니다. 디스크 여유 공간을 확인하세요."
+}
 dk image inspect "$IMAGE:$TAG" >/dev/null
 rm -f image.tar.gz
 
@@ -96,6 +99,7 @@ if { [ -z "$OLD_ID" ] || dk stop "$OLD_ID"; } &&
   # 성공한 배포 버전 기록
   echo "$TAG" >"$HOME/kimchi/current"
   echo "[update] 배포 성공: $TAG"
+  echo "[update] 실행 중인 이미지: $(dk image inspect -f '{{.Architecture}} {{.Id}}' "$IMAGE:$TAG")"
 else
   echo "[update] 배포 실패" >&2
   # 신규 배포 실패 시 AI 서버 로그 확인 후 실패한 컨테이너 제거
@@ -107,6 +111,8 @@ else
     dk start "$OLD_ID"
     echo "[update] 이전 컨테이너를 다시 실행했습니다." >&2
   fi
+  # 실패한 이미지가 쌓여 디스크가 차지 않게 지운다 (이전 컨테이너가 쓰는 이미지면 지워지지 않는다)
+  dk rmi "$IMAGE:$TAG" || true
   # send.sh 와 watch.sh 에 배포 실패 전달
   exit 1
 fi
