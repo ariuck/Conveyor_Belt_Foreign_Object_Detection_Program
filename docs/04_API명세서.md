@@ -44,12 +44,15 @@
 | `D-06` | `F-005` | SCR-06 | 대시보드 | `GET` | `/api/v1/dashboard/devices/?from=&to=&shift=` | 관리자 | 장치별 OK · NG · 판정보류 (`mart_device`) |
 | `D-07` | `F-005` | SCR-06 | 대시보드 | `GET` | `/api/v1/dashboard/models/?from=&to=` | 관리자 | 모델별 추론 수 · 평균 응답시간 (`mart_model`, 교대 구분 없음) |
 | `D-08` | `F-005` | SCR-06 | 대시보드 | `GET` | `/api/v1/dashboard/failures/?from=&to=` | 관리자 | 최근 작업 실패(`FAILED`) 목록 · 재시도 안 한 건수 (운영 DB 실시간) |
+| `U-01` | `F-005` | SCR-07 | 사용자 | `GET` | `/api/v1/users/` | 관리자 | 사용자 목록과 지정할 수 있는 라인 조회 |
+| `U-02` | `F-005` | SCR-07 | 사용자 | `PATCH` | `/api/v1/users/{id}/` | 관리자 | 가입 승인 · 반려, 담당 라인 지정 |
+| `U-03` | `F-005` | SCR-07 | 사용자 | `DELETE` | `/api/v1/users/{id}/` | 관리자 | 계정 삭제 (검사 기록은 남음) |
 | `F-01` | `F-003` | — (내부: Django → FastAPI) | 내부 AI | `POST` | `FastAPI /predict` *(내부)* | 서버 내부 | YOLO 객체검출 + 밝기/블러 품질 지표 산출 |
 | `F-02` | `F-003` | — (내부) | 내부 AI | `GET` | `FastAPI /health` *(내부)* | 서버 내부 | AI 서버 상태 및 로드된 모델 버전 확인 |
 
 > 브라우저는 FastAPI(`F-01`, `F-02`)를 직접 호출하지 않으며, 반드시 Django DRF API를 경유한다.
 >
-> **API 수:** Django 업무 API 33개(32개 URL) + 내부 AI API 2개 = 총 35개 API 동작. 모니터링 전용 경로인 Django `/metrics`, `/pipeline-metrics`와 FastAPI `/metrics`는 제외한다.
+> **API 수:** Django 업무 API 36개(34개 URL) + 내부 AI API 2개 = 총 38개 API 동작. 모니터링 전용 경로인 Django `/metrics`, `/pipeline-metrics`와 FastAPI `/metrics`는 제외한다.
 >
 > **화면 ID 기준**: 각 화면의 JS(`static/kimchi/js/*.js`)가 실제로 호출하는 API 로 적었다. `A-05`(내 정보)는 모든 로그인 화면이 `api.js` `guardPage()` 에서 호출한다. `I-05`(작업 상태)는 `SCR-03` 상태 조회(Polling)에 쓴다. `C-03` · `C-04` · `I-08` 은 화면이 아니라 장비 프로그램(`edge/`)이 호출한다.
 >
@@ -149,6 +152,13 @@
 - **오류 (`401` `token_not_valid`)**: Refresh 만료 · 위조 · Access 를 넣은 경우, 로그아웃으로 폐기된(블랙리스트) 경우, 계정이 비활성(`is_active = FALSE`)이 되거나 반려(`approval_status = 'REJECTED'`)된 경우 (`USER_AUTHENTICATION_RULE` = `kimchi.authentication.can_use_token`), 관리 화면에서 반려 · 비활성화돼 그때까지 받은 Refresh 가 블랙리스트에 들어간 경우 (다시 승인돼도 다시 로그인해야 함), 계정이 지워진 경우 (`no_active_account`)
 - **화면 처리 (`api.js`)**: 업무 API 가 `401` 이면 한 번만 재발급 → 같은 요청을 다시 보낸다. 재발급도 실패하면 토큰 삭제 후 `/login/?expired=1&next=<보던 화면>` — 다시 로그인하면 보던 화면으로 돌아간다. `403`(권한 부족)은 재발급하지 않는다
 
+### `U-01` ~ `U-03` 사용자 관리 (`/api/v1/users/` — 관리자 전용)
+- **목록 (`U-01` `GET`)**: `{ "lines": [{ "id": 1, "device_id": "LINE1-CAM01", "name": "...", "line_name": "LINE1" }], "users": [{ "id": 3, "username": "worker01", "approval_status": "PENDING", "is_active": false, "is_staff": false, "line_ids": [], "date_joined": "...", "last_login": null }] }`. 최근 가입한 순서이고 `lines` 에는 사용 중인 라인만 있다
+- **승인 · 라인 (`U-02` `PATCH`)**: Request `{ "approval_status": "APPROVED", "line_ids": [1, 2] }` → 바뀐 사용자 1명(`200`). 두 값 중 보낸 것만 바꾼다. `approval_status` 는 `APPROVED` · `REJECTED` 만 받고, `line_ids` 는 담당 라인 전체를 새로 정한다 (사용 중지된 라인의 지정은 그대로 둔다)
+  - `REJECTED` 로 바꾸면 이미 받은 토큰도 바로 막힌다. 다시 승인해도 새로 로그인해야 한다
+- **삭제 (`U-03` `DELETE`)**: `204`. 검사 기록은 남고 검사한 사람만 비워진다 (`SET NULL`)
+- **오류**: 값 없음 · 없는 라인 `400`, 관리자 계정 `403 ADMIN_ACCOUNT` (자기 자신과 다른 관리자를 실수로 막지 않게 한다. 필요하면 Django Admin 에서 바꾼다), 없는 사용자 `404 USER_NOT_FOUND`, 인수인계를 작성한 계정 삭제 `409 HAS_HANDOVER`
+
 ---
 
 ## 5. API별 인증 및 접근 권한 요약
@@ -160,7 +170,7 @@
 | 공개 | `AllowAny` | `A-01`, `A-02`, `A-03` | - |
 | 로그인 사용자 | `ApprovedJWTAuthentication` (Simple JWT + 승인 확인) + `IsAuthenticated` | `A-05`, `A-06`, `L-01~03`, `I-01~03`, `I-05~08`, `C-01~04`, `H-01~02` | `401` (토큰 없음 · 만료 · 위조) |
 | 담당 라인 제한 | `IsAuthenticated` + 소유/라인 검증 | `L-01`, `L-02`, `I-01`, `I-02`, `I-05~08`, `C-01~04`, `H-01`, `H-02` (작업자 담당 라인 외 차단 `NOT_ASSIGNED_LINE`). 목록 `L-03` · `I-03` 은 담당 라인 것만 보여 줌 | `403 Forbidden` |
-| 관리자 전용 | `IsAdminStaff` (`permissions.py`, `is_staff = TRUE`) | `H-03`, `R-01~03`, `D-01~08`, `/admin/` | `403 Forbidden` |
+| 관리자 전용 | `IsAdminStaff` (`permissions.py`, `is_staff = TRUE`) | `H-03`, `R-01~03`, `D-01~08`, `U-01~03`, `/admin/` | `403 Forbidden` |
 
 ---
 
@@ -265,6 +275,9 @@
 | `D-06` | `F-005` | SCR-06 | FR-16 | drf/kimchi/api_dashboard.py · DevicesView | static/kimchi/js/dashboard.js | 200 OK · 2026-12-10 로컬 호출 |
 | `D-07` | `F-005` | SCR-06 | FR-16 | drf/kimchi/api_dashboard.py · ModelsView | static/kimchi/js/dashboard.js | 200 OK · 2026-12-10 로컬 호출 |
 | `D-08` | `F-005` | SCR-06 | FR-16 | drf/kimchi/api_dashboard.py · FailuresView | static/kimchi/js/dashboard.js | 200 OK · 2026-12-10 로컬 호출 |
+| `U-01` | `F-005` | SCR-07 | FR-08 | drf/kimchi/api_users.py · UserListView | static/kimchi/js/users.js | 200 OK · 2026-12-30 로컬 호출(화면) |
+| `U-02` | `F-005` | SCR-07 | FR-08 | drf/kimchi/api_users.py · UserDetailView.patch | static/kimchi/js/users.js | 200 OK · 2026-12-30 로컬 호출(화면) |
+| `U-03` | `F-005` | SCR-07 | FR-08 | drf/kimchi/api_users.py · UserDetailView.delete | static/kimchi/js/users.js | 204 No Content · 2026-12-30 로컬 호출(화면) |
 | `F-01` | `F-003` | 없음 (서버 내부, I-01 경유) | FR-04 | ai-server/main.py · predict() | drf/kimchi/ai_client.py · call_fastapi_predict() | 200 OK · 2026-12-10 로컬 호출 |
 | `F-02` | `F-003` | 없음 (서버 내부) | FR-04 | ai-server/main.py · health() | 없음 (서버 상태 확인용) | 200 OK · 2026-12-10 로컬 호출 |
 

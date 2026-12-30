@@ -4,7 +4,7 @@ from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin
 from django.db import transaction
 
-from .authentication import can_use_token, revoke_refresh_tokens
+from .authentication import approve_accounts, can_use_token, reject_accounts, revoke_refresh_tokens
 
 from .models import (
     AIModel,
@@ -37,16 +37,12 @@ class KimchiUserAdmin(UserAdmin):
 
     @admin.action(description="선택한 사용자 가입 승인")
     def approve_users(self, request, queryset):
-        updated = queryset.update(approval_status=User.ApprovalStatus.APPROVED, is_active=True)
+        updated = approve_accounts(list(queryset.values_list("pk", flat=True)))
         self.message_user(request, f"{updated}명 가입 승인 완료")
 
     @admin.action(description="선택한 사용자 가입 반려")
     def reject_users(self, request, queryset):
-        user_ids = list(queryset.values_list("pk", flat=True))   # 목록 필터가 걸려 있어도 update 전에 잡아 둔다
-        updated = User.objects.filter(pk__in=user_ids).update(
-            approval_status=User.ApprovalStatus.REJECTED, is_active=False
-        )
-        revoke_refresh_tokens(user_ids)   # 반려 전에 받은 Refresh 는 다시 승인돼도 못 쓴다
+        updated = reject_accounts(list(queryset.values_list("pk", flat=True)))
         self.message_user(request, f"{updated}명 가입 반려 완료")
 
 

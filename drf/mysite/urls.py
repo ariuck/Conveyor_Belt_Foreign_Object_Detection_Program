@@ -19,6 +19,8 @@ urlpatterns = [
     path("review/", kimchi_views.review_page, name="review"),                      # SCR-08 판정 검토
     path("dashboard/", kimchi_views.dashboard, name="dashboard"),                  # SCR-06 관리자 대시보드
 
+    path("users/", kimchi_views.users_page, name="users"),                         # SCR-07 사용자 관리
+
     # 피그마 07 관리 기능(M-01 ~ M-07)의 주소 /admin/accounts/… · /admin/inspections/… 를
     # 실제 Admin 주소 /admin/kimchi/… 로 보낸다 (모델 11개가 kimchi 앱 하나에 있음, ?필터 유지)
     re_path(r"^admin/(?:accounts|inspections)/(?P<rest>.*)$",

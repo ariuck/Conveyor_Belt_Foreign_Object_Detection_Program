@@ -11,6 +11,8 @@ from rest_framework.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 
+from .models import User
+
 
 def can_use_token(user):
     """활성 · 승인(APPROVED) 계정만 True (LoginView 의 로그인 조건과 같다)."""
@@ -32,3 +34,18 @@ def revoke_refresh_tokens(users):
         [BlacklistedToken(token=token) for token in outstanding], ignore_conflicts=True
     )
 
+
+def approve_accounts(user_ids):
+    """가입 승인. 바꾼 계정 수를 돌려준다 (Django Admin 과 사용자 관리 화면이 같이 쓴다)."""
+    return User.objects.filter(pk__in=user_ids).update(
+        approval_status=User.ApprovalStatus.APPROVED, is_active=True
+    )
+
+
+def reject_accounts(user_ids):
+    """가입 반려 · 승인 취소. 이미 받은 Refresh 도 폐기해, 다시 승인돼도 새로 로그인해야 한다."""
+    updated = User.objects.filter(pk__in=user_ids).update(
+        approval_status=User.ApprovalStatus.REJECTED, is_active=False
+    )
+    revoke_refresh_tokens(user_ids)
+    return updated
