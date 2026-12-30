@@ -278,6 +278,18 @@ function renderRecent(events) {
   });
 }
 
+// 검사가 끝났을 때의 안내: 판정과 다음에 할 일
+function setResultMsg(msg, ev) {
+  const dec = ev.effective_decision || ev.decision;
+  const found = (ev.detections || []).filter((d) => d.display_status === "NG").length;
+  const next = {
+    OK: "이물 없음",
+    NG: `이물 ${found}개 발견, 제거 또는 재투입`,
+    UNKNOWN: "관리자 판정 검토 필요",
+  };
+  setMsg(msg, `검사 완료: ${VERDICT_KO[dec] || dec} · ${next[dec] || ""}`, dec);
+}
+
 /* 202 접수 후 GET /api/v1/jobs/{id}/ (I-05)를 반복 조회해 상태를 표시한다. */
 const JOB_POLL_INTERVAL_MS = 1000;
 const JOB_POLL_TIMEOUT_MS = 60000;   // 이 시간 동안 끝나지 않으면 조회만 멈춘다 (작업은 서버에 남아 있음)
@@ -295,7 +307,7 @@ async function pollJob(jobId, msg) {
     if (job.status !== lastStatus) {
       lastStatus = job.status;
       if (job.status === "PENDING" || job.status === "RUNNING") {
-        setMsg(msg, `검사 ${JOB_STATUS_LABEL[job.status]}... (작업 ${String(jobId).slice(0, 8)})`, true);
+        setMsg(msg, `검사 ${JOB_STATUS_LABEL[job.status]}... (작업 ${String(jobId).slice(0, 8)})`, "info");
       }
     }
     if (job.status === "SUCCESS" || job.status === "FAILED") return job;
@@ -314,7 +326,7 @@ async function showJobResult(jobId, msg) {
   } else if (job.event_id) {
     const ev = await apiFetch(`/api/v1/events/${encodeURIComponent(job.event_id)}/`);
     renderEventDetail(ev);
-    setMsg(msg, `검사 완료: ${ev.decision}`, true);
+    setResultMsg(msg, ev);
   }
 }
 
@@ -339,13 +351,16 @@ function updateDeviceStatusBar() {
   const sel = document.getElementById("device-select");
   const bar = document.getElementById("line-status-bar");
   const dev = devices.find((d) => String(d.id) === sel.value);
-  if (!dev) {
-    bar.textContent = "담당 장치 없음";
-    bar.classList.remove("running");
-    return;
-  }
-  bar.classList.toggle("running", Boolean(dev.is_running));   // 앞의 동그라미: 운전 중이면 채우고, 정지면 비운다
-  bar.textContent = `${dev.is_running ? "운전 중" : "정지"} · ${dev.is_active ? "사용 중" : "사용 중지"}`;
+  const active = Boolean(dev && dev.is_active);
+  const running = active && dev.is_running;
+  bar.classList.toggle("running", Boolean(running));
+  bar.classList.toggle("disabled", Boolean(dev) && !active);
+  if (!dev) bar.textContent = "담당 라인 없음";
+  else if (!active) bar.textContent = "사용 중지된 라인";
+  else bar.textContent = running ? "라인 작동 중" : "라인 멈춤";
+  // 지금 할 수 있는 버튼만 누를 수 있게 한다
+  document.getElementById("line-start-btn").disabled = !active || running;
+  document.getElementById("line-stop-btn").disabled = !running;
 }
 
 async function loadInitial() {
@@ -391,12 +406,11 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const updated = await apiFetch(`/api/v1/lines/${sel.value}/start/`, { method: "POST" });
       devices = devices.map((d) => (d.id === updated.id ? updated : d));
-      updateDeviceStatusBar();
       setMsg(msg, "라인 검사 시작", true);
     } catch (err) {
       setMsg(msg, err.message);
     } finally {
-      btn.disabled = false;
+      updateDeviceStatusBar();
     }
   });
 
@@ -408,12 +422,11 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const updated = await apiFetch(`/api/v1/lines/${sel.value}/stop/`, { method: "POST" });
       devices = devices.map((d) => (d.id === updated.id ? updated : d));
-      updateDeviceStatusBar();
       setMsg(msg, "라인 검사 정지", true);
     } catch (err) {
       setMsg(msg, err.message);
     } finally {
-      btn.disabled = false;
+      updateDeviceStatusBar();
     }
   });
 
@@ -421,7 +434,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const btn = e.currentTarget;
     const dev = devices.find((d) => String(d.id) === sel.value);
     if (!dev) {
-      setMsg(msg, "검사할 장치 선택 필요");
+      setMsg(msg, "검사할 라인 선택 필요");
       return;
     }
     // 실제 사진이 있어야 검사한다 (이미지 없이 OK 로 저장하는 Mock 경로 제거)
@@ -432,7 +445,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
     btn.disabled = true;   // 결과가 나올 때까지 같은 요청을 다시 보내지 않게 한다
-    setMsg(msg, "검사 요청 접수 중...", true);
+    setMsg(msg, "검사 요청 접수 중...", "info");
     try {
       const fd = new FormData();
       fd.append("device_id", dev.device_id);
@@ -442,7 +455,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (res.event) {
         // 동기 모드(INSPECTION_ASYNC=0) 응답: 결과가 바로 들어 있다
         renderEventDetail(res.event);
-        setMsg(msg, `검사 완료: ${res.event.decision}`, true);
+        setResultMsg(msg, res.event);
       } else if (res.status === "FAILED") {
         setMsg(msg, `작업 실패: ${res.error_message || "AI 추론 오류"}`);
       } else if (res.job_id) {
@@ -462,12 +475,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const btn = e.currentTarget;
     const dev = devices.find((d) => String(d.id) === sel.value);
     if (!dev) {
-      setMsg(msg, "검사할 장치 선택 필요");
+      setMsg(msg, "검사할 라인 선택 필요");
       return;
     }
     btn.disabled = true;
     renderEventDetail(null);   // 이전 검사 결과가 새로 찍은 사진의 결과로 보이지 않게 비운다
-    setMsg(msg, "카메라 촬영 중...", true);
+    setMsg(msg, "카메라 촬영 중...", "info");
     try {
       await showJobResult(await captureAndGetJobId(dev), msg);
       const evRes = await apiFetch("/api/v1/events/");

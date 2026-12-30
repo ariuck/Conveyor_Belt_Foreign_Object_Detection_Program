@@ -146,10 +146,13 @@ async function apiFetch(url, options = {}, retried = false) {
   return data;
 }
 
-function setMsg(el, text, isOk = false) {
+// kind: false 오류(빨강) · true 완료(초록) · "info" 진행 중(회색) · "OK" "NG" "UNKNOWN" 판정 색
+function setMsg(el, text, kind = false) {
   if (!el) return;
   el.textContent = text || "";
-  el.classList.toggle("ok", Boolean(isOk));
+  el.classList.toggle("ok", kind === true || kind === "OK");
+  el.classList.toggle("info", kind === "info");
+  el.classList.toggle("hold", kind === "UNKNOWN");
 }
 
 function formatKst(iso) {
