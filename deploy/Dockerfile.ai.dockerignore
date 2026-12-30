@@ -3,4 +3,4 @@
 !ai-server/requirements.txt
 !ai-server/*.py
 ai-server/test_*.py
-!ai/subject8/models/final/final_best.pt
+!ai/subject8/models/final/service_single.pt

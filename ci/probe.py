@@ -16,7 +16,7 @@ import time
 import urllib.request
 import zlib
 
-# 밝은 배경에 회색 원 1개. exp050 이 돌(plastic_stone_metal)로 찾는다. 모델을 바꾸면 다시 확인한다.
+# 밝은 배경에 회색 원 1개. exp268 이 돌(plastic_stone_metal)로 찾는다. 모델을 바꾸면 다시 확인한다.
 WIDTH, HEIGHT = 1600, 900
 CENTER_X, CENTER_Y, RADIUS = 800, 450, 60
 BACKGROUND, STONE = bytes((215, 200, 150)), bytes((90, 90, 90))

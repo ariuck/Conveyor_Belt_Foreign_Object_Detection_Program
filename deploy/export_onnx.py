@@ -1,6 +1,6 @@
 """학습한 모델(.pt)을 ONNX 형식으로 바꾼다. Dockerfile.jetson 이 이미지를 만들 때 실행한다.
 
-사용법: python deploy/export_onnx.py final_best.pt best.onnx
+사용법: python deploy/export_onnx.py service_single.pt best.onnx
 """
 import shutil
 import sys

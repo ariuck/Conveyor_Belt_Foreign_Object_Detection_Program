@@ -37,6 +37,8 @@ MODEL_VERSION = os.environ.get("AI_MODEL_VERSION", "exp050")
 CONF_THRESHOLD = float(os.environ.get("AI_CONF", "0.25"))
 # 최종 모델(exp050) 학습·평가 조건과 같은 입력 크기 (ai/subject8/reports/final_model_selection.md)
 IMGSZ = int(os.environ.get("AI_IMGSZ", "2240"))
+# 표시하지 않을 Class 번호 (쉼표로 구분). 단일 모델에만 쓴다. 비어 있으면 모두 표시한다.
+IGNORE_CLASSES = {int(c) for c in os.environ.get("AI_IGNORE_CLASSES", "").split(",") if c.strip()}
 # 모델 여러 개를 합친 검출기 설정 파일 (ai/subject8/configs/best_model_v11_2.yaml). 비어 있으면 위 단일 모델.
 # 켜면 AI_WEIGHT_PATH · AI_MODEL_VERSION · AI_CONF · AI_IMGSZ 대신 설정 파일의 값을 쓴다 (다른 모델 이름으로 기록되지 않도록).
 ENSEMBLE_CONFIG = os.environ.get("AI_ENSEMBLE_CONFIG", "").strip()
@@ -107,7 +109,7 @@ class ModelState:
             self.weight_path = str(chosen)
             self.ready = True
             self.error = ""
-            logger.info("YOLO 모델 로딩 완료 (%s %s)", MODEL_KEY, MODEL_VERSION)
+            logger.info("YOLO 모델 로딩 완료 (%s %s, 표시하지 않는 Class: %s)", MODEL_KEY, MODEL_VERSION, sorted(IGNORE_CLASSES) or "없음")
         except Exception as exc:
             self.ready = False
             self.error = str(exc)
@@ -153,7 +155,7 @@ class ModelState:
     def detect(self, img):
         """BGR 사진 → [(Class 번호, 신뢰도, 0~1 비율 [x1, y1, x2, y2])]. 신뢰도 높은 순"""
         if self.runtime == "onnx":
-            return self.model.predict(img)
+            return [d for d in self.model.predict(img) if d[0] not in IGNORE_CLASSES]
         if self.runtime == "ensemble":
             h, w = img.shape[:2]
             found = [(d["class_id"], d["confidence"], [d["box"][0] / w, d["box"][1] / h, d["box"][2] / w, d["box"][3] / h])
@@ -163,7 +165,7 @@ class ModelState:
         boxes = results[0].boxes if results else None
         if boxes is None:
             return []
-        return [(int(b.cls.item()), float(b.conf.item()), b.xyxyn[0].tolist()) for b in boxes]
+        return [(int(b.cls.item()), float(b.conf.item()), b.xyxyn[0].tolist()) for b in boxes if int(b.cls.item()) not in IGNORE_CLASSES]
 
 
 state = ModelState()
