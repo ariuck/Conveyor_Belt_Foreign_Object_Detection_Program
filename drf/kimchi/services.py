@@ -5,14 +5,13 @@ import mimetypes
 import re
 import time
 import uuid
-from collections import Counter
 from pathlib import Path
 
 from django.core.exceptions import SuspiciousFileOperation
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import transaction
-from django.db.models import F, Prefetch
+from django.db.models import Count, F, Prefetch
 from django.utils import timezone
 
 from .ai_client import AIServerError, call_fastapi_predict
@@ -320,82 +319,77 @@ def build_handover_report(target_date, shift, line_name):
     """운영 DB 에서 해당 날짜(KST)·교대·라인의 인수인계 보고서(H-01)를 직접 집계한다."""
     line_devices = list(Device.objects.filter(line_name=line_name).order_by("id"))
 
-    # 그 교대의 KST 8시간 범위만 DB 에서 읽는다 (라인 전체 이력을 읽지 않음)
-    shift_events = list(
-        filter_by_shift(
-            InferenceEvent.objects.select_related("job__device", "reviewed_by").filter(
-                job__device__line_name=line_name
-            ),
-            "captured_at", target_date, shift,
-        )
+    # 한 교대에 검사가 수만 건일 수 있어 건수는 DB 가 세고, 화면에 나열할 판정보류 · 실패만 읽는다
+    shift_events = filter_by_shift(
+        InferenceEvent.objects.filter(job__device__line_name=line_name), "captured_at", target_date, shift
     )
-    shift_jobs = list(
+    unknown_events = list(
+        shift_events.filter(decision=InferenceEvent.Decision.UNKNOWN)
+        .select_related("job__device", "reviewed_by").order_by("captured_at", "id")
+    )
+    failed_jobs = list(
         filter_by_shift(
-            InspectionJob.objects.select_related("device")
-            .prefetch_related(Prefetch("retries", queryset=InspectionJob.objects.select_related("user")))
-            .filter(device__line_name=line_name),
+            InspectionJob.objects.filter(device__line_name=line_name, status=InspectionJob.Status.FAILED),
             "created_at", target_date, shift,
         )
+        .select_related("device")
+        .prefetch_related(Prefetch("retries", queryset=InspectionJob.objects.select_related("user")))
+        .order_by("created_at", "id")
     )
 
-    ok_cnt = sum(1 for ev in shift_events if ev.decision == InferenceEvent.Decision.OK)
-    ng_cnt = sum(1 for ev in shift_events if ev.decision == InferenceEvent.Decision.NG)
-    unk_cnt = sum(1 for ev in shift_events if ev.decision == InferenceEvent.Decision.UNKNOWN)
-    failed_cnt = sum(1 for j in shift_jobs if j.status == InspectionJob.Status.FAILED)
+    counts = dict(shift_events.values_list("decision").annotate(Count("id")))
+    ok_cnt = counts.get(InferenceEvent.Decision.OK, 0)
+    ng_cnt = counts.get(InferenceEvent.Decision.NG, 0)
+    unk_cnt = len(unknown_events)
+    total_cnt = ok_cnt + ng_cnt + unk_cnt
 
     denom = ok_cnt + ng_cnt
     ng_rate_pct = round(ng_cnt / denom * 100, 1) if denom else None
 
-    event_ids = [ev.id for ev in shift_events]
-    defect_counter = Counter()
-    if event_ids:
-        confirmed_dets = DetectionResult.objects.select_related("detection_class").filter(
-            inference_event_id__in=event_ids,
-            detection_class__is_defect=True,
-            detection_class__is_enabled=True,
-            confidence__gte=F("inference_event__decision_rule__ng_threshold"),
+    top_defects = [] if not total_cnt else list(
+        filter_by_shift(
+            DetectionResult.objects.filter(
+                inference_event__job__device__line_name=line_name,
+                detection_class__is_defect=True,
+                detection_class__is_enabled=True,
+                confidence__gte=F("inference_event__decision_rule__ng_threshold"),
+            ),
+            "inference_event__captured_at", target_date, shift,
         )
-        for det in confirmed_dets:
-            cls = det.detection_class
-            defect_counter[(cls.class_id, cls.class_label_ko)] += 1
-
-    top_defects = [
-        {"class_id": cid, "class_label_ko": label, "count": cnt}
-        for (cid, label), cnt in defect_counter.most_common(3)
-    ]
+        .values(class_id=F("detection_class_id"), class_label_ko=F("detection_class__class_label_ko"))
+        .annotate(count=Count("id"))
+        .order_by("-count", "class_id")[:3]   # 수가 같으면 클래스 번호 순 (대시보드 D-05 와 같다)
+    )
 
     # 특이사항은 교대 기록이라 AI 판정 · 실패 그대로 남기고, 관리자가 이미 처리했는지(status)를 같이 보여 준다.
     # OPEN = 아직 처리 안 함 · REVIEWED = 판정 검토로 최종 확정(result = OK/NG) · RETRIED = 재시도함(result = 새 Job 상태)
     issues = []
-    for ev in shift_events:
-        if ev.decision == InferenceEvent.Decision.UNKNOWN:
-            msg = "; ".join(ev.reasons) if ev.reasons else "판정보류"
-            reviewed = ev.final_decision is not None
-            issues.append(
-                {
-                    "time": timezone.localtime(ev.captured_at).strftime("%H:%M"),
-                    "type": "UNKNOWN",
-                    "device_id": ev.job.device.device_id,
-                    "message": msg,
-                    "status": "REVIEWED" if reviewed else "OPEN",
-                    "result": ev.final_decision,
-                    "handled_by": ev.reviewed_by.username if reviewed and ev.reviewed_by else None,
-                }
-            )
-    for j in shift_jobs:
-        if j.status == InspectionJob.Status.FAILED:
-            retry = next(iter(j.retries.all()), None)   # 재시도는 Job 당 1번 (R-03 409 ALREADY_RETRIED)
-            issues.append(
-                {
-                    "time": timezone.localtime(j.created_at).strftime("%H:%M"),
-                    "type": "FAILED",
-                    "device_id": j.device.device_id,
-                    "message": j.error_message or "FAILED",
-                    "status": "RETRIED" if retry else "OPEN",
-                    "result": retry.status if retry else None,
-                    "handled_by": retry.user.username if retry and retry.user else None,
-                }
-            )
+    for ev in unknown_events:
+        reviewed = ev.final_decision is not None
+        issues.append(
+            {
+                "time": timezone.localtime(ev.captured_at).strftime("%H:%M"),
+                "type": "UNKNOWN",
+                "device_id": ev.job.device.device_id,
+                "message": "; ".join(ev.reasons) if ev.reasons else "판정보류",
+                "status": "REVIEWED" if reviewed else "OPEN",
+                "result": ev.final_decision,
+                "handled_by": ev.reviewed_by.username if reviewed and ev.reviewed_by else None,
+            }
+        )
+    for j in failed_jobs:
+        retry = next(iter(j.retries.all()), None)   # 재시도는 Job 당 1번 (R-03 409 ALREADY_RETRIED)
+        issues.append(
+            {
+                "time": timezone.localtime(j.created_at).strftime("%H:%M"),
+                "type": "FAILED",
+                "device_id": j.device.device_id,
+                "message": j.error_message or "FAILED",
+                "status": "RETRIED" if retry else "OPEN",
+                "result": retry.status if retry else None,
+                "handled_by": retry.user.username if retry and retry.user else None,
+            }
+        )
     issues.sort(key=lambda x: (x["time"], x["type"]))
     open_cnt = {kind: sum(1 for i in issues if i["type"] == kind and i["status"] == "OPEN") for kind in ("UNKNOWN", "FAILED")}
 
@@ -421,13 +415,13 @@ def build_handover_report(target_date, shift, line_name):
         "shift": shift,
         "line": line_name,
         "cards": {
-            "total": len(shift_events),
+            "total": total_cnt,
             "ok": ok_cnt,
             "ng": ng_cnt,
             "unknown": unk_cnt,
             "unknown_open": open_cnt["UNKNOWN"],     # 판정보류 중 아직 검토 안 한 건수
             "ng_rate_pct": ng_rate_pct,
-            "failed_job": failed_cnt,
+            "failed_job": len(failed_jobs),
             "failed_open": open_cnt["FAILED"],       # 실패 중 아직 재시도 안 한 건수
         },
         "top_defects": top_defects,

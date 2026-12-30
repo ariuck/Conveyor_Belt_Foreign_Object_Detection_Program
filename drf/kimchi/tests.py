@@ -7,7 +7,6 @@ import json
 import shutil
 import tempfile
 from datetime import date
-from pathlib import Path
 
 from django.contrib.admin.sites import site as admin_site
 from django.db import IntegrityError, transaction

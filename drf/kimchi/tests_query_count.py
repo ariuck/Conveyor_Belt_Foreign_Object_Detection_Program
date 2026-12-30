@@ -56,11 +56,11 @@ class SaveThenRespondQueryCountTest(APITestCase):
             self.assertEqual(len(r.data["detections"]), n)
 
     def test_event_detail_query_count_does_not_grow_with_detections(self):
-        # Event + 관련 기준정보, DetectionResult + DetectionClass를 미리 읽는다.
+        # Event + 관련 기준정보 1 · DetectionResult + DetectionClass 1 을 미리 읽는다.
         # 검출 객체가 1개든 5개든 상세 API의 쿼리 수는 고정이어야 한다.
         for n in (1, 5):
             ev = self._unknown_event(n)
-            with self.subTest(detections=n), self.assertNumQueries(3):
+            with self.subTest(detections=n), self.assertNumQueries(2):
                 response = self.client.get(f"/api/v1/events/{ev.event_id}/")
             self.assertEqual(response.status_code, 200)
             self.assertEqual(len(response.data["detections"]), n)

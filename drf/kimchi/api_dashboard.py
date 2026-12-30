@@ -20,14 +20,10 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .lakehouse import MartValidationError, parse_date, read_mart, refresh_marts
+from .lakehouse import MartValidationError, _rate, parse_date, read_mart, refresh_marts
 from .models import InspectionJob, MartSnapshot
 from .permissions import IsAdminStaff
-from .shifts import KST, SHIFT_ORDER, TEST_DEVICE_PREFIX, kst_date_shift
-
-
-def _rate(num, den):
-    return None if not den else round(num / den * 100, 1)
+from .shifts import KST, SHIFT_ORDER, TEST_DEVICE_PREFIX, shift_of
 
 
 def _error_code(msg):
@@ -279,7 +275,7 @@ class FailuresView(DashboardAPIView):
         items = []
         for j in page.object_list:
             msg = j.error_message or ""
-            d, sh = kst_date_shift(j.created_at)
+            d, sh = shift_of(j.created_at)
             items.append({
                 "job_id": j.id, "created_at": j.created_at, "date": d, "shift": sh,
                 "device_id": j.device.device_id, "line_name": j.device.line_name,

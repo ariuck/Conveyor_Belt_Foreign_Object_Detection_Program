@@ -26,7 +26,7 @@ import pandas as pd
 
 from .lakehouse import clear_mart_cache, read_mart, refresh_marts
 from .services import evaluate_detections
-from .shifts import KST, kst_date_shift
+from .shifts import KST, shift_of
 
 TMP = tempfile.mkdtemp(prefix="lakehouse-test-")
 
@@ -93,11 +93,11 @@ class MartBuildTests(TestCase):
 
     # ── 판정 · 교대 규칙 ──
     def test_shift_boundaries(self):
-        self.assertEqual(kst_date_shift(kst(2026, 12, 3, 7, 59))[1], "OFF_SHIFT")
-        self.assertEqual(kst_date_shift(kst(2026, 12, 3, 8, 0))[1], "DAY")
-        self.assertEqual(kst_date_shift(kst(2026, 12, 3, 15, 59))[1], "DAY")
-        self.assertEqual(kst_date_shift(kst(2026, 12, 3, 16, 0))[1], "NIGHT")
-        self.assertEqual(str(kst_date_shift(kst(2026, 12, 4, 0, 30))[0]), "2026-12-04")
+        self.assertEqual(shift_of(kst(2026, 12, 3, 7, 59))[1], "OFF_SHIFT")
+        self.assertEqual(shift_of(kst(2026, 12, 3, 8, 0))[1], "DAY")
+        self.assertEqual(shift_of(kst(2026, 12, 3, 15, 59))[1], "DAY")
+        self.assertEqual(shift_of(kst(2026, 12, 3, 16, 0))[1], "NIGHT")
+        self.assertEqual(str(shift_of(kst(2026, 12, 4, 0, 30))[0]), "2026-12-04")
 
     def test_decide_rules(self):
         d = lambda pairs: evaluate_detections(boxes(pairs), self.rule, self.classes)[0]
