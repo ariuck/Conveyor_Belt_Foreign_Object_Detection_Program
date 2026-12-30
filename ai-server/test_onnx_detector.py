@@ -94,6 +94,14 @@ class OnnxDetectorTest(unittest.TestCase):
         FakeSession.candidates = [(1120, 640, 224, 126, 3, 0.9)]
         self.assertEqual(len(state.detect(np.zeros((900, 1600, 3), np.uint8))), 1)
 
+    def test_server_hides_ignored_class(self):
+        state = self.load_server()
+        FakeSession.candidates = [(1120, 640, 224, 126, 3, 0.9), (400, 300, 60, 60, 5, 0.9)]
+        img = np.zeros((900, 1600, 3), np.uint8)
+        self.assertEqual({d[0] for d in state.detect(img)}, {3, 5})
+        with patch.object(main, "IGNORE_CLASSES", {5}):
+            self.assertEqual({d[0] for d in state.detect(img)}, {3})
+
     def test_server_refuses_model_with_other_classes(self):
         with patch.object(FakeSession, "names", {0: "rocket"}), self.assertLogs("ai-server", "ERROR"):
             state = self.load_server()

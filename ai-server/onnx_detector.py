@@ -1,7 +1,7 @@
 """ONNX 형식 모델로 이물을 찾는다. PyTorch · Ultralytics 가 필요 없어 저장공간이 작은 Jetson 에서 쓴다.
 
 사진 크기 맞추기와 겹친 상자 정리(NMS)는 Ultralytics 의 predict 와 같은 순서 · 같은 값으로 맞췄다.
-모델 파일은 deploy/export_onnx.py 가 final_best.pt 로 만든다.
+모델 파일은 deploy/export_onnx.py 가 service_single.pt 로 만든다.
 """
 import ast
 

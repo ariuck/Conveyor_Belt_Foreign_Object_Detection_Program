@@ -8,7 +8,7 @@ on:
     branches: [main]
     paths:
       - 'ai-server/**'
-      - 'ai/subject8/models/final/final_best.pt'
+      - 'ai/subject8/models/final/service_single.pt'
       - 'ci/**'
       - 'deploy/**'
       - '.github/workflows/ai-ci.yml'
@@ -16,7 +16,7 @@ on:
   pull_request:
     paths:
       - 'ai-server/**'
-      - 'ai/subject8/models/final/final_best.pt'
+      - 'ai/subject8/models/final/service_single.pt'
       - 'ci/**'
       - 'deploy/**'
       - '.github/workflows/ai-ci.yml'
