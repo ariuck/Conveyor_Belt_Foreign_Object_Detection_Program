@@ -156,6 +156,8 @@ button.small { min-height: 32px; padding: 0 12px; font-size: 14px; }
 /* 안내 문구: 빈 줄로 자리를 차지하지 않는다 */
 .msg { margin: 0 0 16px; padding: 10px 14px; border-radius: var(--radius); background: var(--ng-bg); color: #8c1a11; font-weight: 500; }
 .msg.ok { background: var(--ok-bg); color: #0f5836; }
+.msg.info { background: var(--failed-bg); color: #36424c; }
+.msg.hold { background: var(--hold-bg); color: var(--hold-text); }
 .msg:empty { display: none; }
 
 /* ── 판정 표시 ───────────────────────────────────── */
@@ -244,8 +246,10 @@ tr.handled td:not(:last-child) { color: var(--text-secondary); }
 .legend i { width: 22px; height: 12px; border: 2px solid var(--fill-ng); }
 .legend .hold i { border: 2px dashed #a97800; }
 
-.run-state { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; }
+.run-state { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: var(--radius); background: var(--failed-bg); color: #36424c; font-weight: 700; }
 .run-state::before { content: ""; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--border-strong); }
+.run-state.running { background: var(--ok-bg); color: #0f5836; }
+.run-state.disabled { background: var(--ng-bg); color: #8c1a11; }
 .run-state.running::before { background: var(--ok); border-color: var(--ok); }
 
 /* ── 로그인 · 회원가입 ───────────────────────────── */

@@ -242,7 +242,7 @@ class LineStartView(APIView):
         if device.is_running:
             return error_response(
                 "LINE_ALREADY_RUNNING",
-                "이미 운전 중인 라인",
+                "이미 작동 중인 라인",
                 status.HTTP_409_CONFLICT,
             )
         device.is_running = True
