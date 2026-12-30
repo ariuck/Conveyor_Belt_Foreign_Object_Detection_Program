@@ -1,0 +1,15 @@
+﻿모델,사진,차이(%p),95% 아래,95% 위
+평균 모델 3개 결합,val,1.4,0.6,3.0
+평균 모델 3개 결합,test,4.0,2.3,5.9
+fo_v10 (6개 결합),val,1.3,0.1,3.1
+fo_v10 (6개 결합),test,5.0,3.1,7.1
+ens_v11_2 (최종),val,2.8,1.9,4.2
+ens_v11_2 (최종),test,4.9,3.1,6.6
+exp203_v6_cp3_ftreal_seed123,val,0.4,-0.8,2.2
+exp203_v6_cp3_ftreal_seed123,test,1.7,-0.5,4.0
+soup4_v6_cp3_seed123,val,0.4,-0.7,1.8
+soup4_v6_cp3_seed123,test,2.2,0.2,4.0
+soup3_v6_cp3_seed123,val,0.3,-1.1,2.2
+soup3_v6_cp3_seed123,test,1.7,-0.1,3.3
+exp268_v8_cp2_ep80_ftsyn50_seed7,val,0.1,-1.1,1.6
+exp268_v8_cp2_ep80_ftsyn50_seed7,test,1.4,-0.6,3.3
