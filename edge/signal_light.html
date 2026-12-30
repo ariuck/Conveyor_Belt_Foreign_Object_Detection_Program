@@ -106,7 +106,7 @@
 
   /* ── 기록 ── */
   .record { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px 56px; padding: 24px 32px; }
-  .counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .counts { display: grid; grid-template-columns: repeat(5, minmax(0, auto)); }
   .counts div { padding: 0 20px; border-left: 1px solid var(--line-strong); }
   .counts div:first-child { padding-left: 0; border: 0; }
   dt { font-size: 15px; color: var(--ink-2); }
@@ -137,7 +137,10 @@
 <body>
 <header>
   <h1>컨베이어 검사 화면</h1>
-  <button id="soundBtn" type="button" aria-pressed="false">경고음 꺼짐</button>
+  <div class="group">
+    <button id="fullBtn" type="button">전체 화면</button>
+    <button id="soundBtn" type="button" aria-pressed="false">경고음 꺼짐</button>
+  </div>
 </header>
 <main id="panel" data-status="START">
   <section class="signal" aria-label="지금 상태">
@@ -183,6 +186,7 @@
       <div><dt>정상</dt><dd id="stOk">0</dd></div>
       <div><dt>판정보류</dt><dd id="stUnknown">0</dd></div>
       <div><dt>불량</dt><dd id="stNg">0</dd></div>
+      <div><dt>오류</dt><dd id="stError">0</dd></div>
       <div><dt>벨트가 멈춘 횟수</dt><dd id="stStops">0</dd></div>
     </dl>
     <dl class="now">
@@ -252,12 +256,19 @@ function beep() {
   osc.start(); osc.stop(audio.currentTime + 0.4);
 }
 
+// 큰 글자가 방금 한 검사인지, 한참 전 결과인지 구분한다
+function elapsed(iso) {
+  const sec = Math.max(0, Math.round((Date.now() - new Date(iso)) / 1000));
+  if (sec < 60) return `${sec}초 전`;
+  return sec < 3600 ? `${Math.floor(sec / 60)}분 전` : `${Math.floor(sec / 3600)}시간 전`;
+}
+
 function drawSignal(signal) {
   $("panel").dataset.status = signal.status;   // 불 색은 CSS 가 이 값을 보고 바꾼다
   setText("title", TITLES[signal.status]);
   setText("detail", signal.detail);
   setText("device", signal.device_id);
-  setText("created", signal.created_at ? new Date(signal.created_at).toLocaleString("ko-KR") : null);
+  setText("created", signal.created_at ? `${new Date(signal.created_at).toLocaleTimeString("ko-KR", { hour12: false })} (${elapsed(signal.created_at)})` : null);
   setText("job", signal.job_id);
 }
 
@@ -289,6 +300,7 @@ function drawLine(next) {
   setText("stOk", line.counts.OK);
   setText("stUnknown", line.counts.UNKNOWN);
   setText("stNg", line.counts.NG);
+  setText("stError", line.counts.ERROR);
   setText("stStops", line.stops);
   $("recent").replaceChildren(...line.recent.map((item) => {
     const li = document.createElement("li"), name = document.createElement("b");
@@ -340,6 +352,11 @@ $("soundBtn").onclick = () => {
   setText("soundBtn", audio ? "경고음 켜짐" : "경고음 꺼짐");
   $("soundBtn").setAttribute("aria-pressed", String(Boolean(audio)));
 };
+$("fullBtn").onclick = () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(() => setHint("전체 화면을 지원하지 않는 브라우저", true));
+};
+document.addEventListener("fullscreenchange", () => setText("fullBtn", document.fullscreenElement ? "전체 화면 끝내기" : "전체 화면"));
 window.addEventListener("keydown", (event) => {
   if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
   if (event.code === "Space") { event.preventDefault(); act("emergency_on"); }   // 풀 때는 버튼으로만

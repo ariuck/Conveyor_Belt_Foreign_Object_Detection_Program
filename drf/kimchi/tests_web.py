@@ -69,7 +69,8 @@ class WebPagesTest(TestCase):
     def test_admin_only_elements_start_hidden(self):
         r_insp = self.client.get("/inspection/")
         self.assertContains(r_insp, 'id="line-start-btn"')
-        self.assertContains(r_insp, 'id="auto-run-btn"')
+        for element_id in ("auto-run-btn", "auto-status", "photo-box", "photo-zoom-btn"):
+            self.assertContains(r_insp, f'id="{element_id}"')
         for nav_id in ("nav-review", "nav-dashboard", "nav-users", "nav-admin"):
             self.assertRegex(r_insp.content.decode(), rf'id="{nav_id}"[^>]*class="[^"]*staff-only[^"]*"[^>]*hidden')
 
