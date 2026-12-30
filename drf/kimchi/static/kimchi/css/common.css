@@ -240,6 +240,17 @@ tr.handled td:not(:last-child) { color: var(--text-secondary); }
 .queue-list button strong { display: block; font-weight: 600; }
 .queue-list li.selected button { background: var(--surface-0); }
 
+/* 사용자 관리: 한 사람이 한 줄. 좁은 화면에서는 줄이 접혀 버튼이 화면 밖으로 나가지 않는다 */
+.user-list { list-style: none; margin: 0; padding: 0; }
+.user-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; padding: 12px 0; border-top: 1px solid var(--border); }
+.user-list li:first-child { border-top: 0; }
+.user-list .who { flex: 1 1 260px; min-width: 0; }
+.user-list .who strong, .user-list .who span { display: block; }
+.line-picks { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.line-picks label { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
+.line-picks input:not([type="file"]) { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: var(--action); }
+.user-list .row { flex: 0 0 auto; min-width: 190px; justify-content: flex-end; }
+
 .photo { display: block; width: 100%; height: auto; border-radius: 2px; background: #1b2a26; }
 .photo-box { position: relative; }
 .photo-note { position: absolute; left: 12px; top: 12px; max-width: calc(100% - 24px); padding: 4px 10px; border-radius: 2px; background: #3a4f49; color: #fff; font-size: 14px; font-weight: 600; }
@@ -300,6 +311,7 @@ body[data-auth="public"] main { max-width: none; padding: 0; }
   .toolbar > *, .toolbar .field > input, .toolbar .field > select, .toolbar input[type="file"] { width: 100%; }
   .toolbar .row > button { flex: 1; }
   .strip { gap: 2px; }
+  .user-list .row { justify-content: flex-start; }
 }
 @media (pointer: coarse) { button, .link-btn, button.small, input:not([type="file"]), select { min-height: 44px; } .strip button, .queue-list button { min-height: 0; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

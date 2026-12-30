@@ -1,0 +1,29 @@
+{% extends "kimchi/base.html" %}
+{% load static %}
+
+{% block title %}사용자 관리 · 김치워리어{% endblock %}
+
+{% block content %}
+<div class="page-head"><h1>사용자 관리</h1></div>
+<p id="users-message" class="msg" role="status" aria-live="polite"></p>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>가입 신청 <span id="pending-count"></span></h2>
+    <span class="muted">쓸 라인을 고르고 승인</span>
+  </div>
+  <ul id="pending-list" class="user-list"><li class="muted">불러오는 중...</li></ul>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>사용자 <span id="member-count"></span></h2>
+    <span class="muted">승인된 사용자의 라인은 누르면 바로 저장</span>
+  </div>
+  <ul id="member-list" class="user-list"><li class="muted">불러오는 중...</li></ul>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'kimchi/js/users.js' %}"></script>
+{% endblock %}
