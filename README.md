@@ -29,6 +29,39 @@
 
 ---
 
+## 두 가지 버전
+
+같은 코드를 쓰는 곳에 맞춰 두 가지로 설치합니다. **서버 버전**은 AWS EC2 한 대에 모두 올려 인터넷으로 보는 방식이고, **공장 버전**은 공장 안 장비가 사진을 찍고 Jetson 이 추론하는 방식입니다.
+
+```mermaid
+flowchart LR
+    U1["브라우저<br/>사진 올리기"] --> E1
+    subgraph SV["서버 버전 · AWS EC2 한 대"]
+        E1["화면 · 판정 · DB"] --> A1["AI 추론<br/>PyTorch"]
+    end
+    subgraph FV["공장 버전 · 공장 안 네트워크"]
+        C2["카메라 PC<br/>촬영"] --> P2["공장 PC<br/>화면 · 판정 · DB"] --> J2["Jetson<br/>AI 추론 (ONNX)"]
+        P2 --> L2["Raspberry Pi<br/>신호등"]
+    end
+```
+
+| 구분 | 서버 버전 (EC2) | 공장 버전 (Jetson) |
+| --- | --- | --- |
+| 쓰는 때 | 여러 사람이 인터넷으로 접속해 볼 때 | 라인 옆에서 찍고 바로 판정할 때 (공장 안 네트워크만 사용) |
+| 사진 | 화면에서 파일 올리기 | 카메라 PC 촬영 (파일 올리기도 가능) |
+| 화면 · 판정 · DB | EC2 (`compose.yaml` + `compose.ec2.yaml`) | 공장 PC (`compose.yaml` + `compose.override.yaml`, 모니터링 포함) |
+| AI 추론 | 같은 EC2 의 `ai-server` | Jetson 의 `ai-server` (`.env` 의 `AI_SERVER_URL` 로 연결) |
+| 결과 표시 | 웹 화면 | 웹 화면 · Raspberry Pi 신호등 |
+| 설치 방법 | [docs/12 2-5](docs/12_서비스배포및운영보고서.md) | [docs/11](docs/11_EdgeAI및장비연동보고서.md) |
+| 확인한 것 | ✅ 실제 EC2 에서 설치 · 검사 · 새 버전 교체 | ✅ 실물 Jetson · Raspberry Pi 로 배추 사진 검사 |
+| 남은 것 | ⏳ 자동 종료 · 껐다 켠 뒤 복구 | ⏳ 실물 카메라 · 컨베이어. 공장 PC 의 웹은 아직 그 PC 에서만 열리는 시연용 설정 |
+
+- **같은 것:** 화면, API, 판정 기준, DB 구조, 모델(`exp268`). 그래서 브랜치를 나누지 않고 `main` 하나로 관리합니다.
+- **다른 것:** 컨테이너 설정과 AI 이미지뿐입니다. 어떤 파일이 어느 버전 것인지는 [deploy/README.md](deploy/README.md) 에 있습니다.
+- 개발할 때는 두 버전 모두 설치하지 않고 PC 한 대에서 실행합니다 (7장).
+
+---
+
 ## 1. 프로젝트 소개 및 개발 목적
 
 제조 라인에서 촬영된 배추(조각김치) 이미지의 이물을 YOLO 객체검출 AI 모델로 탐지하고, Django + DRF 백엔드가 업무 판정 규칙(`OK` / `NG` / `UNKNOWN`)을 적용해 운영 DB에 저장하며, Lakehouse(`Bronze → Silver → Gold Data Mart`) 집계를 통해 **교대별(주간·야간·교대 외) 품질 대시보드·인수인계 보고서·판정 검토**를 제공하는 End-to-End AI 서빙 웹 시스템입니다.
@@ -77,7 +110,7 @@ flowchart LR
     LH -->|"D-01 ~ D-08"| UI
 ```
 
-AI 추론은 기본으로 PC 의 `ai-server` 가 합니다. `.env` 의 `AI_SERVER_URL` 을 Jetson 주소로 바꾸면 Jetson 이 대신합니다 (실물 Jetson 에서 배추 사진 검사 확인, 2026-12-30).
+두 버전을 합친 그림입니다. 카메라 PC · Raspberry Pi · Jetson 은 공장 버전에서만 씁니다. AI 추론은 기본으로 같은 컴퓨터의 `ai-server` 가 하고, `.env` 의 `AI_SERVER_URL` 을 Jetson 주소로 바꾸면 Jetson 이 대신합니다.
 
 ---
 
@@ -89,7 +122,7 @@ group_3/
 ├── compose.yaml                         # postgres · redis · ai-server · django · worker (5개 컨테이너)
 ├── compose.override.yaml                # prometheus · grafana 추가 (자동 병합, 총 7개)
 ├── compose.gpu.yaml                     # (선택) AI 서버를 NVIDIA GPU 로 실행
-├── compose.ec2.yaml                     # EC2 운영용 (Gunicorn · Caddy, deploy/service.sh 가 사용) — docs/12 2-5
+├── compose.ec2.yaml                     # 서버 버전(EC2) 운영용 (Gunicorn · Caddy, deploy/service.sh 가 사용) — docs/12 2-5
 ├── .env.example                         # Docker 환경변수 예시 (.env 는 Git 제외)
 ├── docs/                                # 설계 · 명세 · 검증 · 보고서 (안내: docs/README.md)
 │   ├── 00_전체연결가이드.md ~ 17_문제해결과정.md
@@ -101,18 +134,18 @@ group_3/
 │   ├── scripts/                         # PostgreSQL 계정 · DB 준비 스크립트
 │   └── kimchi/                          # 운영 DB 11테이블 · API 36개 · Lakehouse · 화면
 │       ├── models.py, serializers.py, services.py, tasks.py, ai_client.py, lakehouse.py, shifts.py
-│       ├── api_views.py, api_captures.py, captures.py, api_dashboard.py, api_urls.py, views.py, admin.py
+│       ├── api_views.py, api_captures.py, captures.py, api_dashboard.py, api_users.py, api_urls.py, views.py, admin.py
 │       ├── authentication.py, permissions.py, metrics.py, pipeline_metrics.py
 │       ├── management/commands/         # seed_demo, refresh_marts, fail_stuck_jobs, cleanup_inspection_images
-│       ├── templates/kimchi/            # base, login, signup, inspection, history_detail, handover, review, dashboard
-│       └── static/kimchi/               # css/common.css · dashboard.css, js/api.js · auth.js · inspection.js · history.js · handover.js · review.js · dashboard.js
+│       ├── templates/kimchi/            # base, login, signup, inspection, history_detail, handover, review, dashboard, users
+│       └── static/kimchi/               # css/common.css · dashboard.css, js/api.js · auth.js · inspection.js · history.js · handover.js · review.js · dashboard.js · users.js
 ├── ai-server/                           # FastAPI AI 추론 서버 (:8001)
 │   ├── main.py                          # GET /health, POST /predict (YOLO11s exp050 · imgsz 2240 · conf 0.25, GPU: ens_soup3 · 선택: 최종 모델 ens_v11_2 + OpenCV)
 │   ├── onnx_detector.py                 # Jetson 용 ONNX 추론 (AI_WEIGHT_PATH 가 .onnx 일 때)
 │   ├── image_validation.py, metrics.py, Dockerfile, requirements.txt (Jetson 은 requirements-onnx.txt), test_*.py
 │   └── models/best.pt                   # ai/subject8/models/final/final_best.pt 복사본 (Git 제외)
-├── edge/                                # 장비 프로그램: 카메라 PC 촬영(win_camera.py), Raspberry Pi 웹 신호등(signal_light.py) — docs/11
-├── deploy/                              # 전체 서비스 EC2 설치 · 교체 · 백업(service.sh), AI 서버 배포(EC2 · Jetson 이미지, 전송 · 교체 · 복구)와 신호등 전송 · 실행 스크립트 — docs/12 2-6, docs/11 3-2
+├── edge/                                # 공장 버전 장비 프로그램: 카메라 PC 촬영(win_camera.py), Raspberry Pi 웹 신호등(signal_light.py) — docs/11
+├── deploy/                              # 두 버전의 배포 파일. 어느 버전 것인지는 deploy/README.md
 ├── ci/                                  # 배포한 AI 서버의 추론 검사(probe.py)
 ├── .github/workflows/                   # 자동 검사: ci.yml(코드), ai-ci.yml(이미지), service-ci.yml(전체 서비스) — docs/12 3장
 ├── k8s-monitoring/                      # Kubernetes 배포 설정 12개 (00-namespace ~ 11-hpa), GPU 선택 설정 gpu/, AI 이미지 Dockerfile.ai
@@ -138,7 +171,7 @@ group_3/
 | `SCR-04` | 검사 이력 · 상세 | `/history/`, `/inspection/<event_id>/` | 작업자 · 관리자 |
 | `SCR-05` | 교대 인수인계 보고서 | `/handover/` | 작업자 · 관리자 |
 | `SCR-06` | 관리자 대시보드 | `/dashboard/` | 관리자 전용 |
-| `SCR-07` | 관리 화면 | `/admin/` | 관리자 전용 |
+| `SCR-07` | 사용자 관리 · 관리 화면 | `/users/`, `/admin/` | 관리자 전용 |
 | `SCR-08` | 판정 검토 | `/review/` | 관리자 전용 |
 
 ---
@@ -299,19 +332,21 @@ Insomnia 또는 Postman 에서 [`docs/api_collection/kimchi_api.postman_collecti
 - **`S 보안 확인`**: 토큰 없음 `401` · 잘못된 메서드 `405` · API 밖 화면의 CSRF `403` 은 보안이 정상 동작한 결과입니다.
 - 사용법 · 결과 해석: [docs/api_collection/README.md](docs/api_collection/README.md) · AI 추론 화면 증빙: [docs/06 1-7](docs/06_실행검증및연결도.md#1-7-ai-추론-데이터-전달-증빙--insomnia-화면-2026-12-15)
 
-### ⑧ 장비 연결 · AI 서버 배포 (선택)
-④ 또는 ⑤ 로 PC 의 서비스를 켠 뒤 필요한 장비만 연결합니다. 장비 주소와 계정은 저장소에 올리지 않고 PC 의 `~/.config/kimchi/target` 에만 적습니다. 준비물과 계정 만들기는 표의 문서에 있습니다.
+### ⑧ 두 가지 버전으로 설치
+서버 버전은 EC2 에서 명령 하나로 설치합니다. 공장 버전은 공장 PC 에서 ⑤ 로 서비스를 켠 뒤 아래 순서로 장비를 연결합니다. 장비 주소와 계정은 저장소에 올리지 않고 PC 의 `~/.config/kimchi/target` 에만 적습니다. 준비물과 계정 만들기는 표의 문서에 있습니다.
 
-| 하려는 일 | 명령 | 자세한 방법 |
-| --- | --- | --- |
-| 카메라 촬영 검사 (카메라 PC) | `python edge/win_camera.py --server http://127.0.0.1:8000 --device LINE1-CAM01 --user <카메라 계정>` | [docs/11 2-5](docs/11_EdgeAI및장비연동보고서.md) |
-| 신호등 프로그램 보내기 (처음 · 코드가 바뀐 때) | `bash deploy/send_light.sh` | [docs/11 3-2](docs/11_EdgeAI및장비연동보고서.md) |
-| 신호등 켜기 → `http://127.0.0.1:18080` | `bash deploy/run_light.sh` | [docs/11 3-2](docs/11_EdgeAI및장비연동보고서.md) |
-| AI 서버를 Jetson 에 배포 (실물 확인 전) | `bash deploy/watch.sh jetson` | [docs/12 2-6](docs/12_서비스배포및운영보고서.md) |
-| 전체 서비스를 EC2 에 설치 | EC2 에서 `bash deploy/service.sh setup` | [docs/12 2-5](docs/12_서비스배포및운영보고서.md) |
-| AI 서버만 EC2 에 배포 (실제 배포 전) | `bash deploy/watch.sh ec2` | [docs/12 2-6](docs/12_서비스배포및운영보고서.md) |
+| 버전 | 하려는 일 | 명령 | 자세한 방법 |
+| --- | --- | --- | --- |
+| **서버 (EC2)** | 전체 서비스 설치 | EC2 에서 `bash deploy/service.sh setup` | [docs/12 2-5](docs/12_서비스배포및운영보고서.md) |
+| | 새 버전으로 교체 | EC2 에서 `bash deploy/service.sh update` | [docs/12 2-5](docs/12_서비스배포및운영보고서.md) |
+| **공장 (Jetson)** | AI 서버를 Jetson 에 배포 | `bash deploy/send.sh <TAG> jetson`, 계속 자동으로 배포하려면 `bash deploy/watch.sh jetson` (자동은 실물 확인 전) | [docs/12 2-6](docs/12_서비스배포및운영보고서.md) |
+| | 공장 PC 를 Jetson 에 연결 | `.env` 에 `AI_SERVER_URL=http://<jetson-ip>:8001` 을 적고 `docker compose up -d django worker` | [docs/11 2-4](docs/11_EdgeAI및장비연동보고서.md) |
+| | 카메라 촬영 검사 (카메라 PC) | `python edge/win_camera.py --server http://127.0.0.1:8000 --device LINE1-CAM01 --user <카메라 계정>` | [docs/11 2-5](docs/11_EdgeAI및장비연동보고서.md) |
+| | 신호등 프로그램 보내기 (처음 · 코드가 바뀐 때) | `bash deploy/send_light.sh` | [docs/11 3-2](docs/11_EdgeAI및장비연동보고서.md) |
+| | 신호등 켜기 → `http://127.0.0.1:18080` | `bash deploy/run_light.sh` | [docs/11 3-2](docs/11_EdgeAI및장비연동보고서.md) |
+| 그 밖 | AI 서버만 EC2 에 배포 (실제 배포 전) | `bash deploy/watch.sh ec2` | [docs/12 2-6](docs/12_서비스배포및운영보고서.md) |
 
-- 카메라가 없으면 첫 번째 명령에 `--image <사진 파일>` 을 붙여 연습할 수 있습니다.
+- 카메라가 없으면 카메라 명령에 `--image <사진 파일>` 을 붙여 연습할 수 있습니다.
 - `watch.sh` 는 켜 둔 동안 `main` 에서 새로 통과한 이미지만 배포합니다. `main` 에 합치는 것만으로는 장비가 바뀌지 않습니다.
 
 ---
