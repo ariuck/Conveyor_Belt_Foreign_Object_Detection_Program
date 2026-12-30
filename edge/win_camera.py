@@ -4,9 +4,14 @@
 검사 · 판정 · 저장은 서버가 한다. 이 프로그램은 추론하지 않는다.
 
 준비 (카메라 PC)
-  1. 다흥 Galaxy SDK 를 설치한다. SDK 에 들어 있는 gxipy 폴더를 edge 폴더 안에 둔다.
+  1. 다흥 Galaxy SDK 를 설치한다. SDK 에 들어 있는 gxipy 는 설치 폴더에서 자동으로 찾는다.
   2. pip install -r requirements.txt
   3. 카메라용 계정을 만들어 승인하고 담당 장치를 지정한다 (관리 화면).
+
+카메라 확인 (서버 · 계정 없이, Galaxy Viewer 는 끄고 실행)
+  python win_camera.py --list                          연결된 카메라 보기
+  python win_camera.py --once                          한 장 찍어 photos 폴더에 저장
+  python win_camera.py --once --roi 1216 1536 2944 1728   촬영 영역(X Y 너비 높이)을 정해 한 장
 
 실행
   python win_camera.py --server http://127.0.0.1:8000 --device LINE1-CAM01 --user 계정이름
@@ -18,8 +23,10 @@
 
 import argparse
 import http.client
+import importlib.util
 import io
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -31,6 +38,7 @@ RETRY_SECONDS = 3          # 서버에 연결하지 못했을 때 쉬는 시간
 UPLOAD_TRIES = 3
 SHOT_TIMEOUT_MS = 5000
 JPEG_QUALITY = 95
+PHOTOS = Path(__file__).with_name("photos")
 
 
 class CameraServer(Server):
@@ -54,26 +62,71 @@ class CameraServer(Server):
         return self.call(f"captures/{capture_id}/photo/", json.dumps({"error": reason}).encode())
 
 
+def load_sdk():
+    """다흥 SDK 의 gxipy. 옆에 두지 않았으면 설치 폴더에서 찾는다. 연습 모드(--image)에서는 쓰지 않는다."""
+    if importlib.util.find_spec("gxipy") is None:
+        for key in ("ProgramFiles", "ProgramFiles(x86)"):
+            sdk = Path(os.environ.get(key, "")) / "Daheng Imaging"
+            found = sorted(sdk.rglob("gxipy/__init__.py")) if sdk.is_dir() else []
+            if found:
+                sys.path.append(str(found[0].parent.parent))
+                break
+    try:
+        import gxipy
+    except KeyError as exc:    # SDK 가 설치하면서 만든 환경 변수를 이 터미널이 아직 모른다
+        raise RuntimeError(f"SDK 설정 {exc} 없음, 터미널 새로 열기 필요 (그래도 같으면 컴퓨터 다시 시작)") from exc
+    return gxipy
+
+
+def list_cameras():
+    _, cameras = load_sdk().DeviceManager().update_device_list()
+    print(f"연결된 카메라 {len(cameras)}대")
+    for camera in cameras:
+        print(f"  {camera.get('model_name')}  SN {camera.get('sn')}")
+
+
 class DahengCamera:
     """다흥 USB 카메라. 소프트웨어 트리거를 써서 요청받은 뒤에 새로 찍은 사진만 가져온다."""
 
-    def __init__(self, exposure_us=None):
-        import gxipy as gx   # 다흥 SDK. 연습 모드(--image)에서는 필요 없다
-
-        manager = gx.DeviceManager()
-        count, _ = manager.update_device_list()
+    def __init__(self, exposure_us=None, roi=None):
+        gx = load_sdk()
+        # manager 가 사라지면 SDK 가 닫히므로 카메라를 쓰는 동안 들고 있는다
+        self.manager = gx.DeviceManager()
+        count, _ = self.manager.update_device_list()
         if count == 0:
             raise RuntimeError("다흥 카메라 없음, USB 연결 확인 · Galaxy Viewer 종료 필요")
-        self.camera = manager.open_device_by_index(1)
-        self.camera.TriggerMode.set(gx.GxSwitchEntry.ON)
-        self.camera.TriggerSource.set(gx.GxTriggerSourceEntry.SOFTWARE)
-        if exposure_us:
-            self.camera.ExposureTime.set(float(exposure_us))
-        self.camera.stream_on()
+        try:
+            self.camera = self.manager.open_device_by_index(1)
+        except Exception as exc:
+            raise RuntimeError(f"카메라 열기 실패, Galaxy Viewer 종료 필요: {exc}") from exc
+        try:
+            self.camera.AcquisitionMode.set(gx.GxAcquisitionModeEntry.CONTINUOUS)
+            self.camera.TriggerSelector.set(gx.GxTriggerSelectorEntry.FRAME_START)
+            self.camera.TriggerMode.set(gx.GxSwitchEntry.ON)
+            self.camera.TriggerSource.set(gx.GxTriggerSourceEntry.SOFTWARE)
+            if exposure_us:
+                self.camera.ExposureTime.set(float(exposure_us))
+            if roi:
+                self.set_roi(roi)
+            self.camera.stream_on()
+        except Exception as exc:    # SDK 오류는 종류가 많아 한 가지로 바꿔 알린다
+            self.camera.close_device()    # 열어 둔 채 끝나면 다음 실행에서 카메라를 열 수 없다
+            raise RuntimeError(f"카메라 설정 실패: {exc}") from exc
+
+    def set_roi(self, roi):
+        """촬영 영역. 위치를 0 으로 돌린 뒤 크기를 먼저 정해야 센서 밖으로 나가지 않는다."""
+        x, y, width, height = roi
+        steps = (("OffsetX", 0), ("OffsetY", 0), ("Width", width), ("Height", height), ("OffsetX", x), ("OffsetY", y))
+        for name, value in steps:
+            feature = getattr(self.camera, name)
+            feature.set(value)
+            if feature.get() != value:
+                raise RuntimeError(f"촬영 영역 {name} {value}, 카메라 값 {feature.get()}")
 
     def shoot(self):
         from PIL import Image
 
+        self.camera.data_stream[0].flush_queue()    # 이전에 남은 사진을 버린다
         self.camera.TriggerSoftware.send_command()
         raw = self.camera.data_stream[0].get_image(timeout=SHOT_TIMEOUT_MS)
         if raw is None or raw.get_status() != 0:    # 0 = 정상 프레임
@@ -99,6 +152,20 @@ class PracticeCamera:
 
     def close(self):
         pass
+
+
+def save_one(camera):
+    """서버 없이 한 장 찍어 이 컴퓨터에 저장한다. 성공하면 0"""
+    try:
+        jpeg = camera.shoot()
+    except Exception as exc:    # handle() 과 같은 이유
+        print(f"촬영 실패: {exc}")
+        return 1
+    PHOTOS.mkdir(exist_ok=True)
+    path = PHOTOS / time.strftime("%Y%m%d_%H%M%S.jpg")
+    path.write_bytes(jpeg)
+    print(f"저장 완료 {len(jpeg) / 1024:.0f}KB: {path}")
+    return 0
 
 
 def handle(server, camera, capture_id):
@@ -144,16 +211,28 @@ def run(server, camera, device):
 def main():
     parser = argparse.ArgumentParser(description="검사 화면의 촬영 요청을 받아 사진을 찍어 올린다")
     parser.add_argument("--server", default="http://127.0.0.1:8000", help="Django 주소")
-    parser.add_argument("--device", required=True, help="장치 이름 (예: LINE1-CAM01)")
-    parser.add_argument("--user", required=True, help="카메라용 계정")
+    parser.add_argument("--device", help="장치 이름 (예: LINE1-CAM01)")
+    parser.add_argument("--user", help="카메라용 계정")
+    parser.add_argument("--list", action="store_true", help="연결된 카메라만 보고 끝낸다")
+    parser.add_argument("--once", action="store_true", help="서버 없이 한 장 찍어 저장하고 끝낸다")
+    parser.add_argument("--roi", type=int, nargs=4, metavar=("X", "Y", "너비", "높이"),
+                        help="촬영 영역. 비우면 카메라 설정 그대로")
     parser.add_argument("--exposure", type=float, help="노출 시간(마이크로초). 비우면 카메라 설정 그대로")
     parser.add_argument("--image", help="카메라 없이 연습할 때 보낼 사진")
     args = parser.parse_args()
+    if not (args.list or args.once) and not (args.device and args.user):
+        parser.error("--device 와 --user 가 필요합니다")
+    if args.roi and args.image:
+        parser.error("--roi 는 실제 카메라에서만 씁니다")
 
-    server = CameraServer(args.server, args.user, read_password())
     try:
-        server.login()
-        camera = PracticeCamera(args.image) if args.image else DahengCamera(args.exposure)
+        if args.list:
+            list_cameras()
+            return 0
+        if not args.once:
+            server = CameraServer(args.server, args.user, read_password())
+            server.login()
+        camera = PracticeCamera(args.image) if args.image else DahengCamera(args.exposure, args.roi)
     except ImportError as exc:
         print(f"필요한 프로그램 없음: {exc} (파일 위쪽 '준비' 확인)")
         return 1
@@ -161,6 +240,8 @@ def main():
         print(f"시작 실패: {exc}")
         return 1
     try:
+        if args.once:
+            return save_one(camera)
         return run(server, camera, args.device)
     except KeyboardInterrupt:
         print("촬영 프로그램 종료")

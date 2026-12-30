@@ -3,9 +3,12 @@ import contextlib
 import http.client
 import io
 import json
+import sys
+import tempfile
 import threading
 import unittest
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import signal_light
@@ -230,6 +233,50 @@ class ServerTest(unittest.TestCase):
 
 
 class CameraTest(QuietTest):
+    def fake_sdk(self):
+        """값을 기억하는 가짜 카메라"""
+        def feature(value=0):
+            made = MagicMock()
+            made.get.side_effect = lambda: made.value
+            made.set.side_effect = lambda new: setattr(made, "value", new)
+            made.value = value
+            return made
+
+        sdk = MagicMock()
+        device = sdk.DeviceManager.return_value.open_device_by_index.return_value
+        sdk.DeviceManager.return_value.update_device_list.return_value = (1, [{"model_name": "ME2S", "sn": "A1"}])
+        for name in ("OffsetX", "OffsetY", "Width", "Height"):
+            setattr(device, name, feature())
+        return sdk, device
+
+    def test_roi_is_applied_before_stream(self):
+        sdk, device = self.fake_sdk()
+        with patch.object(win_camera, "load_sdk", return_value=sdk):
+            win_camera.DahengCamera(roi=[1216, 1536, 2944, 1728])
+        self.assertEqual([getattr(device, n).value for n in ("OffsetX", "OffsetY", "Width", "Height")],
+                         [1216, 1536, 2944, 1728])
+        order = [call[0] for call in device.mock_calls]
+        self.assertLess(order.index("Width.set"), order.index("stream_on"))
+
+    def test_camera_is_closed_when_roi_is_refused(self):
+        sdk, device = self.fake_sdk()
+        device.Width.set.side_effect = lambda value: None    # 카메라가 값을 받지 않음
+        with patch.object(win_camera, "load_sdk", return_value=sdk), self.assertRaises(RuntimeError):
+            win_camera.DahengCamera(roi=[0, 0, 100, 100])
+        device.close_device.assert_called_once()
+        device.stream_on.assert_not_called()
+
+    def test_once_saves_photo_without_server(self):
+        with tempfile.TemporaryDirectory() as folder:
+            photo = Path(folder, "in.jpg")
+            photo.write_bytes(b"jpeg")
+            with patch.object(win_camera, "PHOTOS", Path(folder, "photos")), \
+                    patch.object(sys, "argv", ["win_camera.py", "--once", "--image", str(photo)]), \
+                    patch.object(win_camera, "CameraServer") as server:
+                self.assertEqual(win_camera.main(), 0)
+            server.assert_not_called()
+            self.assertEqual([p.read_bytes() for p in Path(folder, "photos").iterdir()], [b"jpeg"])
+
     def test_camera_failure_is_reported_to_screen(self):
         calls = []
 
