@@ -3,11 +3,15 @@
 화면은 데이터 없는 틀만 내려주고 api.js 가 토큰으로 /api/v1/auth/me/ 를 불러 접근을 확인한다.
 실제 데이터 차단(401 · 403)은 API 테스트(test_api · JWTAuthTest)가 확인한다.
 """
-from django.test import TestCase
-
+import os
+import re
+import tempfile
 from pathlib import Path
 
+from django.test import TestCase
+
 from .models import InferenceEvent, User
+from .static_version import file_version
 
 
 class WebPagesTest(TestCase):
@@ -97,6 +101,28 @@ class WebPagesTest(TestCase):
             self.assertIn(f'submitNgAction("{action_val}"', js_src)
         self.assertNotIn('submitNgAction("REMOVE"', js_src)
         self.assertNotIn('submitNgAction("REINPUT"', js_src)
+
+
+class StaticVersionTest(TestCase):
+    """브라우저가 저장해 둔 예전 CSS 가 새 화면에 섞이지 않는지 확인한다."""
+
+    def test_address_changes_only_when_content_changes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "a.css"
+            versions = []
+            for step, text in enumerate(("a", "a", "b")):
+                path.write_text(text)
+                os.utime(path, (step, step))
+                versions.append(file_version(str(path)))
+        self.assertEqual(versions[0], versions[1])
+        self.assertNotEqual(versions[1], versions[2])
+
+    def test_every_page_uses_versioned_files(self):
+        for page in ("/login/", "/signup/", "/inspection/", "/history/", "/handover/", "/review/", "/dashboard/"):
+            files = re.findall(r'(?:href|src)="(/static/[^"]+)"', self.client.get(page).content.decode())
+            self.assertTrue(files, page)
+            for url in files:
+                self.assertRegex(url, r"\?v=[0-9a-f]{8}$")
 
 
 class RemovedPlaceholderRoutesTest(TestCase):

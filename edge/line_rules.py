@@ -1,7 +1,8 @@
 """컨베이어 화면의 운전 · 정지 규칙. 화면으로 보여 줄 뿐 실제 벨트를 멈추지 않는다.
 
 상태 이름은 docs/13 4장을 따른다. 분류기가 없으므로 불량(NG)은 1건만 나와도 멈춘다.
-한 번 멈추면 다음 검사가 정상이어도 사람이 해제할 때까지 멈춘 채로 둔다.
+한 번 멈추면 다음 검사가 정상이어도 사람이 누를 때까지 멈춘 채로 둔다.
+불량으로 멈추면 배추를 내리고 바로 다시 시작할 수 있지만, 안전 · 장애로 멈추면 해제와 시작을 따로 눌러야 한다.
 """
 
 import itertools
@@ -14,7 +15,7 @@ PRIORITY = {"RUN": 0, "STOP_QUALITY": 1, "STOP_FAULT": 2, "STOP_SAFETY": 3}   # 
 NG_STREAK = 3        # 불량이 이만큼 이어지면 제품이 아니라 원료 · 공정을 의심한다
 RECENT = 8
 
-READY = "시작을 누르면 벨트 작동"
+READY = "벨트 시작을 누르면 작동"
 
 
 class Line:
@@ -78,9 +79,11 @@ class Line:
         """화면 버튼. 거절하면 이유를, 처리하면 None 을 돌려준다."""
         with self.lock:
             if action in ("start", "reset"):
-                needed = self.state == "IDLE" if action == "start" else self.state.startswith("STOP")
-                if not needed:
-                    return "멈춘 이유 확인 후 해제 먼저 누르기" if action == "start" else "멈춘 상태 아님"
+                allowed = self.state in ("IDLE", "STOP_QUALITY") if action == "start" else self.state.startswith("STOP")
+                if not allowed:
+                    if action == "reset":
+                        return "멈춘 상태 아님"
+                    return "이미 작동 중" if self.state == "RUN" else "멈춘 이유 확인 후 멈춤 해제 먼저 누르기"
                 if self._blocker():
                     return self._blocker()
                 self._set(*(("RUN", "검사하며 작동 중") if action == "start" else ("IDLE", READY)))

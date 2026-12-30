@@ -114,8 +114,7 @@ class LineTest(QuietTest):
         self.see("NG", "a")
         self.see("OK", "b")
         self.assertEqual(self.line.state, "STOP_QUALITY")
-        self.assertIsNotNone(self.line.act("start"))      # 해제를 건너뛸 수 없다
-        self.restart()
+        self.assertIsNone(self.line.act("start"))         # 불량은 배추를 내리고 한 번에 다시 시작한다
         self.see("NG", "c")
         self.restart()
         self.see("NG", "c")
@@ -128,12 +127,14 @@ class LineTest(QuietTest):
             self.assertIsNotNone(self.line.act("reset"))
             self.line.act(off)
             self.assertEqual(self.line.state, "STOP_SAFETY")      # 손을 치워도 저절로 움직이지 않는다
+            self.assertIsNotNone(self.line.act("start"))          # 안전 정지는 해제를 건너뛸 수 없다
             self.restart()
         self.see("ERROR")
         self.assertEqual(self.line.state, "STOP_FAULT")
         self.assertIsNotNone(self.line.act("reset"))
         self.see("WAITING")
         self.assertEqual(self.line.state, "STOP_FAULT")
+        self.assertIsNotNone(self.line.act("start"))              # 장애 정지도 마찬가지다
         self.restart()
 
     def test_more_urgent_reason_wins(self):
@@ -141,6 +142,13 @@ class LineTest(QuietTest):
         self.line.act("hand_on")
         self.see("ERROR")
         self.assertEqual((self.line.state, self.line.read()["stops"]), ("STOP_SAFETY", 1))
+
+    def test_defect_restart_is_refused_while_hand_is_near(self):
+        self.see("NG", "a")
+        self.line.act("hand_on")
+        self.line.act("hand_off")
+        self.assertIsNotNone(self.line.act("start"))              # 손이 들어왔으면 안전 정지 순서를 따른다
+        self.assertEqual(self.line.state, "STOP_SAFETY")
 
     def test_cannot_start_with_hand_near(self):
         self.line.act("stop")

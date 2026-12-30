@@ -211,6 +211,10 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'   # 운영에서 collectstatic 이 화면 파일을 모으는 곳 (compose.ec2.yaml)
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'kimchi.static_version.VersionedStaticFilesStorage'},   # 배포 뒤 예전 CSS 가 섞이지 않게
+}
 
 
 # Email

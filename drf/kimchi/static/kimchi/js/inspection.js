@@ -6,7 +6,7 @@ let currentEvent = null;
  * 사진은 I-07 로 받아 그린다 (JWT 헤더가 필요해 <img src> 로는 못 부른다). bbox 는 0~1 비율이라
  * 캔버스를 사진 비율로 맞추면 그대로 곱해 쓸 수 있다. */
 const CANVAS_WIDTH = 1040;            // 화면 표시 폭(약 520px)의 2배로 그려 사진이 흐리지 않게 한다
-const CANVAS_EMPTY_HEIGHT = 640;
+const CANVAS_EMPTY_HEIGHT = 520;
 const CANVAS_FONT = `600 26px ${getComputedStyle(document.body).fontFamily}`;
 let canvasSeq = 0;                    // 사진을 받는 동안 다른 검사를 누르면 늦게 온 사진을 버린다
 let lastImage = { eventId: null, img: null };   // 같은 검사를 다시 그릴 때(NG 조치 등) 사진을 또 받지 않는다
@@ -98,19 +98,26 @@ function drawDetections(ctx, detections) {
   });
 }
 
+// 사진 위 안내. 캔버스에 그리면 좁은 화면에서 글자가 함께 줄어들어 읽을 수 없다
+function setPhotoNote(text) {
+  document.getElementById("photo-note").textContent = text;
+}
+
 async function renderCanvas(ev) {
   const canvas = document.getElementById("inspection-canvas");
   if (!canvas) return;
   const seq = ++canvasSeq;
   if (!ev) {
-    drawLabel(drawBackground(canvas, null), "검사 대기", 24, 24, "#3a4f49");
+    drawBackground(canvas, null);
+    setPhotoNote("검사 대기");
     return;
   }
 
   let img = lastImage.eventId === ev.event_id ? lastImage.img : null;
   let notice = "";
   if (!img) {
-    drawLabel(drawBackground(canvas, null), "검사 사진을 불러오는 중...", 24, 24, "#3a4f49");
+    drawBackground(canvas, null);
+    setPhotoNote("검사 사진 불러오는 중...");
     try {
       const blob = await apiFetch(`/api/v1/events/${encodeURIComponent(ev.event_id)}/image/`, { asBlob: true });
       img = await loadImage(blob);
@@ -122,7 +129,7 @@ async function renderCanvas(ev) {
   }
   const ctx = drawBackground(canvas, img);
   drawDetections(ctx, ev.detections || []);
-  if (notice) drawLabel(ctx, notice, 24, ctx.canvas.height - 60, "#3a4f49");
+  setPhotoNote(notice);
 }
 
 // 파일을 고르면 검사 전에 사진을 먼저 보여 준다. 이전 검사 결과가 새 사진의 결과로 보이지 않게 함께 비운다
@@ -138,7 +145,8 @@ async function previewSelectedFile(file) {
     text = err.message;
   }
   if (seq !== canvasSeq) return;
-  drawLabel(drawBackground(canvas, img), text, 24, 24, "#3a4f49");
+  drawBackground(canvas, img);
+  setPhotoNote(text);
 }
 
 /* ── 판정 띠 ──
@@ -363,6 +371,16 @@ function updateDeviceStatusBar() {
   document.getElementById("line-stop-btn").disabled = !running;
 }
 
+// 사진을 골라야 단건 검사를 누를 수 있다. 고른 뒤에는 그 버튼이 다음에 누를 버튼이 된다
+function updateRunButton() {
+  const picked = document.getElementById("inspection-file").files.length > 0;
+  const run = document.getElementById("run-once-btn");
+  run.disabled = !picked;
+  run.title = picked ? "" : "검사할 사진 먼저 선택";
+  run.classList.toggle("primary", picked);
+  document.getElementById("camera-run-btn").classList.toggle("primary", !picked);
+}
+
 async function loadInitial() {
   const msg = document.getElementById("inspection-message");
   try {
@@ -393,6 +411,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("inspection-file").addEventListener("change", (e) => {
     const file = e.currentTarget.files[0];
+    updateRunButton();
     if (!file) return;
     setMsg(msg, "");
     previewSelectedFile(file);
@@ -467,7 +486,7 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch (err) {
       setMsg(msg, err.message);
     } finally {
-      btn.disabled = false;
+      updateRunButton();
     }
   });
 
@@ -516,5 +535,6 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("action-remove-btn").addEventListener("click", (e) => submitNgAction("REMOVED", e.currentTarget));
   document.getElementById("action-reinput-btn").addEventListener("click", (e) => submitNgAction("REINSERTED", e.currentTarget));
 
+  updateRunButton();   // 뒤로 가기로 돌아오면 브라우저가 고른 사진을 남겨 두기도 한다
   loadInitial();
 });
