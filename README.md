@@ -49,9 +49,10 @@ flowchart LR
 | --- | --- | --- |
 | 쓰는 때 | 여러 사람이 인터넷으로 접속해 볼 때 | 라인 옆에서 찍고 바로 판정할 때 (공장 안 네트워크만 사용) |
 | 사진 | 화면에서 파일 올리기 | 카메라 PC 촬영 (파일 올리기도 가능) |
-| 화면 · 판정 · DB | EC2 (`compose.yaml` + `compose.ec2.yaml`) | 공장 PC (`compose.yaml` + `compose.override.yaml`, 모니터링 포함) |
+| 화면 · 판정 · DB | EC2 (`compose.yaml` + `compose.ec2.yaml`) | 공장 PC (`compose.yaml` + `compose.override.yaml`) |
 | AI 추론 | 같은 EC2 의 `ai-server` | Jetson 의 `ai-server` (`.env` 의 `AI_SERVER_URL` 로 연결) |
 | 결과 표시 | 웹 화면 | 웹 화면 · Raspberry Pi 신호등 |
+| 모니터링 (Grafana) | 없음 | 공장 PC 에서 함께 실행 |
 | 설치 방법 | [docs/12 2-5](docs/12_서비스배포및운영보고서.md) | [docs/11](docs/11_EdgeAI및장비연동보고서.md) |
 | 확인한 것 | ✅ 실제 EC2 에서 설치 · 검사 · 새 버전 교체 | ✅ 실물 Jetson · Raspberry Pi 로 배추 사진 검사 |
 | 남은 것 | ⏳ 자동 종료 · 껐다 켠 뒤 복구 | ⏳ 실물 카메라 · 컨베이어. 공장 PC 의 웹은 아직 그 PC 에서만 열리는 시연용 설정 |
@@ -70,10 +71,10 @@ flowchart LR
 
 ## 2. 주요 기능
 
-- **회원가입 · 로그인 · 권한 관리 (`F-001`, `F-002`)**: 가입 신청 시 승인 대기(`PENDING`) 저장, 관리자 승인 후 로그인 → JWT(Access · Refresh) 발급, 작업자/관리자 접근 제어
+- **회원가입 · 로그인 · 권한 관리 (`F-001`, `F-002`)**: 가입 신청 시 승인 대기(`PENDING`) 저장, 관리자가 `/users/` 화면에서 승인(담당 라인도 함께 지정)하면 로그인 → JWT(Access · Refresh) 발급, 작업자/관리자 접근 제어
 - **배추 이물 검사 및 NG 조치 (`F-003`)**: 담당 라인 시작·정지, 단건 검사 실행, 카메라 촬영 검사, BBox 시각화, NG 판정 건 `[제거]`/`[재투입]` 조치 기록, Raspberry Pi 웹 신호등으로 최근 판정 표시 (정상 녹색 · 판정보류 황색 · 불량 적색)
 - **검사 이력 · 교대 인수인계 (`F-004`)**: 날짜·교대·라인·판정 필터 조회, 상세 BBox·판정 근거 확인, 교대별 인수인계 보고서·메모 작성 및 관리자 확인
-- **관리자 통계 · 판정 검토 · 관리 (`F-005`)**: Data Mart 갱신, 품질 대시보드(불량률 · 확인할 일 · 교대 · 날짜 · 이물 · 장치 차트), 판정보류(`UNKNOWN`) 최종 확정 및 실패(`FAILED`) 작업 재시도, Django Admin 마스터 관리
+- **관리자 통계 · 판정 검토 · 관리 (`F-005`)**: Data Mart 갱신, 품질 대시보드(불량률 · 확인할 일 · 교대 · 날짜 · 이물 · 장치 차트), 판정보류(`UNKNOWN`) 최종 확정 및 실패(`FAILED`) 작업 재시도, 사용자 관리(가입 승인 · 담당 라인 · 계정 삭제), Django Admin 마스터 관리
 
 ---
 
@@ -221,7 +222,7 @@ uvicorn main:app --host 127.0.0.1 --port 8001
 cd ai-server && AI_ENSEMBLE_CONFIG=../ai/subject8/configs/best_model_v11_2.yaml uvicorn main:app --host 127.0.0.1 --port 8001
 ```
 - 사진 한 장 약 2초(RTX 3060), 동시 4장이면 마지막 사진이 약 8초(한 장씩 처리하므로 계산한 값)다 (Django 제한 10초 안). `/health` 의 `model_version` 이 `ens_v11_2` 이면 켜진 것이다.
-- 결과에 모델 이름이 남으려면 DB 에 모델이 등록돼 있어야 한다. `migrate` 가 `exp050` · `ens_v8` · `ens_soup3` · `ens_v11_2` 를 등록한다. 관리자 화면(`/admin/kimchi/aimodel/`)에서 쓰는 모델을 사용 버전으로 전환하면 "활성 모델과 다름" 경고가 사라진다.
+- 결과에 모델 이름이 남으려면 DB 에 모델이 등록돼 있어야 한다. `migrate` 가 `exp050` · `exp268` · `ens_v8` · `ens_soup3` · `ens_v11_2` 를 등록한다. 관리 화면(`/admin/kimchi/aimodel/`)에서 쓰는 모델을 사용 버전으로 전환하면 "활성 모델과 다름" 경고가 사라진다.
 - 라인 판정에는 이 모델 대신 `ens_soup3` 를 쓴다: `AI_ENSEMBLE_CONFIG=../ai/subject8/configs/service_soup3.yaml` (사진 한 장 0.23초). Docker Compose 는 CPU 면 `exp050`, GPU 설정(`compose.gpu.yaml`)을 켜면 `ens_soup3`, Jetson · EC2 이미지는 `exp268` 을 쓴다. 고른 이유는 [docs/15](docs/15_이물검출성능정리.md).
 
 ### ② Django 운영 웹·API 서버 실행 (`drf/` — 포트 `8000`)
@@ -232,7 +233,7 @@ python -m venv .venv
 pip install -r requirements.txt
 
 python manage.py migrate          # PostgreSQL 에 운영 DB 11개 테이블 + v1.1 기준 데이터 시드
-python manage.py createsuperuser  # 관리자 계정 (작업자는 /signup/ 가입 → 관리자 승인)
+python manage.py createsuperuser  # 관리자 계정 (작업자는 /signup/ 가입 → 관리자가 /users/ 에서 승인 · 담당 라인 지정)
 python manage.py seed_demo        # (선택) 시연용 데모 데이터 적재
 python manage.py refresh_marts    # (선택) Bronze → Silver → Gold Data Mart 생성
 python manage.py test kimchi      # 전체 Django 테스트 (Celery는 테스트에서 즉시 실행, Redis 불필요)
