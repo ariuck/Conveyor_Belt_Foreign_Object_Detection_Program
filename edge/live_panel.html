@@ -1,0 +1,104 @@
+<!-- 신호등 화면(signal_light.html) 위쪽에 끼워 넣는 실시간 영상과 검사한 사진. live_view.py 가 넣는다 -->
+<style>
+  .live { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 16px 32px; background: var(--paper); }
+  .live h2 { font-size: 17px; }
+  .live .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+  .live .head span { color: var(--ink-2); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .live .photo { position: relative; aspect-ratio: 2944 / 1728; background: #1b2a26; }
+  .live .photo img, .live .photo canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .live .photo p { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; color: #fff; background: #1b2a26; font-size: 18px; text-align: center; }
+  .live .photo p[hidden] { display: none; }
+  .signal { min-height: 0; padding-top: 20px; padding-bottom: 20px; }
+  .big { font-size: clamp(40px, 6vw, 84px); }
+  @media (max-width: 860px) { .live { padding: 12px 18px; } .signal { min-height: 0; } }
+  @media (max-width: 620px) { .live { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<section class="live" aria-label="실시간 영상과 검사한 사진">
+  <div>
+    <div class="head"><h2>실시간 영상</h2><span id="liveState"></span></div>
+    <div class="photo"><img id="liveVideo" alt="카메라 영상"><p id="liveVideoNote">영상 연결 중</p></div>
+  </div>
+  <div>
+    <div class="head"><h2>방금 검사한 사진</h2><span id="liveShotAt"></span></div>
+    <div class="photo"><canvas id="liveShot"></canvas><p id="liveShotNote">아직 검사한 사진 없음</p></div>
+  </div>
+</section>
+<script>
+(() => {
+  const NAMES = { OK: "정상", NG: "불량", UNKNOWN: "판정보류", ERROR: "검사 실패" };
+  const el = (id) => document.getElementById(id);
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+  let shownId = null;
+
+  function load(src) {
+    return new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
+  }
+
+  // 앞 장면을 다 받은 뒤에 다음 장면을 부른다. 영상이 끊기면 지난 장면을 가린다
+  async function video() {
+    for (;;) {
+      try {
+        el("liveVideo").src = (await load(`/frame.jpg?${Date.now()}`)).src;
+        el("liveVideoNote").hidden = true;
+        await wait(40);
+      } catch {
+        el("liveVideoNote").textContent = "카메라 기다리는 중. USB 를 꽂으면 저절로 나옵니다";
+        el("liveVideoNote").hidden = false;
+        await wait(1000);
+      }
+    }
+  }
+
+  function draw(img, detections) {
+    const canvas = el("liveShot"), ctx = canvas.getContext("2d");
+    canvas.width = 1200;
+    canvas.height = Math.round(1200 * img.naturalHeight / img.naturalWidth);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    ctx.font = `600 30px ${getComputedStyle(document.body).fontFamily}`;
+    ctx.lineWidth = 5;
+    for (const d of detections) {
+      if (!d.bbox) continue;
+      const [x1, y1, x2, y2] = d.bbox.map((v, i) => v * (i % 2 ? canvas.height : canvas.width));
+      ctx.setLineDash(d.ng ? [] : [14, 9]);
+      ctx.strokeStyle = d.ng ? "#e23a2c" : "#f0b400";
+      ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+      const text = `${d.name} ${Math.round(d.confidence * 100)}%`, w = ctx.measureText(text).width + 16;
+      const x = Math.max(0, Math.min(x1, canvas.width - w)), y = y1 >= 44 ? y1 - 44 : Math.min(y2 + 4, canvas.height - 40);
+      ctx.fillStyle = d.ng ? "#bf281d" : "#714600";
+      ctx.fillRect(x, y, w, 40);
+      ctx.fillStyle = "#fff";
+      ctx.fillText(text, x + 8, y + 31);
+    }
+  }
+
+  async function show(result) {
+    draw(await load(`/photo/${result.id}`), result.detections);
+    const ng = result.detections.filter((d) => d.ng).length;
+    const why = { NG: ` ${ng}개`, UNKNOWN: result.reason && `, ${result.reason}` }[result.decision] || "";
+    el("liveShotNote").hidden = true;
+    el("liveShotAt").textContent = `${result.at} ${NAMES[result.decision] || result.decision}${why}`;
+    shownId = result.id;
+  }
+
+  async function results() {
+    for (;;) {
+      try {
+        const res = await fetch("/api/live", { cache: "no-store", signal: AbortSignal.timeout(3000) });
+        const data = await res.json();
+        el("liveState").textContent = data.state;
+        if (data.result && data.result.id !== shownId) await show(data.result);
+        if (!data.result && shownId) {      // 프로그램을 다시 켰다. 지난 결과를 남겨 두지 않는다
+          shownId = null;
+          el("liveShotNote").hidden = false;
+          el("liveShotAt").textContent = "";
+        }
+      } catch {
+        el("liveState").textContent = "카메라 프로그램 꺼짐";
+      }
+      await wait(500);
+    }
+  }
+  video();
+  results();
+})();
+</script>

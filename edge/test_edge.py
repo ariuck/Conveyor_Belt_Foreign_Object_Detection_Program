@@ -12,7 +12,9 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import live_view
 import signal_light
+import start_camera
 import win_camera
 from django_api import Server, ServerError
 from line_rules import Line
@@ -328,6 +330,176 @@ class CameraTest(QuietTest):
         with patch.object(win_camera.time, "sleep"):
             handle(server, camera, "capture-1")
         self.assertEqual(server.send_photo.call_count, 2)
+
+
+class ReconnectTest(QuietTest):
+    """실시간 화면(--live)에서 카메라가 없거나 빠졌을 때"""
+
+    def setUp(self):
+        super().setUp()
+        self.device = MagicMock()
+        self.device.Width.get.return_value = self.device.Height.get.return_value = 100
+        self.sdk = MagicMock()
+        self.manager = self.sdk.DeviceManager.return_value
+        self.manager.open_device_by_index.return_value = self.device
+        self.plug(True)
+        for target in (patch.object(win_camera, "load_sdk", return_value=self.sdk),
+                       patch.object(win_camera, "REOPEN_SECONDS", 0), patch.object(win_camera, "to_jpeg", return_value=b"jpeg")):
+            target.start()
+            self.addCleanup(target.stop)
+
+    def plug(self, connected):
+        self.manager.update_device_list.return_value = (1, [{}]) if connected else (0, [])
+        image = self.device.data_stream.__getitem__.return_value.get_image
+        image.side_effect = None if connected else OSError("Device offline")
+        image.return_value.get_status.return_value = 0
+
+    def test_camera_can_be_plugged_in_later(self):
+        self.plug(False)
+        self.assertRaises(win_camera.NoCamera, win_camera.DahengCamera)
+        camera = win_camera.DahengCamera(wait=True)
+        self.assertTrue(camera.broken)
+        self.assertRaises(RuntimeError, camera.shoot)
+        self.plug(True)
+        self.assertEqual((camera.shoot(), camera.broken), (b"jpeg", False))
+
+    def test_unplugged_camera_is_opened_again(self):
+        camera = win_camera.DahengCamera(exposure_us=5000)
+        self.plug(False)
+        self.assertRaises(OSError, camera.shoot)
+        self.assertTrue(camera.broken)
+        self.plug(True)
+        self.assertEqual(camera.shoot(), b"jpeg")
+        self.assertEqual(self.device.ExposureTime.set.call_args_list[-1].args, (5000.0,))    # 설정도 다시 넣는다
+        self.assertEqual(self.manager.open_device_by_index.call_count, 2)
+
+    def test_wrong_setting_stops_even_when_waiting(self):
+        with self.assertRaisesRegex(RuntimeError, "--roi"):
+            win_camera.DahengCamera(max_pixels=100, wait=True)
+
+
+class AutoTest(QuietTest):
+    def setUp(self):
+        super().setUp()
+        self.now = 100.0
+        clock = patch.object(win_camera.time, "monotonic", side_effect=lambda: self.now)
+        clock.start()
+        self.addCleanup(clock.stop)
+        self.server = MagicMock()
+        self.auto = win_camera.Auto(5)
+
+    def step(self, seconds=0, broken=False):
+        self.now += seconds
+        return self.auto.step(self.server, "LINE1-CAM01", broken)
+
+    def test_next_photo_waits_for_result(self):
+        self.assertTrue(self.step())
+        self.auto.on_shot("job-1")
+        self.server.result.return_value = (False, False, "", None)
+        self.assertFalse(self.step(10))
+        self.server.result.return_value = (True, True, "OK", None)
+        self.assertFalse(self.step())       # 신호등이 결과를 읽을 시간을 준다
+        self.assertTrue(self.step(win_camera.AUTO_REST_SECONDS + 0.1))
+
+    def test_nothing_is_requested_without_camera(self):
+        self.assertFalse(self.step(10, broken=True))
+        self.server.request_capture.assert_not_called()
+        self.assertTrue(self.step())
+
+    def test_stops_after_repeated_failures(self):
+        self.server.result.return_value = (True, False, "검사 실패", None)
+        for _ in range(win_camera.AUTO_MAX_FAILS):
+            self.assertTrue(self.step(10))
+            self.auto.on_shot("job")
+            self.step(1)
+        self.assertFalse(self.step(100))
+
+    def test_capture_started_by_button_is_not_an_error(self):
+        server = win_camera.CameraServer("http://x", "u", "p")
+        with patch.object(server, "call", side_effect=ServerError(409, "CAPTURE_IN_PROGRESS", "")):
+            server.request_capture("LINE1-CAM01")
+        with patch.object(server, "call", side_effect=ServerError(403, "NOT_ASSIGNED_LINE", "")):
+            self.assertRaises(ServerError, server.request_capture, "LINE1-CAM01")
+
+
+class LiveScreenTest(QuietTest):
+    def setUp(self):
+        super().setUp()
+        camera = MagicMock()
+        camera.preview.side_effect = RuntimeError("카메라 없음")
+        self.live = live_view.Live(camera)
+        self.live.stop()
+        self.web = ThreadingHTTPServer(("127.0.0.1", 0), live_view.make_screen(Screen))
+        self.web.light, self.web.line, self.web.live = SignalLight(), Line(), self.live
+        threading.Thread(target=self.web.serve_forever, daemon=True).start()
+        self.addCleanup(self.web.server_close)
+        self.addCleanup(self.web.shutdown)
+
+    def get(self, path):
+        connection = http.client.HTTPConnection("127.0.0.1", self.web.server_port, timeout=5)
+        connection.request("GET", path)
+        answer = connection.getresponse()
+        body = answer.read()
+        connection.close()
+        return answer.status, body
+
+    def test_page_has_video_and_signal(self):
+        status, body = self.get("/")
+        self.assertEqual(status, 200)
+        for name in (b'id="liveVideo"', b'id="liveShot"', b'id="title"'):
+            self.assertIn(name, body)
+        self.assertEqual(self.get("/api/status")[0], 200)
+
+    def test_old_frame_is_not_shown_as_live(self):
+        self.assertEqual(self.get("/frame.jpg")[0], 503)
+        self.live.frame, self.live.frame_at = b"now", live_view.time.monotonic()
+        self.assertEqual(self.get("/frame.jpg"), (200, b"now"))
+        self.live.frame_at -= live_view.STALE_SECONDS + 1
+        self.assertEqual(self.get("/frame.jpg")[0], 503)
+
+    def test_photo_matches_result(self):
+        event = {"decision": "UNKNOWN", "reasons": ["IMAGE_BLURRY: 초점 흐림 (blur_score=10.2)"], "detections": []}
+        self.live.finished("job-1", b"photo", "10:00:00", event, "")
+        result = json.loads(self.get("/api/live")[1])["result"]
+        self.assertEqual((result["id"], result["decision"], result["reason"]), ("job-1", "UNKNOWN", "초점 흐림"))
+        self.assertEqual(self.get("/photo/job-1"), (200, b"photo"))
+        self.assertEqual(self.get("/photo/other")[0], 503)
+
+    def test_light_keeps_last_result_while_next_runs(self):
+        light = live_view.HeldLight()
+        light.on_job(None)
+        light.on_job(job("a", "SUCCESS", "NG"))
+        light.on_job(job("b", "RUNNING"))
+        self.assertEqual((light.read()["status"], light.read()["job_id"]), ("NG", "a"))
+        light.on_job(job("b", "SUCCESS", "OK"))
+        self.assertEqual(light.read()["status"], "OK")
+
+
+class StartCameraTest(QuietTest):
+    def test_settings_become_camera_options(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, ".env")
+            path.write_text("# 설명\nDEVICE=L1\nKIMCHI_USER=u\nKIMCHI_PASSWORD=a=b#c\nROI=1 2 3 4\nEXPOSURE=\n", encoding="utf-8")
+            settings = start_camera.read_settings(path)
+            path.write_text("DEVICE=L1\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "KIMCHI_PASSWORD"):
+                start_camera.read_settings(path)
+        self.assertEqual(settings["KIMCHI_PASSWORD"], "a=b#c")
+        self.assertEqual(start_camera.camera_args(settings), [
+            "--server", "http://127.0.0.1:8000", "--device", "L1", "--user", "u", "--auto", "5", "--live", "--roi", "1", "2", "3", "4"])
+
+    def test_home_folder_is_left_for_wsl(self):
+        self.assertEqual(start_camera.compose_script("~/my app", "up -d"), "cd ~/'my app' && docker compose up -d")
+
+    def test_stuck_site_is_restarted(self):
+        now = iter(range(0, 1000, 10))
+        with patch.object(start_camera, "docker_ready", return_value=True), \
+                patch.object(start_camera, "compose", return_value=True) as compose, \
+                patch.object(start_camera, "alive", side_effect=[False, False, False, True]), \
+                patch.object(start_camera.time, "monotonic", side_effect=lambda: next(now)), \
+                patch.object(start_camera.time, "sleep"):
+            self.assertTrue(start_camera.start_site("http://x", "~/g"))
+        self.assertEqual([call.args[1] for call in compose.call_args_list][:2], ["up -d --no-build", "restart django"])
 
 
 if __name__ == "__main__":
