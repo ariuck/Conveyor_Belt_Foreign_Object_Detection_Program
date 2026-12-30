@@ -1,10 +1,11 @@
-"""사람 검수 60곳에서 확인한 기준을 갈변 라벨에 반영하고 다시 채점한다.
+"""사람 검수 60곳 + 150곳에서 확인한 기준을 갈변 라벨에 반영하고 다시 채점한다.
 
     .venv/bin/python scripts/109_reviewed_labels_v11.py               → manifests/kimchi_v11/browning_reviewed.csv · reports/06_browning/reviewed_score.csv
-    .venv/bin/python scripts/109_reviewed_labels_v11.py sample        → data/review_v11_100/index.html (회사 사진이 들어 있어 Git 에 올리지 않는다)
+    .venv/bin/python scripts/109_reviewed_labels_v11.py sample        → data/review_v11_150/index.html (회사 사진이 들어 있어 Git 에 올리지 않는다)
     .venv/bin/python scripts/109_reviewed_labels_v11.py check 받은파일.csv
 검수 결과(scripts/108): AI 가 "애매"로 뺀 15곳 중 13곳, AI 만 갈변이라고 한 15곳 중 13곳이 갈변이었다. 그래서
   ① 사람이 단 라벨(5명 다수결 + 원래 라벨)은 갈변  ② AI 의 "갈변"과 "애매"도 갈변  ③ 5명 중 3명 이상이나 검수에서 "아님"이라고 한 곳은 뺀다.
+무작위 150곳 검수: 141곳이 갈변(94%, 95% 구간 90 ~ 98%)이라 더 늘리지 않았다. 아니라고 한 9곳은 ③ 으로 뺀다.
 고르는 규칙(결과를 보기 전에 정함): 1장 약 2초를 지키도록 갈변 전담 6개 이하 중에서 이 라벨의 Val mAP50-95 가 가장 높은 조합. 표시 기준은 Val F1 이 가장 높은 값.
 AI 라벨이 대부분이고 후보 자리도 모델이 찾은 것이라 점수가 후할 수 있다. 원래 사람 라벨 점수와 함께 적는다.
 """
@@ -12,6 +13,7 @@ import csv
 import importlib.util
 import json
 import random
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -44,10 +46,11 @@ def labels(t):
     for r, v in zip(t.rows("reports/06_browning/test_review_v10/items.csv"), votes):
         if v.count("아님") >= 3:
             no.setdefault(r["stem"], []).append(t.xy(r))
-    ans = {r["no"]: r["answer"] for r in t.rows("reports/06_browning/review_v11_answers.csv")}
-    for r in t.rows("reports/06_browning/review_v11_items.csv"):
-        if ans[r["no"]] == "아님":
-            no.setdefault(r["stem"], []).append(t.xy(r))
+    for f in ("review_v11", "review_v11_150"):
+        ans = {r["no"]: r["answer"] for r in t.rows(f"reports/06_browning/{f}_answers.csv")}
+        for r in t.rows(f"reports/06_browning/{f}_items.csv"):
+            if ans[r["no"]] == "아님":
+                no.setdefault(r["stem"], []).append(t.xy(r))
     ai, five, rows = t.rows("manifests/kimchi_v11/browning_labels.csv"), t.rows("manifests/kimchi_v11_draft/browning_labels.csv"), []
     for sp in ("val", "test"):
         for p in sorted((ROOT / f"data/yolo_v10/images/{sp}").glob("*.jpg")):
@@ -97,10 +100,12 @@ def main():
     save(ROOT / "reports/06_browning/reviewed_score.csv", out)
 
 
-def sample(n=100):
-    """AI 만 표시한 Test 라벨에서 무작위로 뽑는다. 전체 정확도를 추정하는 데 쓴다"""
+def sample(n=150):
+    """AI 만 표시한 Test 라벨 733곳에서 무작위로 뽑는다. 전체 정확도를 추정하는 데 쓴다.
+    개수: 95% 신뢰수준, 오차 ±5%p. 정확도가 90% 쯤이면 139곳, 87% 면 174곳(733곳 중에서는 141곳), 70% 면 323곳 → 150곳으로 시작하고 낮게 나오면 330곳으로 늘린다.
+    늘려도 앞의 답은 그대로 쓴다 (같은 순서로 뽑는다)"""
     import cv2
-    m, d = load("m108", "108_review_sample_v11.py"), ROOT / "data/review_v11_100"
+    m, d = load("m108", "108_review_sample_v11.py"), ROOT / f"data/review_v11_{n}"
     rows = [r for r in m.rows(OUT) if r["split"] == "test" and r["source"].startswith("AI")]
     pick, cards = random.Random(109).sample(rows, n), []
     d.mkdir(parents=True, exist_ok=True)
@@ -110,7 +115,7 @@ def sample(n=100):
         half = max(40, int(max(x[2] - x[0], x[3] - x[1])))
         cards.append([m.crop(im, x, half, 420), m.crop(im, x, max(300, 2 * half), 420)])
     page = (ROOT / "scripts/108_review_sample_v11.html").read_text(encoding="utf-8")
-    for a, c in (("/*DATA*/[]", json.dumps(cards)), ('K="kimchi_v11_review"', 'K="kimchi_v11_review_100"'), ('"review_v11.csv"', '"review_v11_100.csv"')):
+    for a, c in (("/*DATA*/[]", json.dumps(cards)), ('K="kimchi_v11_review"', 'K="kimchi_v11_review_100"'), ('"review_v11.csv"', f'"review_v11_{n}.csv"')):
         assert a in page
         page = page.replace(a, c)
     (d / "index.html").write_text(page, encoding="utf-8")
@@ -120,9 +125,10 @@ def sample(n=100):
 def check(f):
     m = load("m108", "108_review_sample_v11.py")
     ans, C = {r["no"]: r["answer"] for r in m.rows(f)}, {}
-    for r in m.rows(ROOT / "data/review_v11_100/key.csv"):
+    for r in m.rows(ROOT / f"data/{re.search(r'review_v11_[0-9]+', str(f))[0]}/key.csv"):
         if ans.get(r["no"]):
             C.setdefault(r["source"], Counter())[ans[r["no"]]] += 1
+    C["전체"] = sum(C.values(), Counter())
     for k, c in C.items():
         p, n = c["갈변"] / c.total(), c.total()
         e = 1.96 * np.sqrt(p * (1 - p) / n + 1 / n ** 2) if n else 0
@@ -130,4 +136,4 @@ def check(f):
 
 
 if __name__ == "__main__":
-    {"sample": sample, "check": lambda: check(argv[2])}.get(argv[1] if argv[1:] else "", main)()
+    {"sample": lambda: sample(*map(int, argv[2:])), "check": lambda: check(argv[2])}.get(argv[1] if argv[1:] else "", main)()
