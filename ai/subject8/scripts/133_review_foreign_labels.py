@@ -2,14 +2,19 @@
 
     .venv/bin/python scripts/133_review_foreign_labels.py page              → data/review_foreign/index.html (회사 사진이라 Git 에 올리지 않는다)
     .venv/bin/python scripts/133_review_foreign_labels.py check 받은파일.csv   지금 라벨과 답이 다른 곳을 보여 준다 (라벨은 바꾸지 않는다)
+    .venv/bin/python scripts/133_review_foreign_labels.py score               고친 라벨로 주요 모델을 다시 채점 → reports/label_review/foreign_scores.csv
 목록: reports/label_review/foreign_items.csv. 기준 질문(R)은 같은 물체에 종류가 섞인 경우, 나머지는 한 곳씩 묻는다.
 지금 라벨과 모델의 의견은 화면에 보이지 않는다. 보이면 그쪽으로 답이 끌린다.
+답: reports/label_review/foreign_answers.csv. 사진만으로 알 수 없는 답은 보류하고 원래 라벨을 둔다. 반영과 보류는 점수를 보기 전에 정했다.
+Train 답은 학습을 다시 할 때 쓴다. 지금 모델은 고치기 전 라벨로 학습했다.
 """
 import base64
 import csv
+import importlib.util
 import json
 import sys
 from collections import Counter, defaultdict
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import cv2
@@ -86,5 +91,66 @@ def check(f):
     print(dict(n))
 
 
+def m131():
+    argv, sys.argv = sys.argv, sys.argv[:1]
+    s = importlib.util.spec_from_file_location("m131", ROOT / "scripts/131_rescore_all_models.py")
+    m = importlib.util.module_from_spec(s)
+    s.loader.exec_module(m)
+    sys.argv = argv
+    return m
+
+
+def fixed(T, uses):
+    """원래 라벨에 답을 반영한다. uses 에 든 답만 쓴다"""
+    a = {r["id"]: r["answer"] for r in read(ITEMS.with_name("foreign_answers.csv")) if r["use"] in uses and r["answer"] in KINDS[:6]}
+    ids = {v: k for k, v in zip((0, 1, 2, 3, 6), KINDS)}
+    n = 0
+    for r in read(ITEMS):
+        v = a.get(r["id"])
+        if v in (None, r["label"]) or r["split"] == "train":
+            continue
+        x, n = np.array([float(r[k]) for k in ("x1", "y1", "x2", "y2")]), n + 1
+        for name in ("원래", "검수"):
+            b, y = (np.array(z, float) for z in T[r["split"], name][r["stem"]])
+            if r["label"] == "라벨 없음":
+                T[r["split"], name][r["stem"]] = np.vstack([b, x]), np.append(y, ids[v])
+                continue
+            i = np.abs(b - x).max(1).argmin()
+            assert np.abs(b[i] - x).max() < 1 and y[i] == ids[r["label"]], r
+            if v == "라벨 없음":
+                b, y = np.delete(b, i, 0), np.delete(y, i)
+            else:
+                y[i] = ids[v]
+            T[r["split"], name][r["stem"]] = b, y
+    return T, n
+
+
+def score_one(job):
+    label, uses, name, pred = job
+    m = m131()
+    T, n = fixed(m.truths(), uses)
+    m.truths = lambda: T
+    r = m.score_one((name, pred, {}))[1]
+    out = {"라벨": label, "바뀐 라벨 (Val · Test)": n, "모델": name}
+    for sp in ("val", "test"):
+        out |= {f"{sp} {k}": r[f"{sp} {k}"] for k in ("이물 mAP50-95", *m.B.CLS.values(), "갈변 원래", "찾음", "틀린 표시")}
+        out[f"{sp} 6종 평균"] = (5 * r[f"{sp} 이물 mAP50-95"] + r[f"{sp} 갈변 원래"]) / 6
+    return {k: round(v, 4) if isinstance(v, float) else v for k, v in out.items()}
+
+
+def score():
+    m = m131()
+    J = {n: m.pred_file(n) for n in ("exp050_v5_s_imgsz2240_aug_seed2", "exp268_v8_cp2_ep80_ftsyn50_seed7")} | m.COMBOS | m.finals()
+    J = {n: p for n, p in J.items() if n.startswith(("exp050", "exp268", "평균", "fo_v10", "ens"))}
+    jobs = [(a, u, n, p) for a, u in (("원래", ()), ("확인", ("반영",)), ("답 전부", ("반영", "보류"))) for n, p in J.items()]
+    with ProcessPoolExecutor(6) as ex:
+        rows = list(ex.map(score_one, jobs))
+    with open(ITEMS.with_name("foreign_scores.csv"), "w", encoding="utf-8-sig", newline="") as h:
+        w = csv.DictWriter(h, rows[0], lineterminator="\n")
+        w.writeheader(), w.writerows(rows)
+    for r in rows:
+        print(*r.values(), sep=" | ")
+
+
 if __name__ == "__main__":
-    {"page": page, "check": lambda: check(sys.argv[2])}[sys.argv[1]]()
+    {"page": page, "score": score, "check": lambda: check(sys.argv[2])}[sys.argv[1]]()
