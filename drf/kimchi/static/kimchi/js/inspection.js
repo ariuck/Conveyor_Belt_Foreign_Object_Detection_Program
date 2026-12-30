@@ -5,9 +5,9 @@ let currentEvent = null;
 /* ── 검사 사진 + BBox 캔버스 ──
  * 사진은 I-07 로 받아 그린다 (JWT 헤더가 필요해 <img src> 로는 못 부른다). bbox 는 0~1 비율이라
  * 캔버스를 사진 비율로 맞추면 그대로 곱해 쓸 수 있다. */
-const CANVAS_WIDTH = 1040;            // 화면 표시 폭(약 520px)의 2배로 그려 사진이 흐리지 않게 한다
-const CANVAS_EMPTY_HEIGHT = 520;
-const CANVAS_FONT = `600 26px ${getComputedStyle(document.body).fontFamily}`;
+const CANVAS_WIDTH = 2080;            // 크게 보기에서도 작은 이물이 흐리지 않게 화면 표시 폭보다 크게 그린다
+const CANVAS_EMPTY_HEIGHT = 1040;
+const CANVAS_FONT = `600 52px ${getComputedStyle(document.body).fontFamily}`;
 let canvasSeq = 0;                    // 사진을 받는 동안 다른 검사를 누르면 늦게 온 사진을 버린다
 let lastImage = { eventId: null, img: null };   // 같은 검사를 다시 그릴 때(NG 조치 등) 사진을 또 받지 않는다
 
@@ -37,9 +37,9 @@ function drawBackground(canvas, img) {
 }
 
 // 글자표 크기와 위치. 캔버스 밖으로 나가지 않게 안쪽으로 맞춘다
-const LABEL_HEIGHT = 36;
+const LABEL_HEIGHT = 72;
 function labelRect(ctx, text, x, y) {
-  const w = ctx.measureText(text).width + 16;
+  const w = ctx.measureText(text).width + 32;
   return {
     x: Math.max(0, Math.min(x, ctx.canvas.width - w)),
     y: Math.max(0, Math.min(y, ctx.canvas.height - LABEL_HEIGHT)),
@@ -54,7 +54,7 @@ function drawLabel(ctx, text, x, y, background) {
   ctx.fillStyle = background;
   ctx.fillRect(r.x, r.y, r.w, r.h);
   ctx.fillStyle = "#ffffff";
-  ctx.fillText(text, r.x + 8, r.y + 27);
+  ctx.fillText(text, r.x + 16, r.y + 54);
 }
 
 function overlaps(a, b) {
@@ -68,19 +68,19 @@ function drawDetections(ctx, detections) {
     return {
       isNg: d.display_status === "NG",
       text: `${d.class_label_ko} ${(d.confidence * 100).toFixed(0)}%`,
-      box: { x: x1 * width, y: y1 * height, w: Math.max((x2 - x1) * width, 10), h: Math.max((y2 - y1) * height, 10) },
+      box: { x: x1 * width, y: y1 * height, w: Math.max((x2 - x1) * width, 20), h: Math.max((y2 - y1) * height, 20) },
     };
   });
 
   // 글자표가 다른 이물 상자나 앞서 놓은 글자표를 가리지 않게 위 → 아래 → 오른쪽 → 왼쪽 순서로 빈자리를 찾는다
   const taken = items.map((it) => it.box);
   items.forEach(({ text, box, isNg }) => {
-    const w = ctx.measureText(text).width + 16;
+    const w = ctx.measureText(text).width + 32;
     const spots = [
-      [box.x, box.y - LABEL_HEIGHT - 4],
-      [box.x, box.y + box.h + 4],
-      [box.x + box.w + 4, box.y],
-      [box.x - w - 4, box.y],
+      [box.x, box.y - LABEL_HEIGHT - 8],
+      [box.x, box.y + box.h + 8],
+      [box.x + box.w + 8, box.y],
+      [box.x - w - 8, box.y],
     ].map(([x, y]) => labelRect(ctx, text, x, y));
     const spot = spots.find((r) => !taken.some((t) => overlaps(r, t))) || spots[0];
     taken.push(spot);
@@ -91,8 +91,8 @@ function drawDetections(ctx, detections) {
   items.forEach(({ box, isNg }) => {
     ctx.save();
     ctx.strokeStyle = isNg ? "#e23a2c" : "#f0b400";
-    ctx.lineWidth = 4;
-    if (!isNg) ctx.setLineDash([12, 8]);
+    ctx.lineWidth = 8;
+    if (!isNg) ctx.setLineDash([24, 16]);
     ctx.strokeRect(box.x, box.y, box.w, box.h);
     ctx.restore();
   });
@@ -179,6 +179,36 @@ function markStrip(ev) {
     cell.setAttribute("aria-pressed", String(Boolean(ev) && cell.dataset.eventId === ev.event_id)));
 }
 
+// 서버 사유 "IMAGE_BLURRY: 초점 흐림 (blur_score=34.7)" 에서 사람이 읽을 부분만 남긴다
+function reasonText(reason) {
+  return reason.replace(/^[A-Z0-9_]+:\s*/, "").replace(/\s*\([a-z_]+=[^)]*\)$/, "");
+}
+
+// 작업 ID: Worker · AI 서버 기록과 신호등 화면에서 같은 검사를 찾을 때 쓴다
+function jobIdValue(jobId) {
+  const box = document.createElement("span");
+  box.className = "row";
+  const code = document.createElement("code");
+  code.textContent = String(jobId).slice(0, 8);
+  code.title = jobId;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "small";
+  btn.textContent = "복사";
+  btn.setAttribute("aria-label", "작업 ID 복사");
+  btn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(jobId);
+      btn.textContent = "복사 완료";
+    } catch (_) {
+      btn.textContent = "복사 실패";
+    }
+    setTimeout(() => { btn.textContent = "복사"; }, 1500);
+  });
+  box.append(code, btn);
+  return box;
+}
+
 function renderEventDetail(ev) {
   currentEvent = ev;
   const card = document.getElementById("result-card");
@@ -209,6 +239,8 @@ function renderEventDetail(ev) {
     factList([
       ["촬영시각", formatKst(ev.captured_at)],
       ["결과 ID", ev.event_id],
+      ...(ev.job_id ? [["작업 ID", jobIdValue(ev.job_id)]] : []),
+      ...(dec === "UNKNOWN" && (ev.reasons || []).length ? [["보류 사유", ev.reasons.map(reasonText).join(", ")]] : []),
       ...(ev.action_type ? [["NG 조치", ACTION_KO[ev.action_type] || ev.action_type]] : []),
     ]),
   );
@@ -227,7 +259,10 @@ function renderEventDetail(ev) {
   renderCanvas(ev);
 }
 
+let newestEventId = null;   // 목록에서 가장 최근 검사. 다른 곳에서 한 검사가 새로 들어왔는지 견준다
+
 function renderRecent(events) {
+  newestEventId = events.length ? events[0].event_id : null;
   const tbody = document.getElementById("recent-events-body");
   tbody.textContent = "";
   renderStrip(events);
@@ -364,10 +399,50 @@ async function inspectWithCamera(dev, msg) {
   return finished;
 }
 
+/* 최근 검사 목록 자동 갱신: 다른 PC 에서 한 검사도 새로고침 없이 보이게 한다.
+ * 가장 최근 검사를 보고 있었으면 새 결과로 넘어가고, 지난 검사나 고른 사진을 보는 중이면 목록만 바꾼다. */
+const RECENT_POLL_INTERVAL_MS = 5000;
+let busy = false;   // 이 화면에서 검사하는 동안에는 검사 쪽이 화면을 바꾼다
+
+async function refreshRecent() {
+  if (busy || autoRun || document.hidden) return;
+  const watching = currentEvent && currentEvent.event_id === newestEventId;
+  const before = newestEventId;
+  try {
+    const items = (await apiFetch("/api/v1/events/")).results || [];
+    if (busy || autoRun || !items.length || items[0].event_id === before) return;
+    renderRecent(items);
+    if (watching && currentEvent && currentEvent.event_id === before) renderEventDetail(items[0]);
+  } catch (_) {
+    // 잠깐 끊긴 것이면 다음 조회에서 이어진다
+  }
+}
+
+// 고른 라인과 촬영 간격은 이 브라우저에 남겨 다음에 다시 고르지 않게 한다
+const SAVED_CHOICES = { "device-select": "inspection_device", "auto-interval": "inspection_interval" };
+
+function restoreChoice(id) {
+  const sel = document.getElementById(id);
+  const saved = localStorage.getItem(SAVED_CHOICES[id]);
+  if ([...sel.options].some((opt) => opt.value === saved)) sel.value = saved;
+}
+
 /* 자동 검사: 멈출 때까지 정한 간격으로 카메라 촬영 검사를 되풀이한다.
  * 앞 검사가 끝나야 다음 사진을 찍는다. 검사가 간격보다 길면 끝나는 대로 찍는다.
  * 촬영이나 검사에 실패하면 계속 실패하지 않게 멈추고 이유를 남긴다. */
-let autoRun = null;   // 자동 검사 중이면 { stopping }
+let autoRun = null;   // 자동 검사 중이면 { stopping, counts }
+
+function autoSummary(counts) {
+  const total = counts.OK + counts.NG + counts.UNKNOWN;
+  return `${total}건 완료 · 정상 ${counts.OK} · 불량 ${counts.NG} · 판정보류 ${counts.UNKNOWN}`;
+}
+
+function updateAutoStatus(next = "") {
+  document.getElementById("auto-status").hidden = !autoRun;
+  if (!autoRun) return;
+  document.getElementById("auto-counts").textContent = autoSummary(autoRun.counts);
+  document.getElementById("auto-next").textContent = autoRun.stopping ? "이번 검사까지 하고 멈춤" : next;
+}
 
 function updateAutoButton() {
   const btn = document.getElementById("auto-run-btn");
@@ -384,36 +459,43 @@ function stopAutoRun() {
   if (!autoRun) return;
   autoRun.stopping = true;
   updateAutoButton();
+  updateAutoStatus();
 }
 
 async function startAutoRun(dev, msg) {
   const intervalMs = Number(document.getElementById("auto-interval").value) * 1000;
-  let count = 0;
+  const counts = { OK: 0, NG: 0, UNKNOWN: 0 };
   let problem = "";
-  autoRun = { stopping: false };
+  autoRun = { stopping: false, counts };
   updateAutoButton();
   renderEventDetail(null);
   try {
     while (!autoRun.stopping) {
       const started = Date.now();
-      setMsg(msg, `자동 검사 ${count + 1}번째 촬영 중...`, "info");
+      setMsg(msg, "카메라 촬영 중...", "info");
+      updateAutoStatus("촬영 · 검사 중");
       if (!(await inspectWithCamera(dev, msg))) {
         problem = msg.textContent;
         break;
       }
-      count += 1;
-      while (!autoRun.stopping && Date.now() - started < intervalMs) await sleep(200);
+      counts[currentEvent.effective_decision || currentEvent.decision] += 1;
+      updateAutoStatus();
+      while (!autoRun.stopping && Date.now() - started < intervalMs) {
+        updateAutoStatus(`${Math.ceil((intervalMs - (Date.now() - started)) / 1000)}초 뒤 촬영`);
+        await sleep(200);
+      }
     }
   } catch (err) {
     problem = err.message;
   }
   autoRun = null;
   updateAutoButton();
+  updateAutoStatus();
   if (problem) {
     renderEventDetail(null);   // 실패했을 때 앞 사진의 결과가 남아 있지 않게 비운다
-    setMsg(msg, `자동 검사 멈춤, ${count}건 완료 · ${problem}`);
+    setMsg(msg, `자동 검사 멈춤: ${problem} (${autoSummary(counts)})`);
   } else {
-    setMsg(msg, `자동 검사 중지, ${count}건 완료`, true);
+    setMsg(msg, `자동 검사 중지: ${autoSummary(counts)}`, true);
   }
 }
 
@@ -455,6 +537,7 @@ async function loadInitial() {
       opt.textContent = `${d.device_id} (${d.line_name})`;
       sel.appendChild(opt);
     });
+    restoreChoice("device-select");
     updateDeviceStatusBar();
 
     const evRes = await apiFetch("/api/v1/events/");
@@ -471,6 +554,32 @@ document.addEventListener("DOMContentLoaded", () => {
   const sel = document.getElementById("device-select");
   const autoBtn = document.getElementById("auto-run-btn");
   sel.addEventListener("change", updateDeviceStatusBar);
+  restoreChoice("auto-interval");
+  Object.entries(SAVED_CHOICES).forEach(([id, key]) =>
+    document.getElementById(id).addEventListener("change", (e) => localStorage.setItem(key, e.currentTarget.value)));
+
+  // 사진을 검사 사진 칸에 끌어다 놓으면 파일 선택과 똑같이 처리한다
+  const photoBox = document.getElementById("photo-box");
+  const fileField = document.getElementById("inspection-file");
+  const canDrop = (e) => !busy && !fileField.disabled && e.dataTransfer.types.includes("Files");
+  photoBox.addEventListener("dragover", (e) => {
+    e.preventDefault();   // 막지 않으면 브라우저가 화면을 떠나 사진을 연다
+    photoBox.classList.toggle("drop", canDrop(e));
+  });
+  photoBox.addEventListener("dragleave", () => photoBox.classList.remove("drop"));
+  photoBox.addEventListener("drop", (e) => {
+    e.preventDefault();
+    photoBox.classList.remove("drop");
+    if (!canDrop(e) || !e.dataTransfer.files.length) return;
+    fileField.files = e.dataTransfer.files;
+    fileField.dispatchEvent(new Event("change"));
+  });
+
+  document.getElementById("photo-zoom-btn").addEventListener("click", () =>
+    photoBox.requestFullscreen().catch(() => setMsg(msg, "크게 보기를 지원하지 않는 브라우저")));
+
+  // 자동 검사는 이 화면이 돌린다. 실수로 닫거나 다른 메뉴로 넘어가 멈추지 않게 한 번 묻는다
+  window.addEventListener("beforeunload", (e) => { if (autoRun) e.preventDefault(); });
 
   document.getElementById("inspection-file").addEventListener("change", (e) => {
     const file = e.currentTarget.files[0];
@@ -528,6 +637,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
     btn.disabled = true;   // 결과가 나올 때까지 같은 요청을 다시 보내지 않게 한다
+    busy = true;
     setMsg(msg, "검사 요청 접수 중...", "info");
     try {
       const fd = new FormData();
@@ -550,6 +660,7 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch (err) {
       setMsg(msg, err.message);
     } finally {
+      busy = false;
       updateRunButton();
     }
   });
@@ -563,6 +674,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     btn.disabled = true;
     autoBtn.disabled = true;
+    busy = true;
     renderEventDetail(null);   // 이전 검사 결과가 새로 찍은 사진의 결과로 보이지 않게 비운다
     setMsg(msg, "카메라 촬영 중...", "info");
     try {
@@ -570,6 +682,7 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch (err) {
       setMsg(msg, err.message);
     } finally {
+      busy = false;
       btn.disabled = false;
       autoBtn.disabled = false;
     }
@@ -594,7 +707,8 @@ document.addEventListener("DOMContentLoaded", () => {
         method: "POST",
         body: JSON.stringify({ action_type: actionType }),
       });
-      renderEventDetail(updated);
+      // 그사이 다음 검사 결과로 넘어갔으면 되돌리지 않는다
+      if (currentEvent && currentEvent.id === updated.id) renderEventDetail(updated);
       const actionLabel = actionType === "REMOVED" ? "제거" : "재투입";
       setMsg(msg, `NG 조치(${actionLabel}) 기록 완료`, true);
       const evRes = await apiFetch("/api/v1/events/");
@@ -611,4 +725,5 @@ document.addEventListener("DOMContentLoaded", () => {
 
   updateRunButton();   // 뒤로 가기로 돌아오면 브라우저가 고른 사진을 남겨 두기도 한다
   loadInitial();
+  setInterval(refreshRecent, RECENT_POLL_INTERVAL_MS);
 });

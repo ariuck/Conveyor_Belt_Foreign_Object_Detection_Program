@@ -109,6 +109,12 @@ main { max-width: 1440px; margin: 0 auto; padding: 24px 28px 64px; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 16px; }
 .toolbar .field { margin: 0; }
 .toolbar .push { margin-left: auto; }
+.tool-break { flex-basis: 100%; border-top: 1px solid var(--border); }
+
+/* 자동 검사 진행 상황: 검사마다 바뀌는 안내 문구와 따로 두어 중간에 사라지지 않게 한다 */
+.auto-status { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 0 0 16px; padding: 10px 14px; border-radius: var(--radius); background: var(--shell); color: var(--shell-text); font-variant-numeric: tabular-nums; }
+.auto-status[hidden] { display: none; }
+.auto-status #auto-next { margin-left: auto; }
 
 .split { display: grid; gap: 16px; align-items: start; grid-template-columns: minmax(0, 1.65fr) minmax(320px, 1fr); }
 .split.fill { align-items: stretch; }
@@ -253,6 +259,9 @@ tr.handled td:not(:last-child) { color: var(--text-secondary); }
 
 .photo { display: block; width: 100%; height: auto; border-radius: 2px; background: #1b2a26; }
 .photo-box { position: relative; }
+.photo-box.drop { outline: 3px solid var(--action); outline-offset: 3px; }
+.photo-box:fullscreen { display: grid; place-items: center; background: #111b18; }
+.photo-box:fullscreen .photo { width: auto; max-width: 100vw; max-height: 100vh; }
 .photo-note { position: absolute; left: 12px; top: 12px; max-width: calc(100% - 24px); padding: 4px 10px; border-radius: 2px; background: #3a4f49; color: #fff; font-size: 14px; font-weight: 600; }
 .photo-note:empty { display: none; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 12px; font-size: 14px; color: var(--text-secondary); }
