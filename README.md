@@ -20,7 +20,7 @@
 
 - 갈변은 자동으로 판정하지 않고 사람이 확인할 후보로만 표시한다 (Test 9.5%, [이유](docs/17_문제해결과정.md))
 - 정상 김치 사진이 없어 잘못 울리는 비율은 이물 없는 조각 471개로만 추정했다 (불량으로 잘못 부른 조각 0 ~ 1개)
-- 실물 Jetson 과 Raspberry Pi 는 함께 연결해 배추 사진으로 확인했고, 실물 카메라 · 컨베이어와 EC2 는 연결 전이다
+- 실물 Jetson 과 Raspberry Pi 는 함께 연결해 배추 사진으로 확인했고, 실물 카메라 · 컨베이어는 연결 전이다. 전체 서비스는 EC2 에 설치해 배추 사진 1장으로 확인했다
 - 최종 모델은 1장에 약 2초라, 실시간 검사에는 더 빠른 모델(86.4%, 0.23초)을 쓴다
 
 | Class 별 Test 점수 | 초당 3장일 때 Grafana 대시보드 |
@@ -308,7 +308,7 @@ Insomnia 또는 Postman 에서 [`docs/api_collection/kimchi_api.postman_collecti
 | 신호등 프로그램 보내기 (처음 · 코드가 바뀐 때) | `bash deploy/send_light.sh` | [docs/11 3-2](docs/11_EdgeAI및장비연동보고서.md) |
 | 신호등 켜기 → `http://127.0.0.1:18080` | `bash deploy/run_light.sh` | [docs/11 3-2](docs/11_EdgeAI및장비연동보고서.md) |
 | AI 서버를 Jetson 에 배포 (실물 확인 전) | `bash deploy/watch.sh jetson` | [docs/12 2-6](docs/12_서비스배포및운영보고서.md) |
-| 전체 서비스를 EC2 에 설치 (실제 배포 전) | EC2 에서 `bash deploy/service.sh setup` | [docs/12 2-5](docs/12_서비스배포및운영보고서.md) |
+| 전체 서비스를 EC2 에 설치 | EC2 에서 `bash deploy/service.sh setup` | [docs/12 2-5](docs/12_서비스배포및운영보고서.md) |
 | AI 서버만 EC2 에 배포 (실제 배포 전) | `bash deploy/watch.sh ec2` | [docs/12 2-6](docs/12_서비스배포및운영보고서.md) |
 
 - 카메라가 없으면 첫 번째 명령에 `--image <사진 파일>` 을 붙여 연습할 수 있습니다.
