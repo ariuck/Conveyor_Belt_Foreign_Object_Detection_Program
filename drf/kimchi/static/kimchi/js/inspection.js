@@ -575,8 +575,11 @@ document.addEventListener("DOMContentLoaded", () => {
     fileField.dispatchEvent(new Event("change"));
   });
 
-  document.getElementById("photo-zoom-btn").addEventListener("click", () =>
-    photoBox.requestFullscreen().catch(() => setMsg(msg, "크게 보기를 지원하지 않는 브라우저")));
+  // 크게 보기: 자동 검사 중에도 새 결과가 큰 사진으로 이어진다. 사진을 누르거나 Esc 로 닫는다
+  const setZoom = (on) => photoBox.classList.toggle("zoom", on);
+  document.getElementById("photo-zoom-btn").addEventListener("click", () => setZoom(true));
+  photoBox.addEventListener("click", () => setZoom(false));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") setZoom(false); });
 
   // 자동 검사는 이 화면이 돌린다. 실수로 닫거나 다른 메뉴로 넘어가 멈추지 않게 한 번 묻는다
   window.addEventListener("beforeunload", (e) => { if (autoRun) e.preventDefault(); });
