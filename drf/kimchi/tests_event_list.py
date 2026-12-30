@@ -72,9 +72,9 @@ class EventListOptimizationTest(APITestCase):
         self.assertEqual(set(ids), {"E001", "E002", "E003", "E004", "E005"})
 
     def test_admin_list_query_count_is_constant(self):
-        """관리자 목록도 쿼리 수가 고정(N+1 없음): count · 목록 · 검출 · 클래스."""
+        """관리자 목록도 쿼리 수가 고정(N+1 없음): count · 목록 · 검출과 클래스."""
         self.client.force_authenticate(user=self.admin)
-        with self.assertNumQueries(4):
+        with self.assertNumQueries(3):
             self.client.get("/api/v1/events/")
 
     def test_worker_sees_only_assigned_line_in_list(self):

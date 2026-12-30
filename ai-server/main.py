@@ -55,7 +55,7 @@ QUALITY_WIDTH = 1280
 def quality_metrics(img):
     """이미지 품질 지표 (mean_brightness: 원본 흑백 평균, blur_score: 가로 1280 축소 후 Laplacian 분산)."""
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-    mean_brightness = round(float(gray.mean()), 2)
+    mean_brightness = round(cv2.mean(gray)[0], 2)
     h, w = gray.shape[:2]
     if w > QUALITY_WIDTH:
         gray = cv2.resize(gray, (QUALITY_WIDTH, round(h * QUALITY_WIDTH / w)), interpolation=cv2.INTER_AREA)
@@ -165,7 +165,9 @@ class ModelState:
         boxes = results[0].boxes if results else None
         if boxes is None:
             return []
-        return [(int(b.cls.item()), float(b.conf.item()), b.xyxyn[0].tolist()) for b in boxes if int(b.cls.item()) not in IGNORE_CLASSES]
+        # 상자마다 하나씩 꺼내면 그때마다 GPU 를 기다린다. 한 번에 꺼낸다
+        found = zip(boxes.cls.int().tolist(), boxes.conf.tolist(), boxes.xyxyn.tolist())
+        return [d for d in found if d[0] not in IGNORE_CLASSES]
 
 
 state = ModelState()

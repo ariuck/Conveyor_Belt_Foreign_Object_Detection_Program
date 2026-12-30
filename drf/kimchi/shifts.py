@@ -26,8 +26,6 @@ def shift_of(dt: datetime):
     return local.date(), shift_of_hour(local.hour)
 
 
-kst_date_shift = shift_of
-
 # 교대별 KST 시작·끝 시각 (shift_of_hour 와 같은 경계)
 SHIFT_HOURS = {"OFF_SHIFT": (0, 8), "DAY": (8, 16), "NIGHT": (16, 24)}
 

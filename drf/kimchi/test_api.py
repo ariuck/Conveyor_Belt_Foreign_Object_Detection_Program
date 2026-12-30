@@ -10,7 +10,7 @@ from django.test import override_settings
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from .models import Device, HandoverNote, InferenceEvent, InspectionJob, MartSnapshot, User, UserLine
+from .models import Device, InferenceEvent, InspectionJob, MartSnapshot, User, UserLine
 from .sample_data import load_step07_sample
 
 

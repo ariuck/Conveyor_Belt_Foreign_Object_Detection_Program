@@ -10,8 +10,8 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from .models import (
-    AIModel, DecisionRule, DetectionClass, DetectionResult, Device,
-    InferenceEvent, InspectionJob, User,
+    AIModel, DecisionRule, DetectionResult, Device,
+    InferenceEvent, InspectionJob,
 )
 from .serializers import DetectionResultSerializer, SignupSerializer
 

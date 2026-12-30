@@ -14,7 +14,7 @@ from rest_framework.views import APIView
 from . import captures
 from .api_views import MAX_INSPECTION_IMAGE_BYTES, create_inspection_job
 from .models import Device, User
-from .permissions import error_response, has_device_access
+from .permissions import error_response, has_device_access, not_assigned_response
 from .pipeline_log import log_event, ms_since
 from .services import execute_inspection
 from .tasks import enqueue_inspection_job
@@ -41,7 +41,7 @@ class CaptureView(APIView):
     def check_device(self, device):
         """촬영할 수 없는 장치면 오류 응답, 괜찮으면 None."""
         if not has_device_access(self.request.user, device.id):
-            return error_response("NOT_ASSIGNED_LINE", "담당 라인 아님", status.HTTP_403_FORBIDDEN)
+            return not_assigned_response()
         if not device.is_active:
             return error_response("LINE_DISABLED", "사용 중지된 라인", status.HTTP_403_FORBIDDEN)
         return None

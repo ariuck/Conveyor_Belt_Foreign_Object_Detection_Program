@@ -1,5 +1,6 @@
 """기록이 사실대로 남는지 확인 — 지어낸 시간값 없음(R-6), 검토 · 확인 기록 덮어쓰기 방지(R-7), 판정 기준 작성자(created_by)."""
 import tempfile
+from collections import Counter
 from pathlib import Path
 from unittest.mock import patch
 
@@ -14,7 +15,7 @@ from rest_framework.test import APITestCase
 
 from . import api_views
 from .lakehouse import read_mart, refresh_marts
-from .models import DecisionRule, Device, HandoverNote, InferenceEvent, InspectionJob, User
+from .models import DecisionRule, DetectionResult, Device, HandoverNote, InferenceEvent, InspectionJob, User
 from .sample_data import load_step07_sample
 from .services import build_handover_report, execute_inspection
 from .shifts import shift_of
@@ -235,6 +236,29 @@ class HandoverIssueStatusTest(TestCase):
         issue = self._issue(r, "FAILED")
         self.assertEqual((issue["status"], issue["result"], issue["handled_by"]), ("RETRIED", "SUCCESS", "admin1"))
         self.assertEqual(r["cards"]["failed_open"], 0)
+
+    def test_cards_and_top_defects_match_counting_one_by_one(self):
+        """건수와 이물 순위를 DB 가 세어도 하나씩 센 값과 같다."""
+        d, s = shift_of(self.j004.created_at)
+        rule = DecisionRule.objects.get(is_active=True)
+        for n, (decision, found) in enumerate([("OK", []), ("NG", [(1, 0.9), (1, 0.8), (3, 0.9)]), ("NG", [(3, 0.9), (2, 0.9)]),
+                                               ("UNKNOWN", [(6, rule.ng_threshold - 0.01)]), ("NG", [(1, 0.9), (0, 0.9)])]):
+            job = InspectionJob.objects.create(device=self.j004.device, input_ref=f"samples/t{n}.jpg", status="SUCCESS")
+            ev = InferenceEvent.objects.create(event_id=f"T{n}", job=job, decision_rule=rule, decision=decision,
+                                               captured_at=self.j004.created_at)
+            for class_id, conf in found:
+                DetectionResult.objects.create(inference_event=ev, detection_class_id=class_id, confidence=conf,
+                                               bbox_x1=0.1, bbox_y1=0.1, bbox_x2=0.2, bbox_y2=0.2)
+        events = [e for e in InferenceEvent.objects.filter(job__device__line_name="LINE1") if shift_of(e.captured_at) == (d, s)]
+        defects = Counter(
+            det.detection_class_id for e in events for det in e.detections.all()
+            if det.confidence >= e.decision_rule.ng_threshold and det.detection_class.is_defect and det.detection_class.is_enabled
+        )
+        r = build_handover_report(d, s, "LINE1")
+        self.assertEqual([r["cards"][k] for k in ("total", "ok", "ng", "unknown")],
+                         [len(events), *(sum(e.decision == k for e in events) for k in ("OK", "NG", "UNKNOWN"))])
+        self.assertEqual([(t["class_id"], t["count"]) for t in r["top_defects"]],
+                         sorted(defects.items(), key=lambda x: (-x[1], x[0]))[:3])
 
     def test_status_lookup_does_not_add_query_per_issue(self):
         """처리 상태를 붙여도 특이사항 수만큼 쿼리가 늘지 않는다 (N+1 없음)."""

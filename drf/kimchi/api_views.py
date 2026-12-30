@@ -37,7 +37,13 @@ from .models import (
 )
 from .experiment import ExperimentOptionError, read_experiment_options
 from .pagination import StandardPagination
-from .permissions import IsAdminStaff, accessible_device_ids, error_response, has_device_access
+from .permissions import (
+    IsAdminStaff,
+    accessible_device_ids,
+    error_response,
+    has_device_access,
+    not_assigned_response,
+)
 from .serializers import (
     DeviceSerializer,
     EventReviewSerializer,
@@ -70,6 +76,13 @@ IMAGE_CONTENT_TYPES = {
     ".webp": "image/webp",
     ".bmp": "image/bmp",
 }
+
+
+def events_for_response():
+    """InferenceEventSerializer 가 쓰는 연관 데이터까지 쿼리 2번으로 읽는다 (결과 1번 · 검출과 클래스 1번)."""
+    return InferenceEvent.objects.select_related(
+        "job__device", "ai_model", "decision_rule", "reviewed_by", "action_by"
+    ).prefetch_related(Prefetch("detections", queryset=DetectionResult.objects.select_related("detection_class")))
 
 
 def _parse_iso_date(value):
@@ -228,11 +241,7 @@ class LineStartView(APIView):
     def post(self, request, pk):
         device = get_object_or_404(Device, pk=pk)
         if not has_device_access(request.user, device.id):
-            return error_response(
-                "NOT_ASSIGNED_LINE",
-                "담당 라인 아님",
-                status.HTTP_403_FORBIDDEN,
-            )
+            return not_assigned_response()
         if not device.is_active:
             return error_response(
                 "LINE_DISABLED",
@@ -256,11 +265,7 @@ class LineStopView(APIView):
     def post(self, request, pk):
         device = get_object_or_404(Device, pk=pk)
         if not has_device_access(request.user, device.id):
-            return error_response(
-                "NOT_ASSIGNED_LINE",
-                "담당 라인 아님",
-                status.HTTP_403_FORBIDDEN,
-            )
+            return not_assigned_response()
         device.is_running = False
         device.save(update_fields=["is_running"])
         return Response(DeviceSerializer(device).data, status=status.HTTP_200_OK)
@@ -302,11 +307,7 @@ class InspectionCreateView(APIView):
                 status.HTTP_404_NOT_FOUND,
             )
         if not has_device_access(request.user, device.id):
-            return error_response(
-                "NOT_ASSIGNED_LINE",
-                "담당 라인 아님",
-                status.HTTP_403_FORBIDDEN,
-            )
+            return not_assigned_response()
         if not device.is_active:
             return error_response(
                 "LINE_DISABLED",
@@ -407,10 +408,7 @@ class EventListView(APIView):
 
     def get(self, request):
         qs = (
-            InferenceEvent.objects.select_related(
-                "job__device", "ai_model", "decision_rule", "reviewed_by", "action_by"
-            )
-            .prefetch_related("detections__detection_class")
+            events_for_response()
             .annotate(eff_decision=Coalesce("final_decision", "decision"))
             .order_by("-captured_at", "-id")
         )
@@ -442,18 +440,9 @@ class EventDetailView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, event_id):
-        ev = get_object_or_404(
-            InferenceEvent.objects.select_related(
-                "job__device", "ai_model", "decision_rule", "reviewed_by", "action_by"
-            ).prefetch_related("detections__detection_class"),
-            event_id=event_id,
-        )
+        ev = get_object_or_404(events_for_response(), event_id=event_id)
         if not has_device_access(request.user, ev.job.device_id):
-            return error_response(
-                "NOT_ASSIGNED_LINE",
-                "담당 라인 아님",
-                status.HTTP_403_FORBIDDEN,
-            )
+            return not_assigned_response()
         return Response(InferenceEventSerializer(ev).data)
 
 
@@ -469,11 +458,7 @@ class EventImageView(APIView):
     def get(self, request, event_id):
         ev = get_object_or_404(InferenceEvent.objects.select_related("job"), event_id=event_id)
         if not has_device_access(request.user, ev.job.device_id):
-            return error_response(
-                "NOT_ASSIGNED_LINE",
-                "담당 라인 아님",
-                status.HTTP_403_FORBIDDEN,
-            )
+            return not_assigned_response()
         image_bytes = read_inspection_image(ev.job.input_ref)
         if image_bytes is None:
             return error_response(
@@ -497,11 +482,7 @@ class JobDetailView(APIView):
             id=job_id,
         )
         if not has_device_access(request.user, job.device_id):
-            return error_response(
-                "NOT_ASSIGNED_LINE",
-                "담당 라인 아님",
-                status.HTTP_403_FORBIDDEN,
-            )
+            return not_assigned_response()
         # 화면이 202 접수 후 이 API 로 상태를 반복 조회한다 (I-05)
         log_event(logger, "job.status.poll", job_id=job.id, status=job.status)
         return Response(InspectionJobSerializer(job).data)
@@ -515,7 +496,7 @@ class LatestJobView(APIView):
     def get(self, request):
         device = get_object_or_404(Device, device_id=request.query_params.get("device_id", ""))
         if not has_device_access(request.user, device.id):
-            return error_response("NOT_ASSIGNED_LINE", "담당 라인 아님", status.HTTP_403_FORBIDDEN)
+            return not_assigned_response()
         job = InspectionJob.objects.filter(device=device).select_related("event").order_by("-created_at", "-id").first()
         if job is None:
             return Response(status=status.HTTP_204_NO_CONTENT)
@@ -535,16 +516,9 @@ class EventActionView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, pk):
-        ev = get_object_or_404(
-            InferenceEvent.objects.select_related("job__device", "ai_model", "decision_rule"),
-            pk=pk,
-        )
+        ev = get_object_or_404(events_for_response(), pk=pk)
         if not has_device_access(request.user, ev.job.device_id):
-            return error_response(
-                "NOT_ASSIGNED_LINE",
-                "담당 라인 아님",
-                status.HTTP_403_FORBIDDEN,
-            )
+            return not_assigned_response()
         effective = ev.final_decision or ev.decision
         if effective != InferenceEvent.Decision.NG:
             return error_response(
@@ -581,10 +555,7 @@ class ReviewListView(APIView):
             return paginator.get_paginated_response(InspectionJobSerializer(page, many=True).data)
 
         qs = (
-            InferenceEvent.objects.select_related(
-                "job__device", "ai_model", "decision_rule", "reviewed_by", "action_by"
-            )
-            .prefetch_related("detections__detection_class")
+            events_for_response()
             .filter(decision=InferenceEvent.Decision.UNKNOWN, final_decision__isnull=True)
             .order_by("captured_at", "id")
         )
@@ -625,11 +596,7 @@ class EventReviewView(APIView):
             )
         # refresh_from_db() 는 select_related 로 읽어 둔 연관 객체를 지워, 응답을 만들며 Job · 장치 · 모델 ·
         # 검토자 · 검출 · 클래스를 하나씩 다시 읽었다(쿼리 11개). 저장한 값과 연관 데이터를 한 번에 다시 읽는다.
-        ev = (
-            InferenceEvent.objects.select_related("job__device", "ai_model", "decision_rule", "reviewed_by", "action_by")
-            .prefetch_related(Prefetch("detections", queryset=DetectionResult.objects.select_related("detection_class")))
-            .get(pk=ev.pk)
-        )
+        ev = events_for_response().get(pk=ev.pk)
         return Response(InferenceEventSerializer(ev).data, status=status.HTTP_200_OK)
 
 
@@ -706,7 +673,7 @@ class HandoverView(APIView):
         if not line_devices:
             return error_response("LINE_NOT_FOUND", "존재하지 않는 라인", status.HTTP_404_NOT_FOUND)
         if not any(has_device_access(request.user, d.id) for d in line_devices):
-            return error_response("NOT_ASSIGNED_LINE", "담당 라인 아님", status.HTTP_403_FORBIDDEN)
+            return not_assigned_response()
 
         return Response(build_handover_report(target_date, shift, line_name))
 
@@ -719,7 +686,7 @@ class HandoverView(APIView):
         if not line_devices:
             return error_response("LINE_NOT_FOUND", "존재하지 않는 라인", status.HTTP_404_NOT_FOUND)
         if not any(has_device_access(request.user, d.id) for d in line_devices):
-            return error_response("NOT_ASSIGNED_LINE", "담당 라인 아님", status.HTTP_403_FORBIDDEN)
+            return not_assigned_response()
 
         device = line_devices[0]
         values = {"note": v["note"], "written_by": request.user, "written_at": timezone.now()}
