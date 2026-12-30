@@ -14,3 +14,4 @@ marts/
 .git/
 .vscode/
 .pytest_cache/
+staticfiles/

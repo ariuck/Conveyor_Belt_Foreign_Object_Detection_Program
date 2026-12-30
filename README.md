@@ -84,6 +84,7 @@ group_3/
 ├── compose.yaml                         # postgres · redis · ai-server · django · worker (5개 컨테이너)
 ├── compose.override.yaml                # prometheus · grafana 추가 (자동 병합, 총 7개)
 ├── compose.gpu.yaml                     # (선택) AI 서버를 NVIDIA GPU 로 실행
+├── compose.ec2.yaml                     # EC2 운영용 (Gunicorn · Caddy, deploy/service.sh 가 사용) — docs/12 2-5
 ├── .env.example                         # Docker 환경변수 예시 (.env 는 Git 제외)
 ├── docs/                                # 설계 · 명세 · 검증 · 보고서 (안내: docs/README.md)
 │   ├── 00_전체연결가이드.md ~ 16_복합장애시나리오_자동확장비교.md
@@ -106,9 +107,9 @@ group_3/
 │   ├── image_validation.py, metrics.py, Dockerfile, requirements.txt (Jetson 은 requirements-onnx.txt), test_*.py
 │   └── models/best.pt                   # ai/subject8/models/final/final_best.pt 복사본 (Git 제외)
 ├── edge/                                # 장비 프로그램: 카메라 PC 촬영(win_camera.py), Raspberry Pi 웹 신호등(signal_light.py) — docs/11
-├── deploy/                              # AI 서버 배포(EC2 · Jetson 이미지, 전송 · 교체 · 복구)와 신호등 전송 · 실행 스크립트 — docs/12 2-6, docs/11 3-2
+├── deploy/                              # 전체 서비스 EC2 설치 · 교체 · 백업(service.sh), AI 서버 배포(EC2 · Jetson 이미지, 전송 · 교체 · 복구)와 신호등 전송 · 실행 스크립트 — docs/12 2-6, docs/11 3-2
 ├── ci/                                  # 배포한 AI 서버의 추론 검사(probe.py)
-├── .github/workflows/                   # 자동 검사: ci.yml(코드), ai-ci.yml(이미지) — docs/12 3장
+├── .github/workflows/                   # 자동 검사: ci.yml(코드), ai-ci.yml(이미지), service-ci.yml(전체 서비스) — docs/12 3장
 ├── k8s-monitoring/                      # Kubernetes 배포 설정 12개 (00-namespace ~ 11-hpa), GPU 선택 설정 gpu/, AI 이미지 Dockerfile.ai
 ├── monitoring/                          # prometheus.yml, Grafana 데이터소스 · 대시보드 · 알림 자동 설정
 ├── scripts/                             # 문서 링크 점검, API 컬렉션 생성, 부하 · DB 연결 측정, 정상 · 지연 · 오류 기능 확인(smoke_test.py), Kubernetes 실행(start_k8s.sh) · 운영 시나리오(k8s_scenario.py)
@@ -302,14 +303,15 @@ Insomnia 또는 Postman 에서 [`docs/api_collection/kimchi_api.postman_collecti
 | 신호등 프로그램 보내기 (처음 · 코드가 바뀐 때) | `bash deploy/send_light.sh` | [docs/11 3-2](docs/11_EdgeAI및장비연동보고서.md) |
 | 신호등 켜기 → `http://127.0.0.1:18080` | `bash deploy/run_light.sh` | [docs/11 3-2](docs/11_EdgeAI및장비연동보고서.md) |
 | AI 서버를 Jetson 에 배포 (실물 확인 전) | `bash deploy/watch.sh jetson` | [docs/12 2-6](docs/12_서비스배포및운영보고서.md) |
-| AI 서버를 EC2 에 배포 (실제 배포 전) | `bash deploy/watch.sh ec2` | [docs/12 2-6](docs/12_서비스배포및운영보고서.md) |
+| 전체 서비스를 EC2 에 설치 (실제 배포 전) | EC2 에서 `bash deploy/service.sh setup` | [docs/12 2-5](docs/12_서비스배포및운영보고서.md) |
+| AI 서버만 EC2 에 배포 (실제 배포 전) | `bash deploy/watch.sh ec2` | [docs/12 2-6](docs/12_서비스배포및운영보고서.md) |
 
 - 카메라가 없으면 첫 번째 명령에 `--image <사진 파일>` 을 붙여 연습할 수 있습니다.
 - `watch.sh` 는 켜 둔 동안 `main` 에서 새로 통과한 이미지만 배포합니다. `main` 에 합치는 것만으로는 장비가 바뀌지 않습니다.
 
 ---
 
-> **Compose 실행 범위:** 현재 Django 컨테이너는 `runserver --insecure`를 사용하므로 로컬 통합·시연용입니다. 포트도 `127.0.0.1`에만 바인딩됩니다. 이 구성을 인터넷 공개 운영 서버로 사용하지 말고, 실제 배포 전에는 운영용 WSGI 서버, HTTPS 리버스 프록시, 정적 파일 제공 및 비밀값 관리를 별도로 구성해야 합니다.
+> **Compose 실행 범위:** ④ · ⑤ 의 Django 컨테이너는 개발 서버(`runserver --insecure`)를 쓰는 로컬 통합·시연용이고 포트도 `127.0.0.1`에만 바인딩됩니다. 인터넷에 공개하지 말고, 서버에 올릴 때는 운영용 구성(`compose.ec2.yaml`, [docs/12 2-5](docs/12_서비스배포및운영보고서.md))을 씁니다.
 
 ## 8. 설계 문서 링크 (`docs/`)
 
