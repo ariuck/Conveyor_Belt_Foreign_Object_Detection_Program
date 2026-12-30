@@ -241,6 +241,9 @@ tr.handled td:not(:last-child) { color: var(--text-secondary); }
 .queue-list li.selected button { background: var(--surface-0); }
 
 .photo { display: block; width: 100%; height: auto; border-radius: 2px; background: #1b2a26; }
+.photo-box { position: relative; }
+.photo-note { position: absolute; left: 12px; top: 12px; max-width: calc(100% - 24px); padding: 4px 10px; border-radius: 2px; background: #3a4f49; color: #fff; font-size: 14px; font-weight: 600; }
+.photo-note:empty { display: none; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 12px; font-size: 14px; color: var(--text-secondary); }
 .legend span { display: inline-flex; align-items: center; gap: 8px; }
 .legend i { width: 22px; height: 12px; border: 2px solid var(--fill-ng); }
@@ -270,7 +273,8 @@ body[data-auth="public"] main { max-width: none; padding: 0; }
 
 /* ── 좁은 화면 ───────────────────────────────────── */
 @media (max-width: 1080px) {
-  .split, .split.queue { grid-template-columns: minmax(0, 1fr); }
+  .split, .split.queue { grid-template-columns: minmax(0, 1fr); gap: 0; }   /* 면마다 아래 간격이 이미 있다 */
+  .split.fill > :last-child { order: -1; }   /* 한 줄로 쌓이면 사진보다 판정이 먼저 보이게 한다 */
   .sticky { position: static; }
   .toolbar .push { margin-left: 0; }
 }
