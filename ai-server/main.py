@@ -8,6 +8,7 @@
     AI_ENSEMBLE_CONFIG=../ai/subject8/configs/best_model_v11_2.yaml uvicorn main:app --host 127.0.0.1 --port 8001
 
 Jetson 에서는 deploy/Dockerfile.jetson 이 같은 파일을 ONNX 모델로 실행한다 (AI_WEIGHT_PATH 가 .onnx 로 끝나면 자동 선택).
+AI_ENGINE_PATH 에 GPU 용 모델 파일을 적으면 Jetson GPU 로 추론한다.
 """
 import logging
 import os
@@ -37,6 +38,8 @@ MODEL_VERSION = os.environ.get("AI_MODEL_VERSION", "exp050")
 CONF_THRESHOLD = float(os.environ.get("AI_CONF", "0.25"))
 # 최종 모델(exp050) 학습·평가 조건과 같은 입력 크기 (ai/subject8/reports/final_model_selection.md)
 IMGSZ = int(os.environ.get("AI_IMGSZ", "2240"))
+# Jetson GPU 용 모델 파일 (TensorRT). ONNX 모델과 함께 쓴다. 비어 있으면 CPU 로 추론한다.
+ENGINE_PATH = os.environ.get("AI_ENGINE_PATH", "").strip()
 # 표시하지 않을 Class 번호 (쉼표로 구분). 단일 모델에만 쓴다. 비어 있으면 모두 표시한다.
 IGNORE_CLASSES = {int(c) for c in os.environ.get("AI_IGNORE_CLASSES", "").split(",") if c.strip()}
 # 모델 여러 개를 합친 검출기 설정 파일 (ai/subject8/configs/best_model_v11_2.yaml). 비어 있으면 위 단일 모델.
@@ -77,7 +80,7 @@ CLASS_NAMES = {
 class ModelState:
     def __init__(self):
         self.model = None
-        self.runtime = "pytorch"   # pytorch(단일 모델) · onnx(Jetson) · ensemble(여러 모델 조합)
+        self.runtime = "pytorch"   # pytorch(단일 모델) · onnx · tensorrt(Jetson GPU) · ensemble(여러 모델 조합)
         self.weight_path = None
         self.version, self.imgsz, self.conf = MODEL_VERSION, IMGSZ, CONF_THRESHOLD
         self.ready = False
@@ -116,14 +119,14 @@ class ModelState:
             logger.exception("YOLO 모델 로딩 실패")
 
     def load_onnx(self, path):
-        """ONNX 모델 로딩 (CPU). Class 이름표가 서비스 기준과 다르면 쓰지 않는다."""
+        """ONNX 모델 로딩. GPU 용 파일이 있으면 GPU 로 추론한다. Class 이름표가 서비스 기준과 다르면 쓰지 않는다."""
         from onnx_detector import OnnxDetector
 
-        detector = OnnxDetector(path, IMGSZ, CONF_THRESHOLD)
+        detector = OnnxDetector(path, IMGSZ, CONF_THRESHOLD, ENGINE_PATH or None)
         if detector.names != CLASS_NAMES:
             raise ValueError(f"모델 Class 가 서비스 기준과 다름: {detector.names}")
         detector.predict(np.zeros((2704, 4848, 3), np.uint8))   # 예열 (실제 촬영 크기)
-        self.model, self.runtime = detector, "onnx"
+        self.model, self.runtime = detector, "tensorrt" if ENGINE_PATH else "onnx"
 
     def load_ensemble(self, path):
         """여러 모델을 합친 검출기 로딩. 실패하면 단일 모델로 몰래 바꾸지 않고 503 으로 남긴다."""
@@ -154,7 +157,7 @@ class ModelState:
 
     def detect(self, img):
         """BGR 사진 → [(Class 번호, 신뢰도, 0~1 비율 [x1, y1, x2, y2])]. 신뢰도 높은 순"""
-        if self.runtime == "onnx":
+        if self.runtime in ("onnx", "tensorrt"):
             return [d for d in self.model.predict(img) if d[0] not in IGNORE_CLASSES]
         if self.runtime == "ensemble":
             h, w = img.shape[:2]

@@ -17,12 +17,28 @@ fail() {
   exit 1
 }
 
+# Jetson GPU 로 추론할 때 필요한 실행 옵션. 장비에 설치된 TensorRT · CUDA 를 읽기 전용으로 연결한다.
+GPU_OPTIONS=()
+set_gpu_options() {
+  local python=/usr/lib/python3.10/dist-packages/tensorrt cuda=/usr/local/cuda/targets/aarch64-linux/lib libs=/usr/lib/aarch64-linux-gnu name
+  GPU_OPTIONS=(--runtime nvidia -e NVIDIA_VISIBLE_DEVICES=all -e NVIDIA_DRIVER_CAPABILITIES=all
+    -e AI_ENGINE_PATH=/app/models/best.engine -e PYTHONPATH=/opt/gpu/python -e LD_LIBRARY_PATH=/opt/gpu/lib:/opt/gpu/cuda
+    -v "$python:/opt/gpu/python/tensorrt:ro" -v "$cuda:/opt/gpu/cuda:ro")
+  for name in libnvinfer.so.10 libnvinfer_plugin.so.10 libnvonnxparser.so.10; do
+    GPU_OPTIONS+=(-v "$(readlink -f "$libs/$name"):/opt/gpu/lib/$name:ro")
+  done
+  for name in "$python" "$cuda" "$libs/libnvinfer.so.10" "$libs/libnvinfer_plugin.so.10" "$libs/libnvonnxparser.so.10"; do
+    [ -e "$name" ] || fail "TensorRT 파일이 없습니다: $name (deploy/jetson.env 의 USE_GPU 를 0 으로 바꾸면 CPU 로 실행합니다)"
+  done
+}
+
 # 전달받은 이미지 태그와 형식 확인
 TAG="${1:?배포할 TAG를 입력하세요}"
 [[ "$TAG" =~ ^[0-9a-f]{40}-[0-9]+-[0-9]+$ ]] || fail "TAG 형식이 올바르지 않습니다: $TAG"
 
 # shellcheck source=/dev/null
 source "$(dirname "$0")/device.env"
+[ "${USE_GPU:-0}" = 1 ] && set_gpu_options
 
 # docker 그룹에 들어 있으면 그대로, 아니면 비밀번호 없는 sudo 로 실행한다
 if docker info >/dev/null 2>&1; then
@@ -94,6 +110,7 @@ if { [ -z "$OLD_ID" ] || dk stop "$OLD_ID"; } &&
     --log-opt max-size=5m \
     --log-opt max-file=2 \
     -p "$LISTEN:$PORT:8001" \
+    "${GPU_OPTIONS[@]}" \
     "$IMAGE:$TAG" &&
   python3 probe.py "$PORT"; then
   # 성공한 배포 버전 기록
