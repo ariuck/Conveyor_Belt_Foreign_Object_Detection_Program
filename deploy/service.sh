@@ -6,14 +6,14 @@
 #   update [버전]  GitHub 검사를 통과한 새 버전으로 교체 (기본 main). 실패하면 이전 버전으로 되돌린다
 #   start         지금 폴더의 버전으로 다시 만들어 실행
 #   status        컨테이너 · 메모리 · 디스크 · 꺼질 시각 확인
-#   keep [시간]    서버가 꺼질 시각을 지금부터 다시 잰다 (기본 2시간)
+#   keep [시간]    서버가 꺼질 시각을 지금부터 다시 잰다 (기본 4시간)
 #   backup        DB 백업 (최근 7개 보관)
 #   restore-test  방금 만든 백업을 임시 DB 에 되살려 원래 DB 와 비교
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-HOURS=2                          # 켜진 뒤 이만큼 지나면 EC2 를 끈다. 켜 둔 채 잊어 크레딧을 다 쓰는 일을 막는다
+HOURS=4                          # 켜진 뒤 이만큼 지나면 EC2 를 끈다. 켜 둔 채 잊어 크레딧을 다 쓰는 일을 막는다
 KEEP_BACKUPS=7
 BACKUPS="$HOME/kimchi-backups"
 CHECK_DB=kimchi_restore_check
