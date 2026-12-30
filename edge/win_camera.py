@@ -71,8 +71,10 @@ def load_sdk():
             if found:
                 sys.path.append(str(found[0].parent.parent))
                 break
-    import gxipy
-
+    try:
+        import gxipy
+    except KeyError as exc:    # SDK 가 설치하면서 만든 환경 변수를 이 터미널이 아직 모른다
+        raise RuntimeError(f"SDK 설정 {exc} 없음, 터미널 새로 열기 필요 (그래도 같으면 컴퓨터 다시 시작)") from exc
     return gxipy
 
 
