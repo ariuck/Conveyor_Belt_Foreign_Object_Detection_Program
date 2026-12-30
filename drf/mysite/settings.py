@@ -210,6 +210,7 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'   # 운영에서 collectstatic 이 화면 파일을 모으는 곳 (compose.ec2.yaml)
 
 
 # Email

@@ -1,0 +1,28 @@
+# EC2 의 입구. 화면 파일은 직접 주고 나머지는 Django 로 넘긴다.
+{
+	admin off
+}
+
+{$SITE_ADDRESS} {
+	encode
+
+	# 사진 1장은 20MB 까지다 (크기 안내는 Django 가 한다). 그보다 훨씬 큰 요청만 여기서 끊는다
+	request_body {
+		max_size 25MB
+	}
+
+	# 로그인 없이 열리는 운영 지표는 밖에서 보지 못하게 한다
+	@internal path /metrics /metrics/* /pipeline-metrics /pipeline-metrics/*
+	handle @internal {
+		respond 404
+	}
+
+	handle_path /static/* {
+		root * /srv/static
+		file_server
+	}
+
+	handle {
+		reverse_proxy django:8000
+	}
+}

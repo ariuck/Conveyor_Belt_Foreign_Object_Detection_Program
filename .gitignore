@@ -39,3 +39,6 @@ CLAUDE.local.md
 *.pem
 *.tar
 *.tar.gz
+
+# deploy/service.sh 가 적는 실행 중인 버전
+.release
