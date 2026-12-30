@@ -1,5 +1,6 @@
 """장비 프로그램 시험. 카메라 · 서버 · Raspberry Pi 없이 규칙만 확인한다. 실행: python -m unittest (edge 폴더)"""
 import contextlib
+import hashlib
 import http.client
 import io
 import json
@@ -265,6 +266,35 @@ class CameraTest(QuietTest):
             win_camera.DahengCamera(roi=[0, 0, 100, 100])
         device.close_device.assert_called_once()
         device.stream_on.assert_not_called()
+
+    def test_too_large_area_is_refused_before_inspection(self):
+        sdk, device = self.fake_sdk()
+        device.Width.value, device.Height.value = 5328, 4608
+        with patch.object(win_camera, "load_sdk", return_value=sdk):
+            with self.assertRaisesRegex(RuntimeError, "--roi"):
+                win_camera.DahengCamera(max_pixels=win_camera.MAX_PIXELS)
+            device.close_device.assert_called_once()
+            win_camera.DahengCamera(roi=[1216, 1536, 2944, 1728], max_pixels=win_camera.MAX_PIXELS)
+        device.stream_on.assert_called_once()
+
+    def test_trigger_is_turned_off_for_viewer(self):
+        sdk, device = self.fake_sdk()
+        with patch.object(win_camera, "load_sdk", return_value=sdk):
+            win_camera.DahengCamera().close()
+        self.assertEqual(device.TriggerMode.set.call_args.args, (0,))
+
+    def test_sent_photo_is_kept_with_its_job(self):
+        server, camera = MagicMock(), MagicMock(info={"sn": "A1"})
+        camera.shoot.return_value = b"jpeg"
+        server.send_photo.return_value = {"job_id": "job-1", "error_message": None}
+        with tempfile.TemporaryDirectory() as folder, patch.object(win_camera, "PHOTOS", Path(folder, "photos")):
+            handle(server, camera, "capture-1")
+            self.assertFalse(Path(folder, "photos").exists())
+            handle(server, camera, "capture-1", save=True)
+            kept = Path(folder, "photos", "job-1")
+            meta = json.loads((kept / "meta.json").read_text(encoding="utf-8"))
+            self.assertEqual((kept / "sent.jpg").read_bytes(), b"jpeg")
+        self.assertEqual((meta["job_id"], meta["sn"], meta["sha256"]), ("job-1", "A1", hashlib.sha256(b"jpeg").hexdigest()))
 
     def test_once_saves_photo_without_server(self):
         with tempfile.TemporaryDirectory() as folder:

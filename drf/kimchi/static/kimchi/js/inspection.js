@@ -324,7 +324,7 @@ async function pollJob(jobId, msg) {
   return null;
 }
 
-// 접수된 작업이 끝날 때까지 기다렸다가 결과를 보여 준다 (파일 검사 · 카메라 촬영 검사 공용)
+// 접수된 작업이 끝날 때까지 기다렸다가 결과를 보여 준다 (파일 검사 · 카메라 촬영 검사 공용). 결과가 나오면 true
 async function showJobResult(jobId, msg) {
   const job = await pollJob(jobId, msg);
   if (!job) {
@@ -335,7 +335,9 @@ async function showJobResult(jobId, msg) {
     const ev = await apiFetch(`/api/v1/events/${encodeURIComponent(job.event_id)}/`);
     renderEventDetail(ev);
     setResultMsg(msg, ev);
+    return true;
   }
+  return false;
 }
 
 /* 카메라 촬영: 요청(C-01) 뒤 카메라 PC 가 사진을 올려 작업 번호가 생길 때까지 상태(C-02)를 조회한다.
@@ -353,6 +355,61 @@ async function captureAndGetJobId(dev) {
   }
   if (!capture.job_id) throw new Error(`촬영 실패: ${capture.error_message || capture.status}`);
   return capture.job_id;
+}
+
+async function inspectWithCamera(dev, msg) {
+  const finished = await showJobResult(await captureAndGetJobId(dev), msg);
+  const evRes = await apiFetch("/api/v1/events/");
+  renderRecent(evRes.results || []);
+  return finished;
+}
+
+/* 자동 검사: 멈출 때까지 정한 간격으로 카메라 촬영 검사를 되풀이한다.
+ * 앞 검사가 끝나야 다음 사진을 찍는다. 검사가 간격보다 길면 끝나는 대로 찍는다.
+ * 촬영이나 검사에 실패하면 계속 실패하지 않게 멈추고 이유를 남긴다. */
+let autoRun = null;   // 자동 검사 중이면 { stopping }
+
+function updateAutoButton() {
+  const btn = document.getElementById("auto-run-btn");
+  btn.textContent = !autoRun ? "자동 검사 시작" : autoRun.stopping ? "멈추는 중..." : "자동 검사 중지";
+  btn.disabled = Boolean(autoRun && autoRun.stopping);
+  btn.classList.toggle("stop", Boolean(autoRun));
+  ["device-select", "auto-interval", "camera-run-btn", "inspection-file"].forEach((id) => {
+    document.getElementById(id).disabled = Boolean(autoRun);
+  });
+  updateRunButton();
+}
+
+function stopAutoRun() {
+  if (!autoRun) return;
+  autoRun.stopping = true;
+  updateAutoButton();
+}
+
+async function startAutoRun(dev, msg) {
+  const intervalMs = Number(document.getElementById("auto-interval").value) * 1000;
+  let count = 0;
+  let problem = "";
+  autoRun = { stopping: false };
+  updateAutoButton();
+  try {
+    while (!autoRun.stopping) {
+      const started = Date.now();
+      setMsg(msg, `자동 검사 ${count + 1}번째 촬영 중...`, "info");
+      if (!(await inspectWithCamera(dev, msg))) {
+        problem = msg.textContent;
+        break;
+      }
+      count += 1;
+      while (!autoRun.stopping && Date.now() - started < intervalMs) await sleep(200);
+    }
+  } catch (err) {
+    problem = err.message;
+  }
+  autoRun = null;
+  updateAutoButton();
+  if (problem) setMsg(msg, `자동 검사 멈춤, ${count}건 완료 · ${problem}`);
+  else setMsg(msg, `자동 검사 중지, ${count}건 완료`, true);
 }
 
 function updateDeviceStatusBar() {
@@ -375,7 +432,7 @@ function updateDeviceStatusBar() {
 function updateRunButton() {
   const picked = document.getElementById("inspection-file").files.length > 0;
   const run = document.getElementById("run-once-btn");
-  run.disabled = !picked;
+  run.disabled = !picked || Boolean(autoRun);
   run.title = picked ? "" : "검사할 사진 먼저 선택";
   run.classList.toggle("primary", picked);
   document.getElementById("camera-run-btn").classList.toggle("primary", !picked);
@@ -407,6 +464,7 @@ async function loadInitial() {
 document.addEventListener("DOMContentLoaded", () => {
   const msg = document.getElementById("inspection-message");
   const sel = document.getElementById("device-select");
+  const autoBtn = document.getElementById("auto-run-btn");
   sel.addEventListener("change", updateDeviceStatusBar);
 
   document.getElementById("inspection-file").addEventListener("change", (e) => {
@@ -436,6 +494,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("line-stop-btn").addEventListener("click", async (e) => {
     const btn = e.currentTarget;
     if (!sel.value) return;
+    stopAutoRun();
     btn.disabled = true;
     setMsg(msg, "");
     try {
@@ -498,17 +557,27 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
     btn.disabled = true;
+    autoBtn.disabled = true;
     renderEventDetail(null);   // 이전 검사 결과가 새로 찍은 사진의 결과로 보이지 않게 비운다
     setMsg(msg, "카메라 촬영 중...", "info");
     try {
-      await showJobResult(await captureAndGetJobId(dev), msg);
-      const evRes = await apiFetch("/api/v1/events/");
-      renderRecent(evRes.results || []);
+      await inspectWithCamera(dev, msg);
     } catch (err) {
       setMsg(msg, err.message);
     } finally {
       btn.disabled = false;
+      autoBtn.disabled = false;
     }
+  });
+
+  autoBtn.addEventListener("click", () => {
+    if (autoRun) {
+      stopAutoRun();
+      return;
+    }
+    const dev = devices.find((d) => String(d.id) === sel.value);
+    if (dev) startAutoRun(dev, msg);
+    else setMsg(msg, "검사할 라인 선택 필요");
   });
 
   async function submitNgAction(actionType, btn) {

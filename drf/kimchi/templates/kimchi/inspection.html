@@ -31,6 +31,18 @@
     </button>
     </div>
   </div>
+  <div class="field">
+    <label for="auto-interval">자동 촬영 간격</label>
+    <div class="row">
+    <select id="auto-interval">
+      <option value="3">3초</option>
+      <option value="5" selected>5초</option>
+      <option value="10">10초</option>
+      <option value="15">15초</option>
+    </select>
+    <button id="auto-run-btn" type="button" title="멈출 때까지 정한 간격으로 찍어 검사">자동 검사 시작</button>
+    </div>
+  </div>
 </div>
 <p id="inspection-message" class="msg" role="status" aria-live="polite"></p>
 
