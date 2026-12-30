@@ -144,7 +144,7 @@ group_3/
 │   ├── onnx_detector.py                 # Jetson 용 ONNX 추론 (AI_WEIGHT_PATH 가 .onnx 일 때)
 │   ├── image_validation.py, metrics.py, Dockerfile, requirements.txt (Jetson 은 requirements-onnx.txt), test_*.py
 │   └── models/best.pt                   # ai/subject8/models/final/final_best.pt 복사본 (Git 제외)
-├── edge/                                # 공장 버전 장비 프로그램: 카메라 PC 촬영(win_camera.py), Raspberry Pi 웹 신호등(signal_light.py) — docs/11
+├── edge/                                # 공장 버전 장비 프로그램: 카메라 PC 촬영(win_camera.py) · 한 번에 켜기(start_camera.py), Raspberry Pi 웹 신호등(signal_light.py) — docs/11
 ├── deploy/                              # 두 버전의 배포 파일. 어느 버전 것인지는 deploy/README.md
 ├── ci/                                  # 배포한 AI 서버의 추론 검사(probe.py)
 ├── .github/workflows/                   # 자동 검사: ci.yml(코드), ai-ci.yml(이미지), service-ci.yml(전체 서비스) — docs/12 3장
@@ -342,6 +342,7 @@ Insomnia 또는 Postman 에서 [`docs/api_collection/kimchi_api.postman_collecti
 | **공장 (Jetson)** | AI 서버를 Jetson 에 배포 | `bash deploy/send.sh <TAG> jetson`, 계속 자동으로 배포하려면 `bash deploy/watch.sh jetson` (자동은 실물 확인 전) | [docs/12 2-6](docs/12_서비스배포및운영보고서.md) |
 | | 공장 PC 를 Jetson 에 연결 | `.env` 에 `AI_SERVER_URL=http://<jetson-ip>:8001` 을 적고 `docker compose up -d django worker` | [docs/11 2-4](docs/11_EdgeAI및장비연동보고서.md) |
 | | 카메라 촬영 검사 (카메라 PC) | `python edge/win_camera.py --server http://127.0.0.1:8000 --device LINE1-CAM01 --user <카메라 계정>` | [docs/11 2-5](docs/11_EdgeAI및장비연동보고서.md) |
+| | 자동 검사 · 실시간 영상 한 번에 켜기 (카메라 PC) → `http://127.0.0.1:8080` | `edge/.env` 를 적고 `python edge/start_camera.py` | [docs/11 2-5](docs/11_EdgeAI및장비연동보고서.md) |
 | | 신호등 프로그램 보내기 (처음 · 코드가 바뀐 때) | `bash deploy/send_light.sh` | [docs/11 3-2](docs/11_EdgeAI및장비연동보고서.md) |
 | | 신호등 켜기 → `http://127.0.0.1:18080` | `bash deploy/run_light.sh` | [docs/11 3-2](docs/11_EdgeAI및장비연동보고서.md) |
 | 그 밖 | AI 서버만 EC2 에 배포 (실제 배포 전) | `bash deploy/watch.sh ec2` | [docs/12 2-6](docs/12_서비스배포및운영보고서.md) |
