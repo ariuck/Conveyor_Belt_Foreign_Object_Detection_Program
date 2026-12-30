@@ -392,6 +392,7 @@ async function startAutoRun(dev, msg) {
   let problem = "";
   autoRun = { stopping: false };
   updateAutoButton();
+  renderEventDetail(null);
   try {
     while (!autoRun.stopping) {
       const started = Date.now();
@@ -408,8 +409,12 @@ async function startAutoRun(dev, msg) {
   }
   autoRun = null;
   updateAutoButton();
-  if (problem) setMsg(msg, `자동 검사 멈춤, ${count}건 완료 · ${problem}`);
-  else setMsg(msg, `자동 검사 중지, ${count}건 완료`, true);
+  if (problem) {
+    renderEventDetail(null);   // 실패했을 때 앞 사진의 결과가 남아 있지 않게 비운다
+    setMsg(msg, `자동 검사 멈춤, ${count}건 완료 · ${problem}`);
+  } else {
+    setMsg(msg, `자동 검사 중지, ${count}건 완료`, true);
+  }
 }
 
 function updateDeviceStatusBar() {
