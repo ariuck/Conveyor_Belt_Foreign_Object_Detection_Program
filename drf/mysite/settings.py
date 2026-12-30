@@ -271,9 +271,10 @@ REST_FRAMEWORK = {
     ],
     'DEFAULT_PAGINATION_CLASS': 'kimchi.pagination.StandardPagination',
     'PAGE_SIZE': 20,
-    # 로그인(A-02) 시도 횟수 제한 — 같은 IP 에서 1분에 10번 (비밀번호 무작위 대입 방지). 테스트에서는 끈다
+    # 로그인(A-02) · 관리 화면 로그인 시도 횟수 제한 — 같은 IP 에서 각각 1분에 10번 (비밀번호 무작위 대입 방지). 테스트에서는 끈다
     'DEFAULT_THROTTLE_RATES': {
         'login': None if TESTING else os.environ.get('LOGIN_RATE', '10/min'),
+        'admin_login': None if TESTING else os.environ.get('LOGIN_RATE', '10/min'),
     },
 }
 
