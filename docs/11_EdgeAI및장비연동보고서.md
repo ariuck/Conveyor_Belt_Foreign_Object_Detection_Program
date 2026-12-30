@@ -158,9 +158,21 @@ Jetson 을 끄거나 주소가 바뀌면 검사가 실패합니다. `.env` 의 `
 
 **준비 (카메라 PC)**
 
-1. 다흥 Galaxy SDK 를 설치하고, SDK 에 들어 있는 `gxipy` 폴더를 `edge/win_camera.py` 옆에 둡니다.
+1. 다흥 Galaxy SDK 를 설치합니다. SDK 에 들어 있는 `gxipy` 는 프로그램이 설치 폴더에서 찾습니다.
 2. `pip install -r edge/requirements.txt`
 3. 카메라용 계정을 가입 · 승인하고 관리 화면에서 담당 장치를 지정합니다.
+
+**카메라만 먼저 확인**
+
+Galaxy Viewer 를 끄고 실행합니다. 서버와 계정 없이 카메라만 봅니다.
+
+```bash
+python edge/win_camera.py --list
+python edge/win_camera.py --once
+python edge/win_camera.py --once --roi 1216 1536 2944 1728
+```
+
+`--once` 는 한 장 찍어 `edge/photos` 에 저장합니다. `--roi` 는 촬영 영역(X, Y, 너비, 높이)이며 배추만 보이도록 현장에서 다시 정합니다. 비우면 Galaxy Viewer 에서 맞춘 값을 그대로 씁니다. 검사할 때도 같은 `--roi` 를 붙입니다.
 
 **실행**
 
