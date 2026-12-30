@@ -1,4 +1,5 @@
-# Jetson 배포용 AI 이미지 (ARM64) — PyTorch 를 빼고 ONNX Runtime 으로 CPU 추론한다.
+# Jetson 배포용 AI 이미지 (ARM64) — PyTorch 를 빼고 TensorRT(GPU)로 추론한다. TensorRT 가 없는 곳에서는 ONNX Runtime(CPU)으로 돈다.
+# TensorRT 와 CUDA 는 이미지에 넣지 않고 Jetson 에 설치된 것을 실행할 때 연결한다 (deploy/update.sh).
 # Jetson microSD 의 남은 공간이 2~4GB 라 PyTorch 가 든 이미지(deploy/Dockerfile.ai)는 올리기 어렵다.
 # 빌드 (저장소 루트): docker build --platform linux/arm64 -f deploy/Dockerfile.jetson -t kimchi-ai-jetson:test .
 
@@ -16,18 +17,21 @@ RUN grep -E '^torch(vision)?==' requirements.txt > torch.txt \
 COPY deploy/export_onnx.py ai/subject8/models/final/service_single.pt ./
 RUN python export_onnx.py service_single.pt best.onnx
 
-# 2단계: 추론에 필요한 것만 담는다.
-FROM python:3.14-slim
+# 2단계: 추론에 필요한 것만 담는다. Jetson 의 TensorRT 가 Python 3.10 용이라 3.10 을 쓴다.
+FROM python:3.10-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     AI_WEIGHT_PATH=/app/models/best.onnx
 WORKDIR /app
 # 버전은 ai-server/requirements.txt 한 곳에서만 관리한다.
 # PyTorch · Ultralytics · 시험 도구를 빼고, OpenCV 는 화면 기능이 없는 판으로 바꾼다.
+# numpy 와 onnxruntime 은 Python 3.10 을 지원하는 마지막 버전으로 바꾼다.
 COPY ai-server/requirements.txt ai-server/requirements-onnx.txt ./
-RUN sed -E '/^(torch|torchvision|ultralytics|httpx)[=>]/d; s/^opencv-python==/opencv-python-headless==/' requirements.txt > jetson.txt \
-    && pip install --no-cache-dir -r jetson.txt -r requirements-onnx.txt
-COPY ai-server/main.py ai-server/onnx_detector.py ai-server/image_validation.py ai-server/metrics.py ./
+RUN sed -E '/^(torch|torchvision|ultralytics|httpx)[=>]/d; s/^opencv-python==/opencv-python-headless==/; s/^numpy==.*/numpy==2.2.6/; s/^onnxruntime==.*/onnxruntime==1.23.2/' requirements.txt requirements-onnx.txt > jetson.txt \
+    && pip install --no-cache-dir -r jetson.txt
+COPY ai-server/main.py ai-server/onnx_detector.py ai-server/image_validation.py ai-server/metrics.py ai-server/trt_session.py ./
 COPY --from=export /export/best.onnx ./models/best.onnx
+# Jetson GPU 용 모델 파일. AI_ENGINE_PATH 를 줄 때만 쓴다 (deploy/make_engine.sh)
+COPY ai/subject8/models/final/service_single_jetson.engine ./models/best.engine
 EXPOSE 8001
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8001"]

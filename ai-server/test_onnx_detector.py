@@ -78,6 +78,39 @@ class OnnxDetectorTest(unittest.TestCase):
         [(_, _, box)] = OnnxDetector("x.onnx", 2240, 0.25).predict(np.zeros((900, 1600, 3), np.uint8))
         self.assertEqual(box[0], 0.0)
 
+    def test_gpu_is_used_only_for_supported_size(self):
+        used = []
+
+        class FakeGpu(FakeSession):
+            def __init__(self, path):
+                super().__init__(path, None)
+
+            def accepts(self, shape):
+                return shape[2] <= 1600
+
+            def run(self, outputs, inputs):
+                used.append(inputs["images"].shape)
+                return super().run(outputs, inputs)
+
+        FakeSession.candidates = [(1120, 640, 224, 126, 3, 0.9)]
+        with patch.dict("sys.modules", {"trt_session": SimpleNamespace(TrtSession=FakeGpu)}):
+            detector = OnnxDetector("x.onnx", 2240, 0.25, "x.engine")
+        used.clear()
+        for size in ((900, 1600, 3), (640, 640, 3)):   # 두 번째는 입력이 2240x2240 이라 CPU 로 처리한다
+            self.assertEqual(len(detector.predict(np.zeros(size, np.uint8))), 1)
+        self.assertEqual(used, [(1, 3, 1280, 2240)])
+
+    def test_engine_of_other_model_is_refused(self):
+        class OtherModel(FakeSession):
+            def __init__(self, path):
+                super().__init__(path, None)
+
+            def run(self, outputs, inputs):
+                return [super().run(outputs, inputs)[0] + 0.2]
+
+        with patch.dict("sys.modules", {"trt_session": SimpleNamespace(TrtSession=OtherModel)}), self.assertRaises(ValueError):
+            OnnxDetector("x.onnx", 2240, 0.25, "x.engine")
+
     def load_server(self):
         state = main.ModelState()
         with tempfile.TemporaryDirectory() as folder:
