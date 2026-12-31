@@ -15,7 +15,7 @@
 | 사용자 | `User` | `accounts_user` | 사용자 1명당 1줄 | 작업자·관리자 계정, 가입 승인 상태(`PENDING`/`APPROVED`/`REJECTED`) |
 | 기준 정보 | `Device` | `inspections_device` | 라인 카메라 1대당 1줄 | 라인 이름, 운전 중(`is_running`)·사용 여부(`is_active`), 최근 접속 시각 |
 | 기준 정보 | `UserLine` | `inspections_userline` | 작업자–담당 라인 연결 1건당 1줄 | `User`–`Device` N:M 연결, 작업자 권한 범위 |
-| 기준 정보 | `AIModel` | `inspections_aimodel` | AI 모델 버전 1개당 1줄 | YOLO 모델 키·버전, 활성 버전 1개 |
+| 기준 정보 | `AIModel` | `inspections_aimodel` | AI 모델 버전 1개당 1줄 | YOLO 모델 키·버전, 사용 버전 1개 |
 | 기준 정보 | `DecisionRule` | `inspections_decisionrule` | 판정 기준 버전 1개당 1줄 | `ng_threshold`(0.50)·`review_threshold`(0.25), 활성 규칙 1개 |
 | 기준 정보 | `DetectionClass` | `inspections_detectionclass` | 검출 클래스(`0~6`) 1개당 1줄 | 3NF 클래스 마스터 (`is_defect`, `is_enabled`) |
 | 검사 기록 | `InspectionJob` | `inspections_inspectionjob` | 검사 작업 1회당 1줄 | 작업 상태(`PENDING`/`RUNNING`/`SUCCESS`/`FAILED`), 입력 이미지(`input_ref`), 재시도 원본(`retry_of`), 처리시간 |
