@@ -123,6 +123,7 @@ group_3/
 ├── compose.yaml                         # postgres · redis · ai-server · django · worker · beat (6개 컨테이너)
 ├── compose.override.yaml                # prometheus · grafana 추가 (자동 병합, 총 8개)
 ├── compose.gpu.yaml                     # (선택) AI 서버를 NVIDIA GPU 로 실행
+├── compose.edge.yaml                    # (선택) Jetson 이 없을 때 PC 에서 Jetson 과 같은 모델로 실행
 ├── compose.ec2.yaml                     # 서버 버전(EC2) 운영용 (Gunicorn · Caddy, deploy/service.sh 가 사용) — docs/12 2-5
 ├── .env.example                         # Docker 환경변수 예시 (.env 는 Git 제외)
 ├── docs/                                # 설계 · 명세 · 검증 · 보고서 (안내: docs/README.md)
@@ -280,6 +281,7 @@ docker compose -f compose.yaml exec django python manage.py createsuperuser  # �
 ```
 - **접속 주소**: Django `http://127.0.0.1:8000/login/` · FastAPI 상태 `http://127.0.0.1:8001/health`
 - **GPU 추론 (NVIDIA GPU 가 있을 때, 약 10배 빠름)**: `.env` 에 `COMPOSE_FILE=compose.yaml:compose.override.yaml:compose.gpu.yaml` 을 넣으면 `docker compose up -d` 만으로 AI 서버가 GPU 로 켜집니다 (Windows 터미널에서 실행하면 `:` 대신 `;`). 확인: `docker compose exec ai-server python -c "import torch; print(torch.cuda.is_available())"` 가 `True`. `-f` 로 파일을 직접 지정하면 이 설정은 무시됩니다.
+- **Jetson 없이 같은 모델로 시험**: `.env` 에 `COMPOSE_FILE=compose.yaml:compose.override.yaml:compose.edge.yaml` 을 넣고 `AI_SERVER_URL` 을 비우면, PC 가 Jetson 과 같은 코드 · 같은 모델(`exp268`)로 추론합니다. PC 에서는 CPU 로 돕니다.
 - **데이터 보존**: DB(`postgres_data`), 업로드 이미지(`media_data`, `django`·`worker` 공용), Lakehouse(`lakehouse_data`)는 영속 볼륨에 저장됩니다. `docker compose down`은 데이터를 유지하며, 볼륨까지 삭제하려면 `docker compose down -v`를 사용합니다.
 - **대시보드 자동 갱신**: `beat` 가 30초마다 확인해 바뀐 검사 결과가 있으면 Data Mart 를 다시 집계하고, 열려 있는 대시보드는 10초 안에 새 숫자로 바뀝니다. 간격은 `.env` 의 `MART_REFRESH_SECONDS` 로 바꾸고, `0` 이면 끕니다.
 - **업무용 DB 계정**: PostgreSQL 최초 기동 시 `drf/scripts/docker_init_postgres.sh`가 비-슈퍼유저 계정(`POSTGRES_USER`)을 자동 생성합니다.
