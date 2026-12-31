@@ -103,12 +103,12 @@
   <text x="740" y="844" text-anchor="middle" font-size="13" fill="#333333">Data Mart 생성</text>
 
   <!-- 8. 관리 화면 (SCR-07) -->
-  <text x="1030" y="718" font-size="13" font-weight="600" fill="#555555">SCR-07 관리 화면 (/admin/)</text>
+  <text x="1030" y="718" font-size="13" font-weight="600" fill="#555555">SCR-07 사용자 · 관리</text>
   <rect x="1030" y="728" width="320" height="170" fill="#FFFFFF" stroke="#CCCCCC" stroke-width="1"/>
   <rect x="1100" y="774" width="180" height="34" fill="#F3F4F6" stroke="#9CA3AF"/>
-  <text x="1190" y="796" text-anchor="middle" font-size="13" fill="#333333">가입 승인 / 반려</text>
+  <text x="1190" y="796" text-anchor="middle" font-size="13" fill="#333333">/users/ 승인 · 라인 · 삭제</text>
   <rect x="1100" y="822" width="180" height="34" fill="#F3F4F6" stroke="#9CA3AF"/>
-  <text x="1190" y="844" text-anchor="middle" font-size="13" fill="#333333">라인 · 모델 · 기준 관리</text>
+  <text x="1190" y="844" text-anchor="middle" font-size="13" fill="#333333">/admin/ 장치 · 모델 · 기준</text>
 
   <!-- ==================== PROTOTYPE ARROWS (ZERO OVERLAP) ==================== -->
   <!-- 1. 로그인 [회원가입] -> 회원가입 -->

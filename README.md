@@ -31,11 +31,13 @@
 
 ## 두 가지 버전
 
-같은 코드를 쓰는 곳에 맞춰 두 가지로 설치합니다. **서버 버전**은 AWS EC2 한 대에 모두 올려 인터넷으로 보는 방식이고, **공장 버전**은 공장 안 장비가 사진을 찍고 Jetson 이 추론하는 방식입니다.
+같은 코드를 쓰는 곳에 맞춰 두 가지로 설치합니다. **서버 버전**은 AWS EC2 한 대에 모두 올려 인터넷으로 보는 방식이고, **공장 버전**은 공장 안에서 Jetson 이 추론하는 방식입니다. 카메라는 두 버전에 모두 연결할 수 있습니다.
 
 ```mermaid
 flowchart LR
     U1["브라우저<br/>사진 올리기"] --> E1
+    C1["카메라 PC<br/>촬영"] -->|"HTTPS"| E1
+    E1 --> L1["Raspberry Pi<br/>신호등"]
     subgraph SV["서버 버전 · AWS EC2 한 대"]
         E1["화면 · 판정 · DB"] --> A1["AI 추론<br/>PyTorch"]
     end
@@ -48,13 +50,14 @@ flowchart LR
 | 구분 | 서버 버전 (EC2) | 공장 버전 (Jetson) |
 | --- | --- | --- |
 | 쓰는 때 | 여러 사람이 인터넷으로 접속해 볼 때 | 라인 옆에서 찍고 바로 판정할 때 (공장 안 네트워크만 사용) |
-| 사진 | 화면에서 파일 올리기 | 카메라 PC 촬영 (파일 올리기도 가능) |
-| 화면 · 판정 · DB | EC2 (`compose.yaml` + `compose.ec2.yaml`) | 공장 PC (`compose.yaml` + `compose.override.yaml`, 모니터링 포함) |
+| 사진 | 카메라 PC 촬영 (인터넷 · HTTPS) · 파일 올리기 | 카메라 PC 촬영 (공장 안 네트워크) · 파일 올리기 |
+| 화면 · 판정 · DB | EC2 (`compose.yaml` + `compose.ec2.yaml`) | 공장 PC (`compose.yaml` + `compose.override.yaml`) |
 | AI 추론 | 같은 EC2 의 `ai-server` | Jetson 의 `ai-server` (`.env` 의 `AI_SERVER_URL` 로 연결) |
-| 결과 표시 | 웹 화면 | 웹 화면 · Raspberry Pi 신호등 |
+| 결과 표시 | 웹 화면 · Raspberry Pi 신호등 (인터넷 · HTTPS) | 웹 화면 · Raspberry Pi 신호등 |
+| 모니터링 (Grafana) | 같은 EC2 에서 함께 실행 (SSH 로 연결해서 봄) | 공장 PC 에서 함께 실행 |
 | 설치 방법 | [docs/12 2-5](docs/12_서비스배포및운영보고서.md) | [docs/11](docs/11_EdgeAI및장비연동보고서.md) |
-| 확인한 것 | ✅ 실제 EC2 에서 설치 · 검사 · 새 버전 교체 | ✅ 실물 Jetson(TensorRT GPU) · Raspberry Pi 연동, 다흥 카메라 인쇄 사진 10장 검사, 대시보드 자동 반영(`71 → 72건`) |
-| 남은 것 | ⏳ 자동 종료 · 껐다 켠 뒤 복구 | ⏳ 실제 배추 · 움직이는 컨베이어. 공장 PC 의 웹은 아직 그 PC 에서만 열리는 시연용 설정 |
+| 확인한 것 | ✅ 실제 EC2 에서 설치 · 검사 · 새 버전 교체 · 자동 종료 · 껐다 켠 뒤 복구 | ✅ 실물 Jetson(TensorRT GPU) · Raspberry Pi 연동, 다흥 카메라 인쇄 사진 10장 검사, 대시보드 자동 반영(`71 → 72건`) |
+| 남은 것 | ⏳ 실제 EC2 에서 카메라 촬영 검사 · 신호등 · 모니터링 (PC 에서 같은 구성으로 확인) | ⏳ 실제 배추 · 움직이는 컨베이어. 공장 PC 의 웹은 아직 그 PC 에서만 열리는 시연용 설정 |
 
 - **같은 것:** 화면, API, 판정 기준, DB 구조, 모델(`exp268`). 그래서 브랜치를 나누지 않고 `main` 하나로 관리합니다.
 - **다른 것:** 컨테이너 설정과 AI 이미지뿐입니다. 어떤 파일이 어느 버전 것인지는 [deploy/README.md](deploy/README.md) 에 있습니다.
@@ -70,10 +73,10 @@ flowchart LR
 
 ## 2. 주요 기능
 
-- **회원가입 · 로그인 · 권한 관리 (`F-001`, `F-002`)**: 가입 신청 시 승인 대기(`PENDING`) 저장, 관리자 승인 후 로그인 → JWT(Access · Refresh) 발급, 작업자/관리자 접근 제어
+- **회원가입 · 로그인 · 권한 관리 (`F-001`, `F-002`)**: 가입 신청 시 승인 대기(`PENDING`) 저장, 관리자가 `/users/` 화면에서 승인(담당 라인도 함께 지정)하면 로그인 → JWT(Access · Refresh) 발급, 작업자/관리자 접근 제어
 - **배추 이물 검사 및 NG 조치 (`F-003`)**: 담당 라인 시작·정지, 단건 검사 실행, 카메라 촬영 검사, BBox 시각화, NG 판정 건 `[제거]`/`[재투입]` 조치 기록, Raspberry Pi 웹 신호등으로 최근 판정 표시 (정상 녹색 · 판정보류 황색 · 불량 적색)
 - **검사 이력 · 교대 인수인계 (`F-004`)**: 날짜·교대·라인·판정 필터 조회, 상세 BBox·판정 근거 확인, 교대별 인수인계 보고서·메모 작성 및 관리자 확인
-- **관리자 통계 · 판정 검토 · 관리 (`F-005`)**: Data Mart 갱신, 품질 대시보드(불량률 · 확인할 일 · 교대 · 날짜 · 이물 · 장치 차트), 판정보류(`UNKNOWN`) 최종 확정 및 실패(`FAILED`) 작업 재시도, Django Admin 마스터 관리
+- **관리자 통계 · 판정 검토 · 관리 (`F-005`)**: Data Mart 갱신, 품질 대시보드(불량률 · 확인할 일 · 교대 · 날짜 · 이물 · 장치 차트), 판정보류(`UNKNOWN`) 최종 확정 및 실패(`FAILED`) 작업 재시도, 사용자 관리(가입 승인 · 담당 라인 · 계정 삭제), Django Admin 마스터 관리
 
 ---
 
@@ -110,7 +113,7 @@ flowchart LR
     LH -->|"D-01 ~ D-08"| UI
 ```
 
-두 버전을 합친 그림입니다. 카메라 PC · Raspberry Pi · Jetson 은 공장 버전에서만 씁니다. AI 추론은 기본으로 같은 컴퓨터의 `ai-server` 가 하고, `.env` 의 `AI_SERVER_URL` 을 Jetson 주소로 바꾸면 Jetson 이 대신합니다.
+두 버전을 합친 그림입니다. 카메라 PC 와 Raspberry Pi 는 두 버전에서 모두 쓰고, Jetson 은 공장 버전에서만 씁니다. AI 추론은 기본으로 같은 컴퓨터의 `ai-server` 가 하고, `.env` 의 `AI_SERVER_URL` 을 Jetson 주소로 바꾸면 Jetson 이 대신합니다.
 
 ---
 
@@ -122,6 +125,7 @@ group_3/
 ├── compose.yaml                         # postgres · redis · ai-server · django · worker · beat (6개 컨테이너)
 ├── compose.override.yaml                # prometheus · grafana 추가 (자동 병합, 총 8개)
 ├── compose.gpu.yaml                     # (선택) AI 서버를 NVIDIA GPU 로 실행
+├── compose.edge.yaml                    # (선택) Jetson 이 없을 때 PC 에서 Jetson 과 같은 모델로 실행
 ├── compose.ec2.yaml                     # 서버 버전(EC2) 운영용 (Gunicorn · Caddy, deploy/service.sh 가 사용) — docs/12 2-5
 ├── .env.example                         # Docker 환경변수 예시 (.env 는 Git 제외)
 ├── docs/                                # 설계 · 명세 · 검증 · 보고서 (안내: docs/README.md)
@@ -145,7 +149,7 @@ group_3/
 │   ├── trt_session.py                   # Jetson GPU TensorRT 실행기 (없으면 ONNX Runtime CPU 자동 폴백)
 │   ├── image_validation.py, metrics.py, Dockerfile, requirements.txt (Jetson 은 requirements-onnx.txt), test_*.py
 │   └── models/best.pt                   # ai/subject8/models/final/final_best.pt 복사본 (Git 제외)
-├── edge/                                # 공장 버전 장비 프로그램: 카메라 PC 촬영(win_camera.py) · 한 번에 켜기(start_camera.py), Raspberry Pi 웹 신호등(signal_light.py) — docs/11
+├── edge/                                # 장비 프로그램: 카메라 PC 촬영(win_camera.py) · 한 번에 켜기(start_camera.py)는 두 버전 공용, Raspberry Pi 웹 신호등(signal_light.py) — docs/11
 ├── deploy/                              # 두 버전의 배포 파일. 어느 버전 것인지는 deploy/README.md
 ├── ci/                                  # 배포한 AI 서버의 추론 검사(probe.py)
 ├── .github/workflows/                   # 자동 검사: ci.yml(코드), ai-ci.yml(이미지), service-ci.yml(전체 서비스) — docs/12 3장
@@ -230,7 +234,7 @@ uvicorn main:app --host 127.0.0.1 --port 8001
 cd ai-server && AI_ENSEMBLE_CONFIG=../ai/subject8/configs/best_model_v11_2.yaml uvicorn main:app --host 127.0.0.1 --port 8001
 ```
 - 사진 한 장 약 2초(RTX 3060), 동시 4장이면 마지막 사진이 약 8초(한 장씩 처리하므로 계산한 값)다 (Django 제한 10초 안). `/health` 의 `model_version` 이 `ens_v11_2` 이면 켜진 것이다.
-- 결과에 모델 이름이 남으려면 DB 에 모델이 등록돼 있어야 한다. `migrate` 가 `exp050` · `exp268` · `ens_v8` · `ens_soup3` · `ens_v11_2` (5개)를 등록한다. 관리자 화면(`/admin/kimchi/aimodel/`)에서 쓰는 모델을 사용 버전으로 전환하면 "활성 모델과 다름" 경고가 사라진다.
+- 결과에 모델 이름이 남으려면 DB 에 모델이 등록돼 있어야 한다. `migrate` 가 `exp050` · `exp268` · `ens_v8` · `ens_soup3` · `ens_v11_2` (5개)를 등록한다. 관리 화면(`/admin/kimchi/aimodel/`)에서 쓰는 모델을 사용 버전으로 전환하면 "활성 모델과 다름" 경고가 사라진다.
 - 라인 판정에는 이 모델 대신 `ens_soup3` 를 쓴다: `AI_ENSEMBLE_CONFIG=../ai/subject8/configs/service_soup3.yaml` (사진 한 장 0.23초). Docker Compose 는 CPU 면 `exp050`, GPU 설정(`compose.gpu.yaml`)을 켜면 `ens_soup3`, Jetson · EC2 이미지는 `exp268` 을 쓴다. 고른 이유는 [docs/15](docs/15_이물검출성능정리.md).
 
 ### ② Django 운영 웹·API 서버 실행 (`drf/` — 포트 `8000`)
@@ -241,7 +245,7 @@ python -m venv .venv
 pip install -r requirements.txt
 
 python manage.py migrate          # PostgreSQL 에 운영 DB 11개 테이블 + v1.1 기준 데이터 시드
-python manage.py createsuperuser  # 관리자 계정 (작업자는 /signup/ 가입 → 관리자 승인)
+python manage.py createsuperuser  # 관리자 계정 (작업자는 /signup/ 가입 → 관리자가 /users/ 에서 승인 · 담당 라인 지정)
 python manage.py seed_demo        # (선택) 시연용 데모 데이터 적재
 python manage.py refresh_marts    # (선택) Bronze → Silver → Gold Data Mart 생성
 python manage.py test kimchi      # 전체 Django 테스트 (Celery는 테스트에서 즉시 실행, Redis 불필요)
@@ -258,6 +262,7 @@ celery -A mysite worker -l info -c 4   # 동시 처리 4개 — 동시 검사가
 ```
 - **Worker 가 꺼져 있으면** 검사는 `PENDING`(화면: 검사 대기 중)으로 남았다가 Worker 를 켜면 처리된다. **Redis 가 꺼져 있으면** 검사 접수가 `503` 으로 거절되고 Job 은 `FAILED(QUEUE_ERROR)`.
 - 같은 검사는 `job_id` 로 Django · Worker · FastAPI 세 터미널 로그를 이어 볼 수 있다 (`event=job.created` → `task.start` → `fastapi.request` → `predict.done` → `db.save.done` → `task.done`).
+- **대시보드 자동 갱신**은 새 터미널에서 `celery -A mysite beat -l info -s /tmp/celerybeat-schedule` 를 함께 켜야 동작한다. 켜지 않으면 대시보드의 [데이터 갱신] 버튼으로 집계한다.
 - `INSPECTION_ASYNC=0` 으로 Django 를 띄우면 동기 처리(요청 안에서 추론 후 `201`)로 동작한다 — 시간 비교용.
 
 - 운영 DB 는 PostgreSQL 입니다 (⓪). `drf/.env` 가 없으면 SQLite3 로 동작하니, 실행 전 위 연결 확인 명령으로 `postgresql` 인지 확인합니다.
@@ -289,6 +294,7 @@ docker compose -f compose.yaml exec django python manage.py createsuperuser  # �
 ```
 - **접속 주소**: Django `http://127.0.0.1:8000/login/` · FastAPI 상태 `http://127.0.0.1:8001/health`
 - **GPU 추론 (NVIDIA GPU 가 있을 때, 약 10배 빠름)**: `.env` 에 `COMPOSE_FILE=compose.yaml:compose.override.yaml:compose.gpu.yaml` 을 넣으면 `docker compose up -d` 만으로 AI 서버가 GPU 로 켜집니다 (Windows 터미널에서 실행하면 `:` 대신 `;`). 확인: `docker compose exec ai-server python -c "import torch; print(torch.cuda.is_available())"` 가 `True`. `-f` 로 파일을 직접 지정하면 이 설정은 무시됩니다.
+- **Jetson 없이 같은 모델로 시험**: `.env` 에 `COMPOSE_FILE=compose.yaml:compose.override.yaml:compose.edge.yaml` 을 넣고 `AI_SERVER_URL` 을 비우면, PC 가 Jetson 과 같은 코드 · 같은 모델(`exp268`)로 추론합니다. PC 에서는 CPU 로 돕니다.
 - **데이터 보존**: DB(`postgres_data`), 업로드 이미지(`media_data`, `django`·`worker` 공용), Lakehouse(`lakehouse_data`)는 영속 볼륨에 저장됩니다. `docker compose down`은 데이터를 유지하며, 볼륨까지 삭제하려면 `docker compose down -v`를 사용합니다.
 - **대시보드 자동 갱신**: `beat` 가 30초마다 확인해 바뀐 검사 결과가 있으면 Data Mart 를 다시 집계하고, 열려 있는 대시보드는 10초 안에 새 숫자로 바뀝니다. 간격은 `.env` 의 `MART_REFRESH_SECONDS` 로 바꾸고, `0` 이면 끕니다.
 - **업무용 DB 계정**: PostgreSQL 최초 기동 시 `drf/scripts/docker_init_postgres.sh`가 비-슈퍼유저 계정(`POSTGRES_USER`)을 자동 생성합니다.
@@ -350,6 +356,9 @@ Insomnia 또는 Postman 에서 [`docs/api_collection/kimchi_api.postman_collecti
 | --- | --- | --- | --- |
 | **서버 (EC2)** | 전체 서비스 설치 | EC2 에서 `bash deploy/service.sh setup` | [docs/12 2-5](docs/12_서비스배포및운영보고서.md) |
 | | 새 버전으로 교체 | EC2 에서 `bash deploy/service.sh update` | [docs/12 2-5](docs/12_서비스배포및운영보고서.md) |
+| | 카메라 연결 (카메라 PC) | `edge/.env` 의 `SERVER` 에 `https://` 주소를 적고 `python edge/start_camera.py` | [docs/11 2-5](docs/11_EdgeAI및장비연동보고서.md) |
+| | 신호등 켜기 → `http://127.0.0.1:18080` | `SERVER=https://주소 bash deploy/run_light.sh` | [docs/11 3-2](docs/11_EdgeAI및장비연동보고서.md) |
+| | 모니터링 보기 → `http://127.0.0.1:13000` | PC 에서 SSH 로 연결 | [docs/12 2-5](docs/12_서비스배포및운영보고서.md) |
 | **공장 (Jetson)** | AI 서버를 Jetson 에 배포 | `bash deploy/send.sh <TAG> jetson`, 계속 자동으로 배포하려면 `bash deploy/watch.sh jetson` (자동은 실물 확인 전) | [docs/12 2-6](docs/12_서비스배포및운영보고서.md) |
 | | 공장 PC 를 Jetson 에 연결 | `.env` 에 `AI_SERVER_URL=http://<jetson-ip>:8001` 을 적고 `docker compose up -d django worker` | [docs/11 2-4](docs/11_EdgeAI및장비연동보고서.md) |
 | | 카메라 촬영 검사 (카메라 PC) | `python edge/win_camera.py --server http://127.0.0.1:8000 --device LINE1-CAM01 --user <카메라 계정>` | [docs/11 2-5](docs/11_EdgeAI및장비연동보고서.md) |

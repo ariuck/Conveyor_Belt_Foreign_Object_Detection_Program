@@ -6,6 +6,7 @@
 실행 (Raspberry Pi, 추가 설치 없음)
   python3 signal_light.py --device LINE1-CAM01 --user 계정이름
   비밀번호는 실행하면 물어본다 (환경변수 KIMCHI_PASSWORD 가 있으면 그 값을 쓴다).
+  서버 버전(EC2)에 연결할 때는 --server 에 https:// 주소를 적는다.
   화면은 http://127.0.0.1:8080 이다. PC 에서 보는 방법은 docs/11 3장에 있다.
 """
 
@@ -91,7 +92,7 @@ def watch(server, light, line, device):
                 wait = LOGIN_RETRY_SECONDS
         except (OSError, HTTPException) as exc:
             print(f"연결 오류: {exc}", flush=True)
-            light.on_error("Django 연결 실패, SSH 연결과 서버 확인 필요")
+            light.on_error("Django 연결 실패, 네트워크(SSH · 인터넷)와 서버 확인 필요")
         except (ValueError, KeyError, TypeError) as exc:
             light.on_error(f"응답 형식 오류: {type(exc).__name__}")
         line.update(light.read())      # 화면을 아무도 보지 않아도 불량이 나오면 멈춘다
@@ -138,7 +139,7 @@ class Screen(BaseHTTPRequestHandler):
 
 def main():
     parser = argparse.ArgumentParser(description="최근 검사 결과를 신호등으로 보여 준다")
-    parser.add_argument("--server", default="http://127.0.0.1:18000", help="Django 주소 (SSH 로 연결한 PC)")
+    parser.add_argument("--server", default="http://127.0.0.1:18000", help="Django 주소 (기본: SSH 로 연결한 PC, EC2 는 https://주소)")
     parser.add_argument("--device", required=True, help="장치 이름 (예: LINE1-CAM01)")
     parser.add_argument("--user", required=True, help="신호등용 계정")
     parser.add_argument("--port", type=int, default=8080, help="신호등 화면 포트")

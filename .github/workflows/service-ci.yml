@@ -11,8 +11,10 @@ on:
       - 'ci/**'
       - 'compose.yaml'
       - 'compose.ec2.yaml'
+      - 'compose.override.yaml'
       - 'deploy/**'
       - 'drf/**'
+      - 'monitoring/**'
       - '.github/workflows/service-ci.yml'
   # 경로는 위 목록과 똑같이 적는다
   pull_request:
@@ -22,8 +24,10 @@ on:
       - 'ci/**'
       - 'compose.yaml'
       - 'compose.ec2.yaml'
+      - 'compose.override.yaml'
       - 'deploy/**'
       - 'drf/**'
+      - 'monitoring/**'
       - '.github/workflows/service-ci.yml'
 
 permissions:
@@ -52,6 +56,7 @@ jobs:
             ci
             deploy
             drf
+            monitoring
             scripts
       - name: 이미지 생성 · 실행 · 추론과 화면 확인
         run: bash deploy/service.sh start
@@ -64,6 +69,14 @@ jobs:
             --username "$DJANGO_SUPERUSER_USERNAME" --password "$DJANGO_SUPERUSER_PASSWORD" | tee result.txt
           # 스크립트는 검사가 끝나기만 하면 0 으로 끝나므로 성공 건수를 직접 본다
           grep -q '성공 1 ' result.txt
+      - name: 모니터링 확인
+        run: |
+          curl -fsS http://127.0.0.1:3000/api/health
+          # 수집 대상 5개가 모두 켜져 있고, 위에서 한 검사가 Worker 지표에 잡혔는지 본다
+          ask() { curl -fsSG http://127.0.0.1:9090/api/v1/query --data-urlencode "query=$1" | python3 -c 'import json, sys; print(int(float(json.load(sys.stdin)["data"]["result"][0]["value"][1])))'; }
+          sleep 15
+          [ "$(ask 'sum(up)')" = 5 ]
+          [ "$(ask 'sum(lab_worker_jobs_finished_total{outcome="success"})')" -ge 1 ]
       - name: DB 백업과 복원 확인
         run: bash deploy/service.sh restore-test
       - name: 실패 시 로그 출력

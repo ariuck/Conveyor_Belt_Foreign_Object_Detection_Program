@@ -1,15 +1,34 @@
 """장비 프로그램(카메라 · 신호등)이 Django API 를 부를 때 함께 쓰는 코드. Python 표준 라이브러리만 쓴다."""
 
 import getpass
+import ipaddress
 import json
 import os
 import urllib.error
 import urllib.request
+from urllib.parse import urlsplit
 
 
 def read_password():
     """장비 계정 비밀번호. 파일이나 명령줄에 남지 않게 환경변수 또는 직접 입력으로만 받는다."""
     return os.environ.get("KIMCHI_PASSWORD") or getpass.getpass("비밀번호: ")
+
+
+def is_inside(host):
+    """이 PC 나 공장 안 네트워크의 주소인지. 점이 없는 이름은 인터넷에서 쓸 수 없다."""
+    try:
+        return ipaddress.ip_address(host).is_private
+    except ValueError:
+        return "." not in host
+
+
+def check_address(base):
+    """비밀번호를 보내기 전에 주소를 확인한다. 인터넷에서는 http 로 보낸 비밀번호가 그대로 보인다."""
+    parts = urlsplit(base)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise ConnectionError(f"서버 주소는 https:// 부터 적어야 함: {base}")
+    if parts.scheme == "http" and not is_inside(parts.hostname):
+        raise ConnectionError(f"인터넷에 있는 서버는 http 가 아니라 https 로 적어야 함: https://{parts.netloc}")
 
 
 class ServerError(Exception):
@@ -49,6 +68,7 @@ class Server:
             raise ServerError(exc.code, data.get("code", ""), message) from exc
 
     def login(self):
+        check_address(self.base)
         self.token = None
         body = json.dumps({"username": self.username, "password": self.password}).encode()
         self.token = self._send("auth/login/", body)["access"]
