@@ -274,6 +274,13 @@ def _resolve_ai_model(model_ref, job_id):
     return ai_model
 
 
+def _photo_time(job):
+    """사진이 서버에 들어온 시각. 재시도는 같은 사진을 다시 검사하는 것이라 처음 접수한 작업을 따른다."""
+    while job.retry_of_id:
+        job = job.retry_of
+    return job.created_at
+
+
 @transaction.atomic
 def _save_inspection_result(device, job, raw_detections, details, ai_http_ms, model_ref=None):
     """판정 후 InferenceEvent · DetectionResult 저장 및 Job SUCCESS 처리 (하나의 트랜잭션)."""
@@ -303,7 +310,7 @@ def _save_inspection_result(device, job, raw_detections, details, ai_http_ms, mo
         decision_rule=rule,
         reasons=reasons,
         details=details,
-        captured_at=now,
+        captured_at=_photo_time(job),   # 결과가 나온 시각을 쓰면 검사가 밀렸을 때 다음 교대 실적으로 잡힌다
         recorded_at=now,
     )
 

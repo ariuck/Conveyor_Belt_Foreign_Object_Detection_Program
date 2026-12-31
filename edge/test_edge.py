@@ -314,6 +314,28 @@ class CameraTest(QuietTest):
             self.assertEqual((kept / "sent.jpg").read_bytes(), b"jpeg")
         self.assertEqual((meta["job_id"], meta["sn"], meta["sha256"]), ("job-1", "A1", hashlib.sha256(b"jpeg").hexdigest()))
 
+    def test_photo_the_server_did_not_get_is_kept_too(self):
+        for error in (TimeoutError("응답 없음"), ServerError(409, "CAPTURE_EXPIRED", "촬영 시간이 지난 사진")):
+            server, camera = MagicMock(), MagicMock(info={})
+            camera.shoot.return_value = b"jpeg"
+            server.send_photo.side_effect = error
+            with tempfile.TemporaryDirectory() as folder, patch.object(win_camera, "PHOTOS", Path(folder, "photos")), \
+                    patch.object(win_camera.time, "sleep"):
+                try:
+                    handle(server, camera, "capture-1", save=True)
+                except ServerError:
+                    pass
+                self.assertEqual(Path(folder, "photos", "capture-1", "sent.jpg").read_bytes(), b"jpeg")
+
+    def test_photos_stop_before_disk_is_full_but_inspection_goes_on(self):
+        server, camera = MagicMock(), MagicMock(info={})
+        camera.shoot.return_value = b"jpeg"
+        server.send_photo.return_value = {"job_id": "job-1", "error_message": None}
+        with tempfile.TemporaryDirectory() as folder, patch.object(win_camera, "PHOTOS", Path(folder, "photos")), \
+                patch.object(win_camera.shutil, "disk_usage", return_value=MagicMock(free=4 * 1024**3)):
+            self.assertEqual(handle(server, camera, "capture-1", save=True), ("job-1", b"jpeg"))
+            self.assertFalse(Path(folder, "photos").exists())
+
     def test_once_saves_photo_without_server(self):
         with tempfile.TemporaryDirectory() as folder:
             photo = Path(folder, "in.jpg")
@@ -511,7 +533,8 @@ class StartCameraTest(QuietTest):
                 start_camera.read_settings(path)
         self.assertEqual(settings["KIMCHI_PASSWORD"], "a=b#c")
         self.assertEqual(start_camera.camera_args(settings), [
-            "--server", "http://127.0.0.1:8000", "--device", "L1", "--user", "u", "--auto", "5", "--live", "--roi", "1", "2", "3", "4"])
+            "--server", "http://127.0.0.1:8000", "--device", "L1", "--user", "u", "--auto", "5", "--live", "--save", "--roi", "1", "2", "3", "4"])
+        self.assertNotIn("--save", start_camera.camera_args({**settings, "SAVE_PHOTOS": "0"}))
 
     def test_local_docker_is_used_only_for_this_pc(self):
         folder = {"COMPOSE_DIR": "~/group_3"}

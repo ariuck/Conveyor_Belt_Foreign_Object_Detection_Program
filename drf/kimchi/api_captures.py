@@ -129,7 +129,11 @@ class CapturePhotoView(CaptureView):
 
         # 검사한 사람은 카메라 계정이 아니라 화면에서 촬영을 누른 사람이다
         user = User.objects.filter(pk=capture["user_pk"]).first()
-        job, _ = create_inspection_job(device, user, uploaded)
+        try:
+            job, _ = create_inspection_job(device, user, uploaded)
+        except Exception:   # 디스크 부족 등. 알리지 않으면 화면이 20초 뒤 "사진이 오지 않음"이라고 틀리게 안내한다
+            captures.finish(capture, error_message="IMAGE_SAVE_FAILED: 서버가 사진을 저장하지 못함")
+            raise
         captures.finish(capture, job_id=job.id)
         if settings.INSPECTION_ASYNC:
             enqueue_inspection_job(job)   # 등록에 실패하면 Job 이 FAILED(QUEUE_ERROR)로 남아 화면에 표시된다

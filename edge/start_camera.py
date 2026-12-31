@@ -54,6 +54,8 @@ def compose_folder(settings):
 def camera_args(settings):
     args = ["--server", server_url(settings), "--device", settings["DEVICE"], "--user", settings["KIMCHI_USER"],
             "--auto", settings.get("AUTO_SECONDS") or "5", "--live"]
+    if settings.get("SAVE_PHOTOS", "1") != "0":
+        args.append("--save")
     if settings.get("ROI"):
         args += ["--roi", *settings["ROI"].split()]
     if settings.get("EXPOSURE"):

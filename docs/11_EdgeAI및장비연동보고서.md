@@ -190,7 +190,7 @@ python edge/win_camera.py --server http://127.0.0.1:8000 --device LINE1-CAM01 --
 
 | 옵션 · 기능 | 내용 |
 | :--- | :--- |
-| `--save` | 보낸 사진과 촬영 정보(`meta.json`: 작업 ID · 촬영 시각 · 노출 · SHA-256)를 `photos/<작업 ID>/` 에 저장 |
+| `--save` | 찍은 사진과 촬영 정보(`meta.json`: 작업 ID · 촬영 시각 · 노출 · SHA-256)를 이 PC 의 `edge/photos/<작업 ID>/` 에 저장. 서버가 받지 못한 사진은 촬영 요청 ID 폴더에 남음. 남은 디스크가 5GB 보다 적으면 보관만 멈추고 검사는 계속 |
 | 화소 제한 | 촬영 영역이 2,000만 화소를 넘으면 시작하지 않음. 센서 전체(5328×4608)는 AI 서버가 거절하므로 `--roi` 필요 |
 | `--auto 초` | 버튼 없이 이 간격(3초 이상)마다 촬영 · 검사. 앞 검사가 끝나야 다음 사진 촬영, 검사가 연속 5번 실패하면 멈춤 |
 | `--live` | 카메라 영상 · 검사한 사진(이물 박스) · 신호등을 한 화면 `http://127.0.0.1:8080` 에 표시. 카메라를 나중에 꽂거나 뺐다 꽂아도 다시 연결 |
@@ -204,7 +204,7 @@ python edge/win_camera.py --server http://127.0.0.1:8000 --device LINE1-CAM01 --
 
 **실시간 화면 한 번에 켜기**
 
-[`edge/start_camera.py`](../edge/start_camera.py) 가 Docker · 사이트를 확인해 꺼져 있으면 켜고, `--auto` 와 `--live` 로 카메라 프로그램을 실행한 뒤 브라우저를 엽니다.
+[`edge/start_camera.py`](../edge/start_camera.py) 가 Docker · 사이트를 확인해 꺼져 있으면 켜고, `--auto` · `--live` · `--save` 로 카메라 프로그램을 실행한 뒤 브라우저를 엽니다. 사진을 남기지 않으려면 `edge/.env` 에 `SAVE_PHOTOS=0` 을 적습니다. 1.4MB 사진을 7초마다 찍으면 한 시간에 약 0.7GB 이고, 오래된 사진은 자동으로 지우지 않습니다.
 
 1. `edge/camera.env.example` 을 `edge/.env` 로 복사하고 계정 · 촬영 영역 · 노출을 적습니다. 비밀번호가 들어가므로 Git 에 올리지 않습니다.
 2. 카메라 PC 에서 `python edge/start_camera.py` 를 실행합니다. 끝낼 때는 그 창에서 `Ctrl+C` 를 누릅니다.

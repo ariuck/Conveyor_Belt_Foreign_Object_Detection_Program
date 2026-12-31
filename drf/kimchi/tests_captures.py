@@ -144,6 +144,17 @@ class CaptureTest(APITestCase):
         self.assertEqual(job.status, "FAILED")
         self.assertIn("QUEUE_ERROR", job.error_message)
 
+    def test_photo_the_server_could_not_save_is_reported_with_the_real_reason(self):
+        capture_id = self._start()
+        self.camera.raise_request_exception = False
+        with patch("kimchi.api_views.save_inspection_image", side_effect=OSError("No space left on device")), \
+                self.assertLogs("django.request", "ERROR"):
+            self.assertEqual(self._photo(capture_id).status_code, 500)
+        shown = self.screen.get(f"{URL}{capture_id}/").data
+        self.assertEqual(shown["status"], captures.FAILED)
+        self.assertIn("IMAGE_SAVE_FAILED", shown["error_message"])
+        self.assertEqual(self._request().status_code, 202)   # 바로 다시 찍을 수 있다
+
     def test_other_line_and_disabled_line_are_blocked(self):
         self.assertEqual(self._take(device=self.other_device).data["code"], "NOT_ASSIGNED_LINE")
         self.assertEqual(self._request(device=self.other_device).data["code"], "NOT_ASSIGNED_LINE")

@@ -9,6 +9,7 @@
 
 # ── 원본 이미지·압축 파일이 실수로 들어가지 않도록 (문서용 샘플 캡처 PNG 는 허용) ──
 *.jpg
+edge/photos/
 *.jpeg
 *.JPG
 *.JPEG

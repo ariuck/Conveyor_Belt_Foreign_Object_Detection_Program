@@ -1,6 +1,7 @@
 """기록이 사실대로 남는지 확인 — 지어낸 시간값 없음(R-6), 검토 · 확인 기록 덮어쓰기 방지(R-7), 판정 기준 작성자(created_by)."""
 import tempfile
 from collections import Counter
+from datetime import timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -58,6 +59,34 @@ class NoMadeUpTimingTest(TestCase):
         self.assertEqual(int(row["ai_http_count"]), 1)
         self.assertEqual(float(row["avg_ai_http_ms"]), 300.0)          # 예전: (300 + 120) / 2 = 210
         self.assertEqual(float(row["avg_inference_ms"]), 40.0)         # 예전: (40 + 25) / 2 = 32.5
+
+
+class PhotoTimeTest(TestCase):
+    """captured_at 은 결과가 나온 시각이 아니라 사진이 들어온 시각이다 (03 테이블 명세서 · 교대 집계 기준)."""
+
+    def make_job(self, created_at, **kw):
+        job = InspectionJob.objects.create(device=Device.objects.get(device_id="LINE1-CAM01"), input_ref="x.jpg", **kw)
+        InspectionJob.objects.filter(pk=job.pk).update(created_at=created_at)
+        job.refresh_from_db()
+        return job
+
+    def run_job(self, job):
+        return execute_inspection(job.device, job.input_ref, job=job, raw_detections=[])[1]
+
+    def test_late_result_stays_in_the_shift_of_the_photo(self):
+        arrived = timezone.now().replace(hour=6, minute=59, second=30, microsecond=0)   # UTC 06:59:30 = KST 15:59:30
+        late = arrived + timedelta(minutes=3)
+        with patch("kimchi.services.timezone.now", return_value=late):
+            event = self.run_job(self.make_job(arrived))
+        self.assertEqual((event.captured_at, event.recorded_at), (arrived, late))
+        self.assertEqual((shift_of(event.captured_at)[1], shift_of(event.recorded_at)[1]), ("DAY", "NIGHT"))
+
+    def test_retry_uses_the_first_photo_time(self):
+        arrived = timezone.now() - timedelta(days=1)
+        first = self.make_job(arrived, status=InspectionJob.Status.FAILED)
+        second = self.make_job(arrived + timedelta(hours=9), status=InspectionJob.Status.FAILED, retry_of=first)
+        third = self.make_job(timezone.now(), retry_of=second)
+        self.assertEqual(self.run_job(third).captured_at, arrived)
 
 
 class WriteOnceReviewAndConfirmTest(APITestCase):

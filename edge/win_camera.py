@@ -18,7 +18,7 @@
   비밀번호는 실행하면 물어본다 (환경변수 KIMCHI_PASSWORD 가 있으면 그 값을 쓴다).
   서버 버전(EC2)에 연결할 때는 --server 에 https:// 주소를 적는다.
 
-  --save 를 붙이면 보낸 사진과 촬영 정보를 photos/검사번호 폴더에 남긴다.
+  --save 를 붙이면 찍은 사진과 촬영 정보를 이 PC 의 photos/검사번호 폴더에 남긴다 (start_camera.py 는 기본으로 남긴다).
 
 자동 검사 · 실시간 화면 (버튼을 누르지 않아도 5초마다 찍어 검사, 끝내려면 Ctrl+C)
   python win_camera.py --server http://127.0.0.1:8000 --device LINE1-CAM01 --user 계정이름 --auto 5 --live
@@ -36,6 +36,7 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 import sys
 import threading
 import time
@@ -63,6 +64,7 @@ REOPEN_MISSES = 3          # 사진이 연속으로 이만큼 오지 않으면 �
 PREVIEW_WIDTH = 1000       # 실시간 화면에 보일 크기. 검사 사진은 줄이지 않는다
 PREVIEW_QUALITY = 75
 PHOTOS = Path(__file__).with_name("photos")
+MIN_FREE_GB = 5            # 남은 디스크가 이보다 적으면 사진을 남기지 않는다. 검사는 계속한다
 
 
 class CameraServer(Server):
@@ -291,11 +293,17 @@ def save_one(camera):
 
 
 def keep(jpeg, info, capture_id, job_id):
-    """보낸 사진과 촬영 정보를 검사 번호 폴더에 남긴다. SHA-256 으로 서버에 저장된 사진과 같은지 확인할 수 있다."""
+    """찍은 사진과 촬영 정보를 검사 번호 폴더에 남긴다. 서버가 받지 못한 사진은 촬영 요청 번호로 남긴다.
+
+    SHA-256 으로 서버에 저장된 사진과 같은지 확인할 수 있다.
+    """
     folder = PHOTOS / (job_id or capture_id)
     meta = {"job_id": job_id, "capture_id": capture_id, **info,
             "bytes": len(jpeg), "sha256": hashlib.sha256(jpeg).hexdigest()}
     try:
+        if shutil.disk_usage(PHOTOS.parent).free < MIN_FREE_GB * 1024**3:
+            print(f"  사진 보관 안 함: 남은 디스크 {MIN_FREE_GB}GB 미만, photos 폴더 정리 필요", flush=True)
+            return
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "sent.jpg").write_bytes(jpeg)
         (folder / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -323,19 +331,23 @@ def handle(server, camera, capture_id, save=False):
         print(f"  촬영 실패: {exc}", flush=True)
         server.send_error(capture_id, str(exc) or type(exc).__name__)
         return None, None
-    for attempt in range(1, UPLOAD_TRIES + 1):
-        try:
-            result = server.send_photo(capture_id, jpeg)
-            # 다시 보낸 사진이면 처음 보낸 것이 아직 처리 중이라 검사 번호가 없을 수 있다
-            job = f"검사 {result['job_id'][:8]}" if result["job_id"] else result["error_message"] or "서버 처리 중"
-            print(f"  업로드 완료 {len(jpeg) / 1024:.0f}KB, {job}", flush=True)
-            if save:
-                keep(jpeg, camera.info, capture_id, result["job_id"])
-            return result["job_id"], jpeg
-        except (OSError, http.client.HTTPException) as exc:   # 같은 사진을 다시 보내도 서버는 검사를 하나만 만든다
-            print(f"  업로드 실패 {attempt}/{UPLOAD_TRIES}: {exc}", flush=True)
-            time.sleep(1)
-    return None, None
+    job_id = None
+    try:
+        for attempt in range(1, UPLOAD_TRIES + 1):
+            try:
+                result = server.send_photo(capture_id, jpeg)
+                job_id = result["job_id"]
+                # 다시 보낸 사진이면 처음 보낸 것이 아직 처리 중이라 검사 번호가 없을 수 있다
+                job = f"검사 {job_id[:8]}" if job_id else result["error_message"] or "서버 처리 중"
+                print(f"  업로드 완료 {len(jpeg) / 1024:.0f}KB, {job}", flush=True)
+                return job_id, jpeg
+            except (OSError, http.client.HTTPException) as exc:   # 같은 사진을 다시 보내도 서버는 검사를 하나만 만든다
+                print(f"  업로드 실패 {attempt}/{UPLOAD_TRIES}: {exc}", flush=True)
+                time.sleep(1)
+        return None, None
+    finally:
+        if save:    # 보내지 못한 사진이야말로 이 PC 에만 남는다
+            keep(jpeg, camera.info, capture_id, job_id)
 
 
 class Auto:
@@ -428,7 +440,7 @@ def main():
     parser.add_argument("--auto", type=float, metavar="초", help="버튼 없이 이 간격마다 찍어 검사한다 (예: 5)")
     parser.add_argument("--live", action="store_true", help="카메라 영상 · 검사한 사진 · 신호등 화면을 연다")
     parser.add_argument("--image", help="카메라 없이 연습할 때 보낼 사진")
-    parser.add_argument("--save", action="store_true", help="보낸 사진과 촬영 정보를 photos 폴더에 남긴다")
+    parser.add_argument("--save", action="store_true", help="찍은 사진과 촬영 정보를 photos 폴더에 남긴다")
     args = parser.parse_args()
     if not (args.list or args.once) and not (args.device and args.user):
         parser.error("--device 와 --user 가 필요합니다")
