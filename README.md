@@ -23,21 +23,19 @@
 
 ```mermaid
 flowchart LR
-    UI["웹 화면 (SCR-01 ~ SCR-08)<br/>Django Templates · HTML · JS"] <-->|"REST API (/api/v1/)<br/>JWT Bearer"| DRF["Django + DRF (drf/kimchi)<br/>인증 · 판정 규칙 · ORM · Admin"]
-    DRF <-->|"OLTP 저장·조회"| DB[("PostgreSQL<br/>kimchi_db")]
-    DRF -->|"Job(PENDING) 저장 후<br/>job_id 등록"| MQ[("Redis<br/>작업 큐")]
-    MQ --> WK["Celery Worker (drf/kimchi/tasks.py)<br/>services.execute_inspection()"]
-    WK <-->|"상태 RUNNING → SUCCESS/FAILED<br/>결과 저장"| DB
-    WK -->|"내부 HTTP POST /predict (:8001)<br/>X-Job-ID"| AI["FastAPI AI 서빙 (ai-server/main.py)<br/>PC: YOLO best.pt / Jetson: TensorRT · ONNX<br/>OpenCV 품질 지표"]
-    CAM["카메라 PC<br/>edge/win_camera.py"] -->|"촬영 요청 조회 · 사진 업로드"| DRF
-    PI["Raspberry Pi 웹 신호등<br/>edge/signal_light.py"] -->|"1초마다 최근 결과 조회 (I-08)"| DRF
-    DB -->|"Bronze → Silver → Gold<br/>Celery Beat 가 30초마다 확인"| LH["Lakehouse · Data Mart<br/>(Parquet / JSON)"]
-    LH -->|"D-01 ~ D-08"| UI
+    CAM["카메라"] --> DJ["Django<br/>접수 · 판정"]
+    DJ --> Q["Redis · Celery<br/>작업 큐"]
+    Q --> AI["FastAPI<br/>AI 추론"]
+    AI --> DB[("PostgreSQL")]
+    DB --> LIGHT["신호등"]
+    DB --> DASH["Lakehouse<br/>대시보드"]
 ```
 
 1. 사진이 들어오면 Django 가 작업을 저장하고 바로 응답한다.
 2. Celery Worker 가 AI 서버에 추론을 맡기고, Django 의 판정 규칙으로 `OK` · `NG` · `UNKNOWN`(판정보류)을 정한다.
 3. 결과는 신호등에 바로 뜨고, 30초마다 Lakehouse 로 집계되어 대시보드가 바뀐다.
+
+파일과 API 까지 적은 그림은 [18 시스템 구성](docs/18_설치와실행.md#시스템-구성) 에 있다.
 
 **기술:** YOLO11 · PyTorch · TensorRT · FastAPI · Django REST Framework · Celery · Redis · PostgreSQL · Parquet · Docker Compose · Kubernetes · Prometheus · Grafana · GitHub Actions
 
