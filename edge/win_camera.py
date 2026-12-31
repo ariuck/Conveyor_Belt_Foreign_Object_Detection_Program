@@ -6,7 +6,7 @@
 준비 (카메라 PC)
   1. 다흥 Galaxy SDK 를 설치한다. SDK 에 들어 있는 gxipy 는 설치 폴더에서 자동으로 찾는다.
   2. pip install -r requirements.txt
-  3. 카메라용 계정을 만들어 승인하고 담당 장치를 지정한다 (관리 화면).
+  3. 카메라용 계정을 만들어 승인하고 담당 라인을 지정한다 (사용자 관리 화면).
 
 카메라 확인 (서버 · 계정 없이, Galaxy Viewer 는 끄고 실행)
   python win_camera.py --list                          연결된 카메라 보기
@@ -16,6 +16,7 @@
 실행
   python win_camera.py --server http://127.0.0.1:8000 --device LINE1-CAM01 --user 계정이름
   비밀번호는 실행하면 물어본다 (환경변수 KIMCHI_PASSWORD 가 있으면 그 값을 쓴다).
+  서버 버전(EC2)에 연결할 때는 --server 에 https:// 주소를 적는다.
 
   --save 를 붙이면 보낸 사진과 촬영 정보를 photos/검사번호 폴더에 남긴다.
 
