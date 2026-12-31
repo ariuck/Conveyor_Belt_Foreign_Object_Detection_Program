@@ -1,4 +1,4 @@
-# 11회차 Docker Compose — 김치워리어 AI 이물검출 서비스 (6개 컨테이너)
+# Docker Compose — 김치워리어 AI 이물검출 서비스 (6개 컨테이너)
 # compose.yaml은 기본 6개 서비스다. 기본 파일만 쓸 때는 docker compose -f compose.yaml을 지정한다.
 # docker compose up은 compose.override.yaml까지 합쳐 모니터링 포함 8개 서비스를 실행한다.
 # 실행 전 .env의 필수 비밀번호·운영 키를 채운 뒤 기동한다.
@@ -57,7 +57,7 @@ services:
       AI_CONF: ${AI_CONF:-0.25}
       AI_IMGSZ: ${AI_IMGSZ:-2240}
     volumes:
-      # 교과 8 최종 모델 가중치를 읽기 전용으로 마운트 (이미지 비대화 방지)
+      # 최종 모델 가중치를 읽기 전용으로 마운트 (이미지 비대화 방지)
       - ${AI_HOST_WEIGHT_PATH:-./ai/subject8/models/final/final_best.pt}:/app/models/best.pt:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]

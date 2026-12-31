@@ -1,6 +1,6 @@
-"""STEP 08 DB 구현 — 배추 이물검출 AI 서빙 운영 DB (테이블 11개).
+"""DB 구현 — 배추 이물검출 AI 서빙 운영 DB (테이블 11개).
 
-설계 기준: Figma 3조-김치워리어 v1.1 (STEP 04~07, 06-1 테이블 명세서, 06-2 제약/인덱스)
+설계 기준: DB 설계 v1.1 (테이블 명세서, 제약 · 인덱스)
 - 테이블 이름은 명세서대로 Meta.db_table 로 고정한다 (accounts_*, inspections_*).
 - choices 만으로는 DB CHECK 가 생기지 않으므로 Meta.constraints 에 CheckConstraint 로 적는다.
 - 엣지 장치·수동 업로드·Google 로그인은 v1.1 에서 제외되었고 모든 결과는 InspectionJob(1:1)을 거친다.

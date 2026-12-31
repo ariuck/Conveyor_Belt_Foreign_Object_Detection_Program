@@ -1,4 +1,4 @@
-"""STEP 09 Data Mart · 대시보드 API 검증.
+"""Data Mart · 대시보드 API 검증.
 
 실행: python manage.py test kimchi
 - 교대 경계(KST 07:59 / 08:00 / 15:59 / 16:00 / 23:59)와 UTC↔KST 날짜 바뀜

@@ -1,4 +1,4 @@
-"""STEP 08 DB(v1.1) + STEP 09 Lakehouse·Data Mart·Admin 종합 검증 테스트.
+"""DB(v1.1) · Lakehouse·Data Mart·Admin 종합 검증 테스트.
 
 python manage.py test kimchi
 """
@@ -96,7 +96,7 @@ class ConstraintTest(TestCase):
 
 TMP = tempfile.mkdtemp(prefix="lakehouse-kimchi-")
 
-# STEP 05-2 Data Mart 설계서의 컬럼 이름
+# Data Mart 설계서의 컬럼 이름
 MART_COLUMNS = {
     "mart_shift": ["date", "shift", "task", "ok_count", "ng_count", "unknown_count", "total_count",
                    "finished_job_count", "failed_job_count", "ng_rate_pct", "job_fail_rate_pct"],

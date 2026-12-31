@@ -1,4 +1,4 @@
-"""STEP 07 검증 시나리오 (Figma v1.1, 2026-12-03 기준: Job 6건 + Event 5건 + 검토 1건 + 조치 1건).
+"""검증 시나리오 (Figma v1.1, 2026-12-03 기준: Job 6건 + Event 5건 + 검토 1건 + 조치 1건).
 
 - J001/E001: LINE1-CAM01 09:10 DAY    | SUCCESS 110ms | OK
 - J002/E002: LINE1-CAM01 10:20 DAY    | SUCCESS 130ms | NG (벌레 0.91, 플라스틱 0.84) + REMOVED
@@ -33,7 +33,7 @@ def kst(hh, mm):
 
 @transaction.atomic
 def load_step07_sample():
-    """STEP 07 v1.1 샘플 적재 (이미 E001 이 있으면 고아 Job 없이 건너뛰고 False 반환)."""
+    """v1.1 샘플 적재 (이미 E001 이 있으면 고아 Job 없이 건너뛰고 False 반환)."""
     if InferenceEvent.objects.filter(event_id="E001").exists():
         return False
 

@@ -1,4 +1,4 @@
-"""STEP 09 Lakehouse · Data Mart 생성 (D-01 POST /api/v1/marts/refresh/).
+"""Lakehouse · Data Mart 생성 (D-01 POST /api/v1/marts/refresh/).
 
     운영 DB(PostgreSQL)
       └─① Bronze  ORM 으로 원본 추출 → bronze_events.jsonl · bronze_jobs.jsonl · bronze_detections.jsonl
@@ -9,7 +9,7 @@
 
 단계마다 앞 단계 '파일'을 읽으므로 Bronze 만 남아 있어도 Silver · Gold 를 다시 만들 수 있다.
 
-집계 기준 (STEP 05-2 Data Mart 설계서 · STEP 03 KPI)
+집계 기준 (Data Mart 설계 · KPI)
 - 판정은 AI 판정 decision 기준 (final_decision 은 KPI-11 용, 여기서는 쓰지 않음)
 - 결과의 날짜 · 교대 = Event.captured_at (KST), 작업 실패의 날짜 · 교대 = Job.created_at (KST)
 - 장치는 Event → Job → Device 로 찾는다 (Event 에 장치 FK 없음)
