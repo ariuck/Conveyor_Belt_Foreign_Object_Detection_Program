@@ -18,7 +18,9 @@
 - 시험용 장치(TEST-CAM*)의 Job · Event · 검출은 Silver 에서 뺀다 (Bronze 는 원본 그대로)
 - KPI-11 판정 정정률 · KPI-12 NG 조치율은 Silver 의 final_decision · action_type 으로 D-03 에서 계산한다
 """
+import hashlib
 import json
+import shutil
 from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
@@ -26,17 +28,19 @@ from pathlib import Path
 import pandas as pd
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Count, Max
 from django.utils import timezone
 
-from .models import DetectionClass, DetectionResult, InferenceEvent, InspectionJob, MartSnapshot
+from .models import DecisionRule, DetectionClass, DetectionResult, InferenceEvent, InspectionJob, MartSnapshot
 from .shifts import KST, SHIFT_ORDER, TEST_DEVICE_PREFIX
 
 MART_NAMES = ["mart_shift", "mart_defect_type", "mart_device", "mart_model"]
+AUTO_KEEP = 20   # 자동 집계는 최근 20개만 남긴다 (집계마다 전체 기록을 새로 쓰므로 그대로 두면 디스크가 찬다)
 
 EVENT_COLS = [
     "id", "event_id", "job_id", "task", "decision", "final_decision", "action_type", "confidence", "captured_at",
     "device_code", "line_name", "model_key", "model_version", "rule_version", "ng_threshold",
-    "ai_http_ms", "inference_ms",
+    "ai_http_ms", "inference_ms", "input_ref",
 ]
 JOB_COLS = ["id", "task", "status", "created_at", "device_code", "line_name", "retry_of", "error_message"]
 DET_COLS = ["id", "inference_event_id", "class_id", "confidence", "class_name", "class_label_ko",
@@ -66,7 +70,7 @@ def extract_bronze(out: Path) -> dict:
         .values(
             "id", "event_id", "job_id", "task", "decision", "final_decision", "action_type", "confidence",
             "captured_at", "recorded_at", "details",
-            "job__device__device_id", "job__device__line_name", "job__durations_ms",
+            "job__device__device_id", "job__device__line_name", "job__durations_ms", "job__input_ref",
             "ai_model__model_key", "ai_model__version",
             "decision_rule__version", "decision_rule__ng_threshold",
         )
@@ -130,6 +134,7 @@ def build_silver(out: Path) -> dict:
             "job__device__device_id": "device_code", "job__device__line_name": "line_name",
             "ai_model__model_key": "model_key", "ai_model__version": "model_version",
             "decision_rule__version": "rule_version", "decision_rule__ng_threshold": "ng_threshold",
+            "job__input_ref": "input_ref",
         })
         ev["model_key"] = ev["model_key"].fillna("unknown")
         ev["model_version"] = ev["model_version"].fillna("unknown")
@@ -303,19 +308,62 @@ def lakehouse_root() -> Path:
     return Path(getattr(settings, "LAKEHOUSE_DIR", settings.BASE_DIR / "lakehouse"))
 
 
-def refresh_marts() -> MartSnapshot:
-    """D-01: Bronze → Silver → Gold → 검증 → MartSnapshot 1행."""
+def source_state() -> str:
+    """집계에 쓰는 운영 DB 내용이 바뀌면 달라지는 값. 전체를 다시 읽지 않고 건수와 마지막 시각만 본다."""
+    finished = [InspectionJob.Status.SUCCESS, InspectionJob.Status.FAILED]
+    state = [
+        InferenceEvent.objects.aggregate(
+            n=Count("id"), last=Max("id"),
+            reviewed_n=Count("reviewed_at"), reviewed=Max("reviewed_at"),   # 판정 검토
+            action_n=Count("action_at"), action=Max("action_at"),           # NG 조치
+        ),
+        # 대기 · 추론 중인 작업은 집계 숫자를 바꾸지 않으므로 끝난 작업만 센다
+        list(InspectionJob.objects.filter(status__in=finished).order_by("status")
+             .values_list("status").annotate(n=Count("id"))),
+        list(DetectionClass.objects.order_by("class_id")
+             .values_list("class_id", "class_name", "class_label_ko", "is_defect", "is_enabled")),
+        list(DecisionRule.objects.order_by("id").values_list("id", "version", "ng_threshold")),
+    ]
+    return hashlib.sha256(json.dumps(state, default=str).encode()).hexdigest()
+
+
+def marts_outdated() -> bool:
+    """마지막 집계 뒤에 새 검사 · 검토 · 조치가 있었는지 확인한다."""
+    last = MartSnapshot.objects.order_by("-generated_at", "-id").first()
+    return last is None or last.summary.get("source_state") != source_state()
+
+
+def prune_auto_snapshots(keep: int = AUTO_KEEP) -> int:
+    """오래된 자동 집계를 폴더와 함께 지운다. 직접 실행한 집계는 지우지 않는다."""
+    old = list(MartSnapshot.objects.filter(summary__trigger="auto").order_by("-generated_at", "-id")[keep:])
+    for snapshot in old:
+        folder = snapshot_dir(snapshot).resolve()
+        if folder.parent == lakehouse_root().resolve():
+            shutil.rmtree(folder, ignore_errors=True)
+        snapshot.delete()
+    return len(old)
+
+
+def refresh_marts(trigger: str = "manual") -> MartSnapshot:
+    """D-01: Bronze → Silver → Gold → 검증 → MartSnapshot 1행. trigger: manual(버튼 · 명령) · auto(Celery Beat)."""
     started = timezone.now()
+    state = source_state()   # 추출 전에 읽는다. 추출 중에 들어온 검사는 다음 자동 집계가 다시 확인한다
     out = lakehouse_root() / started.astimezone(KST).strftime("%Y%m%d-%H%M%S-%f")
     out.mkdir(parents=True, exist_ok=False)
 
     # 추출 중에 새 결과가 들어와도 검증은 층(Bronze→Silver→Gold)끼리 같은 파일을 비교하므로 어긋나지 않는다
-    with transaction.atomic():
-        bronze = extract_bronze(out)
-    silver = build_silver(out)
-    summary = build_gold(out)
-    validate(bronze, silver, summary)
+    try:
+        with transaction.atomic():
+            bronze = extract_bronze(out)
+        silver = build_silver(out)
+        summary = build_gold(out)
+        validate(bronze, silver, summary)
+    except Exception:
+        shutil.rmtree(out, ignore_errors=True)   # 자동 집계가 계속 실패해도 쓰다 만 폴더가 쌓이지 않게
+        raise
 
+    summary["trigger"] = trigger
+    summary["source_state"] = state
     summary["layers"] = {"bronze": bronze, "silver": silver}
     summary["files"] = sorted(p.name for p in out.iterdir())
     summary["elapsed_ms"] = round((timezone.now() - started).total_seconds() * 1000, 1)

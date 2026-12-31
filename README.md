@@ -106,7 +106,7 @@ flowchart LR
     WK -->|"내부 HTTP POST /predict (:8001)<br/>X-Job-ID"| AI["FastAPI AI 서빙 (ai-server/main.py)<br/>PC: YOLO best.pt / Jetson: ONNX<br/>OpenCV 품질 지표"]
     CAM["카메라 PC<br/>edge/win_camera.py"] -->|"촬영 요청 조회 · 사진 업로드"| DRF
     PI["Raspberry Pi 웹 신호등<br/>edge/signal_light.py"] -->|"1초마다 최근 결과 조회 (I-08)"| DRF
-    DB -->|"Bronze → Silver → Gold"| LH["Lakehouse · Data Mart<br/>(Parquet / JSON)"]
+    DB -->|"Bronze → Silver → Gold<br/>Celery Beat 가 30초마다 확인"| LH["Lakehouse · Data Mart<br/>(Parquet / JSON)"]
     LH -->|"D-01 ~ D-08"| UI
 ```
 
@@ -119,8 +119,8 @@ flowchart LR
 ```text
 group_3/
 ├── README.md
-├── compose.yaml                         # postgres · redis · ai-server · django · worker (5개 컨테이너)
-├── compose.override.yaml                # prometheus · grafana 추가 (자동 병합, 총 7개)
+├── compose.yaml                         # postgres · redis · ai-server · django · worker · beat (6개 컨테이너)
+├── compose.override.yaml                # prometheus · grafana 추가 (자동 병합, 총 8개)
 ├── compose.gpu.yaml                     # (선택) AI 서버를 NVIDIA GPU 로 실행
 ├── compose.ec2.yaml                     # 서버 버전(EC2) 운영용 (Gunicorn · Caddy, deploy/service.sh 가 사용) — docs/12 2-5
 ├── .env.example                         # Docker 환경변수 예시 (.env 는 Git 제외)
@@ -257,8 +257,8 @@ celery -A mysite worker -l info -c 4   # 동시 처리 4개 — 동시 검사가
 - 검사 화면(`/inspection/`)에서 **배추 이미지를 선택한 뒤** `단건 검사 실행`을 누르면 Django 가 이미지를 `drf/media/inspect/`에 저장하고 작업을 접수(`202`)합니다. Celery Worker 가 FastAPI 로 보내 판정 · 저장하고, 화면은 작업 상태를 1초마다 조회해 결과를 표시합니다. 이미지 없이는 검사하지 않습니다. `media/`는 Git 에 올리지 않습니다.
 - FastAPI가 꺼져 있거나 `AI_SERVER_TIMEOUT` 안에 응답하지 않으면 검사는 `FAILED`로 기록되고, 관리자가 판정 검토 화면에서 같은 이미지로 재시도할 수 있습니다. 로컬 기본값은 10초이며 Compose 예시 기본값은 30초입니다.
 
-### ④ Docker Compose 기본 서비스 실행 (5개 컨테이너)
-모니터링을 제외한 PostgreSQL · Redis · FastAPI · Django · Celery Worker만 실행합니다. 기본 파일만 지정해야 하므로 `-f compose.yaml`을 사용합니다.
+### ④ Docker Compose 기본 서비스 실행 (6개 컨테이너)
+모니터링을 제외한 PostgreSQL · Redis · FastAPI · Django · Celery Worker · Celery Beat만 실행합니다. 기본 파일만 지정해야 하므로 `-f compose.yaml`을 사용합니다.
 
 ```bash
 cp .env.example .env                                   # 최초 1회 복사 (.env는 Git 제외)
@@ -272,7 +272,7 @@ python -c "import secrets; print(secrets.token_urlsafe(50))"  # JWT_SIGNING_KEY
 # 생성한 값을 .env에 입력하고 DJANGO_ALLOWED_HOSTS 등 실행 환경에 맞게 설정합니다.
 # 모든 하위 도메인이 HTTPS 전용일 때만 DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS=1을 검토합니다.
 # HSTS preload는 preload 정책과 도메인 준비를 검증한 경우에만 DJANGO_SECURE_HSTS_PRELOAD=1로 선택합니다.
-docker compose -f compose.yaml up --build -d              # 기본 5개 서비스만 기동
+docker compose -f compose.yaml up --build -d              # 기본 6개 서비스만 기동
 docker compose -f compose.yaml ps                         # postgres · redis (healthy), django · worker · ai-server 확인
 docker compose -f compose.yaml exec django python manage.py migrate    # 최초 1회: PostgreSQL 마이그레이션 및 기준 데이터 시드
 docker compose -f compose.yaml exec django python manage.py createsuperuser  # 최초 1회: 관리자 계정 생성
@@ -280,15 +280,16 @@ docker compose -f compose.yaml exec django python manage.py createsuperuser  # �
 - **접속 주소**: Django `http://127.0.0.1:8000/login/` · FastAPI 상태 `http://127.0.0.1:8001/health`
 - **GPU 추론 (NVIDIA GPU 가 있을 때, 약 10배 빠름)**: `.env` 에 `COMPOSE_FILE=compose.yaml:compose.override.yaml:compose.gpu.yaml` 을 넣으면 `docker compose up -d` 만으로 AI 서버가 GPU 로 켜집니다 (Windows 터미널에서 실행하면 `:` 대신 `;`). 확인: `docker compose exec ai-server python -c "import torch; print(torch.cuda.is_available())"` 가 `True`. `-f` 로 파일을 직접 지정하면 이 설정은 무시됩니다.
 - **데이터 보존**: DB(`postgres_data`), 업로드 이미지(`media_data`, `django`·`worker` 공용), Lakehouse(`lakehouse_data`)는 영속 볼륨에 저장됩니다. `docker compose down`은 데이터를 유지하며, 볼륨까지 삭제하려면 `docker compose down -v`를 사용합니다.
+- **대시보드 자동 갱신**: `beat` 가 30초마다 확인해 바뀐 검사 결과가 있으면 Data Mart 를 다시 집계하고, 열려 있는 대시보드는 10초 안에 새 숫자로 바뀝니다. 간격은 `.env` 의 `MART_REFRESH_SECONDS` 로 바꾸고, `0` 이면 끕니다.
 - **업무용 DB 계정**: PostgreSQL 최초 기동 시 `drf/scripts/docker_init_postgres.sh`가 비-슈퍼유저 계정(`POSTGRES_USER`)을 자동 생성합니다.
 
 ### ⑤ 모니터링 실행 (Prometheus · Grafana)
 측정 결과 요약은 [monitoring/README.md](monitoring/README.md)에 있습니다.
 
-`docker compose up`은 `compose.override.yaml`을 자동 병합하므로 기본 5개 서비스에 Prometheus와 Grafana가 추가된 총 7개 컨테이너로 실행됩니다.
+`docker compose up`은 `compose.override.yaml`을 자동 병합하므로 기본 6개 서비스에 Prometheus와 Grafana가 추가된 총 8개 컨테이너로 실행됩니다.
 
 ```bash
-docker compose up --build -d                                # 7개 컨테이너 일괄 기동
+docker compose up --build -d                                # 8개 컨테이너 일괄 기동
 python3 scripts/load_test_monitoring.py --username <관리자> --password <비밀번호> --count 5 --interval 0.5
 ```
 - **기능 확인 (정상 · 지연 · 강제 오류 1건씩)**: `.env` 에 `AI_ALLOW_EXPERIMENT_OPTIONS=1` 을 넣고 `docker compose up -d` 한 뒤 `python3 scripts/smoke_test.py --username <관리자> --password <비밀번호>` → `3/3 PASS`. 끝나면 `0` 으로 되돌리고 다시 `docker compose up -d` 합니다.
@@ -309,7 +310,7 @@ python3 scripts/load_test_monitoring.py --username <관리자> --password <비�
 - **Discord 알림**: `.env` 에 `DISCORD_WEBHOOK_URL` 을 넣고 기동하면 `ai_delay` 1분 평균 `> 1s` 규칙이 자동 등록되어 Discord 로 Firing · Resolved 가 전송됩니다 (결과 · 캡처: [docs/10 2-1](docs/10_시스템모니터링및최적화보고서.md))
 
 ### ⑥ Kubernetes 실행 (Minikube, 선택)
-Compose 와 같은 7개 서비스를 PC 안의 Kubernetes 에서 실행합니다. `minikube` · `kubectl` 과 ④ · ⑤ 에서 만든 `.env` · 이미지(`docker compose build`)가 필요하고, 클러스터에 CPU 14코어 · 메모리 8GiB 를 씁니다 (PC 가 작으면 `scripts/start_k8s.sh` 의 `--cpus` 와 `05-ai.yaml` 의 CPU 값을 함께 줄입니다).
+Compose 와 같은 8개 서비스를 PC 안의 Kubernetes 에서 실행합니다. `minikube` · `kubectl` 과 ④ · ⑤ 에서 만든 `.env` · 이미지(`docker compose build`)가 필요하고, 클러스터에 CPU 14코어 · 메모리 8GiB 를 씁니다 (PC 가 작으면 `scripts/start_k8s.sh` 의 `--cpus` 와 `05-ai.yaml` 의 CPU 값을 함께 줄입니다).
 
 ```bash
 docker compose stop            # 같은 CPU 를 나눠 쓰지 않도록 Compose 를 먼저 정지 (데이터 유지)

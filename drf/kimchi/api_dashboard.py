@@ -145,7 +145,7 @@ class SummaryView(MartViewMixin):
              ["ok_count", "ng_count", "unknown_count", "total_count", "finished_job_count", "failed_job_count"]}
 
         def part(name, columns, by_shift=True):
-            # 기간 · 교대 필터에 쓰는 date · shift 와 계산에 쓰는 열만 읽는다 (silver_events 는 19열 중 5열)
+            # 기간 · 교대 필터에 쓰는 date · shift 와 계산에 쓰는 열만 읽는다 (silver_events 는 20열 중 5열)
             cols = ["date", "shift", *columns] if by_shift else ["date", *columns]
             d = self.filter_dates(read_mart(self.snapshot, name, columns=cols), self.d_from, self.d_to)
             return d[d["shift"] == shift] if (shift and by_shift and len(d)) else d

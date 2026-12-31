@@ -1,4 +1,4 @@
-# EC2 에서 전체 서비스를 운영용으로 실행하는 설정. compose.yaml 에 겹쳐 쓴다 (모니터링을 뺀 6개 컨테이너).
+# EC2 에서 전체 서비스를 운영용으로 실행하는 설정. compose.yaml 에 겹쳐 쓴다 (모니터링을 뺀 7개 컨테이너).
 # 직접 실행하지 않고 deploy/service.sh 가 쓴다. 메모리 제한은 4GB 서버(c7i-flex.large) 기준이다.
 
 x-service: &service
@@ -63,6 +63,12 @@ services:
       django:
         condition: service_healthy
     mem_limit: 768m
+
+  # 자동 집계 예약
+  beat:
+    <<: *service
+    image: kimchi-backend:${RELEASE:-local}
+    mem_limit: 256m
 
   # 밖에서 들어오는 유일한 입구. SITE_DOMAIN 을 적으면 HTTPS 인증서를 자동으로 받는다.
   # 적지 않으면 서버 안에서만 열리므로 SSH 터널로 접속한다

@@ -114,8 +114,8 @@
 
 ## 3. 관리자 통계 API (`D-01` ~ `D-08`)
 
-- **`D-01` `POST /api/v1/marts/refresh/`**: 운영 DB → Bronze → Silver → Gold Mart 4종 생성 → 정합성 검증 통과 시 `MartSnapshot` 기록 (`200`/`201`).
-- **`D-02` `GET /api/v1/marts/latest/`**: 가장 최근 `MartSnapshot`의 `generated_at`, `source_count`, `summary` 반환.
+- **`D-01` `POST /api/v1/marts/refresh/`**: 운영 DB → Bronze → Silver → Gold Mart 4종 생성 → 정합성 검증 통과 시 `MartSnapshot` 기록 (`200`/`201`). 같은 집계를 Celery Beat 가 자동으로도 실행하므로, 기다리지 않고 바로 반영할 때 쓴다.
+- **`D-02` `GET /api/v1/marts/latest/`**: 가장 최근 `MartSnapshot`의 `generated_at`, `source_count`, `summary` 반환. 대시보드가 10초마다 조회해 `id` 가 바뀌면 화면을 다시 그린다.
 - **`D-03` ~ `D-08` `GET /api/v1/dashboard/.../?from=YYYY-MM-DD&to=YYYY-MM-DD`**:
   - 기간은 KST 날짜이고, 생략하면 전체 기간이다. 기간 길이 제한은 없다.
   - 공통 검증: `from > to` → `400 INVALID_RANGE`, 날짜 형식 오류 → `400 INVALID_DATE`.

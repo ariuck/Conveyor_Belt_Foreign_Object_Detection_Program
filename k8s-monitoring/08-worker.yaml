@@ -70,3 +70,33 @@ spec:
           persistentVolumeClaim: {claimName: media-data}
         - name: lakehouse
           persistentVolumeClaim: {claimName: lakehouse-data}
+---
+# 자동 집계 예약 (Celery Beat). 1개만 실행한다 — 여러 개면 같은 예약이 여러 번 등록된다. 실제 집계는 Worker 가 한다
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: beat
+  namespace: kimchi
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels:
+      app: beat
+  template:
+    metadata:
+      labels:
+        app: beat
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: beat
+          image: kimchi-backend:1.0
+          imagePullPolicy: Never
+          command: [celery, -A, mysite, beat, -l, warning, -s, /tmp/celerybeat-schedule, --pidfile=]
+          envFrom:
+            - configMapRef: {name: kimchi-config}
+            - secretRef: {name: kimchi-secret}
+          resources:
+            requests: {cpu: 20m, memory: 128Mi}
+            limits: {cpu: 200m, memory: 256Mi}

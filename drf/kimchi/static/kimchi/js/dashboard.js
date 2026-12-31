@@ -1,6 +1,7 @@
 /* SCR-06 품질 대시보드 (D-01 ~ D-08 · 관리자 전용)
  *
- * - 요약 숫자와 차트는 마지막 Data Mart 집계(MartSnapshot) 기준이다. [데이터 갱신]이 D-01 로 다시 집계한다.
+ * - 요약 숫자와 차트는 마지막 Data Mart 집계(MartSnapshot) 기준이다. 새 검사가 있으면 서버가 자동으로 집계하고,
+ *   화면은 10초마다 새 집계가 있는지 확인해 바꾼다. [데이터 갱신]은 기다리지 않고 바로 집계한다(D-01).
  * - 실패 작업 표만 운영 DB 를 바로 읽는다(D-08 · 실시간).
  * - 기간 · 교대를 바꾸면 바로 다시 조회한다. 빠르게 여러 번 바꾸면 마지막 조건의 응답만 그린다.
  * - 판정 색은 앱 전체와 같다(common.css --fill-ok · --fill-ng · --fill-unknown). 색만으로 구분하지 않도록
@@ -26,7 +27,8 @@
   const hasChartLib = typeof window.Chart !== "undefined";   // CDN 을 못 받으면 표로 보여 준다
   if (hasChartLib) Object.assign(Chart.defaults.font, { family: getComputedStyle(document.body).fontFamily, size: 13 });
   const charts = {};
-  const state = { seq: 0, failPage: 1 };
+  const POLL_MS = 10000;
+  const state = { seq: 0, failPage: 1, snapshotId: null, sourceCount: 0 };
 
   // ── 메시지 ─────────────────────────────────────────
   function say(text, ok = false) {
@@ -83,8 +85,9 @@
     };
   }
   function bars(fill, label, data, maxBarThickness = 22) {
-    return { label, data, backgroundColor: css(fill), borderColor: css("--surface-1"), borderWidth: 2,
-             borderSkipped: false, borderRadius: 2, maxBarThickness };
+    // 많은 날 옆의 1건도 보이게 최소 길이를 둔다. 0건은 null 로 넘겨 막대를 그리지 않는다
+    return { label, data: data.map((n) => n || null), backgroundColor: css(fill), borderColor: css("--surface-1"), borderWidth: 2,
+             borderSkipped: false, borderRadius: 2, maxBarThickness, minBarLength: 7 };
   }
   // 막대 수에 맞춰 높이를 정한다 (막대 1개에 280px 를 쓰지 않는다)
   function fitHeight(key, count, legend) {
@@ -155,7 +158,7 @@
       items.push(`재시도 안 한 실패 작업 <b>${num(fails.open_count)}</b>건${shift ? " (모든 교대)" : ""}`);
     }
     const box = $("dashboard-attention");
-    const staleNote = stale ? `<span class="muted">집계 후 새 실패 발생, [데이터 갱신]으로 위 숫자에 반영</span>` : "";
+    const staleNote = stale ? `<span class="muted">집계 후 새 실패 발생, 다음 집계 때 위 숫자에 반영</span>` : "";
     if (!items.length) {
       box.className = "attention";
       box.innerHTML = `${ICON.check}<span>확인할 판정보류 · 실패 작업 없음</span>${staleNote}`;
@@ -291,6 +294,8 @@
   // ── 조회 ───────────────────────────────────────────
   async function loadLatest() {
     const s = await apiFetch(`${API}/marts/latest/`);
+    state.snapshotId = s?.id ?? null;
+    state.sourceCount = s?.source_count ?? 0;
     if (!s || s.id === null) {
       $("dashboard-last-gen").textContent = "집계한 데이터 없음";
       return null;
@@ -300,14 +305,15 @@
     return s;
   }
 
-  async function loadAll() {
+  // auto: 자동 갱신. 보고 있던 실패 작업 쪽을 유지한다. 끝까지 그리면 true
+  async function loadAll({ auto = false } = {}) {
     const seq = ++state.seq;
     const from = $("dashboard-from").value, to = $("dashboard-to").value;
     if (from && to && from > to) { say("시작일이 종료일보다 늦음"); return; }
     say(hasChartLib ? "" : "차트 불러오기 실패, 표로 표시");
     document.querySelector("main").setAttribute("aria-busy", "true");
     try {
-      state.failPage = 1;
+      if (!auto) state.failPage = 1;
       const [latest, fails] = await Promise.all([loadLatest(), loadFailures()]);
       if (seq !== state.seq) return;
       if (!latest) {
@@ -330,11 +336,28 @@
       renderModels(md, shift);
       balanceGrid();
       renderAttention(s, fails, !shift && fails.count > s.failed_job_count, shift);
+      return true;
     } catch (e) {
       if (seq !== state.seq) return;
       say(e.status === 403 ? "관리자 전용, 관리자 계정으로 로그인 필요" : `불러오기 실패: ${e.message}`);
     } finally {
       if (seq === state.seq) document.querySelector("main").removeAttribute("aria-busy");
+    }
+  }
+
+  // ── 자동 갱신: 새 집계(MartSnapshot)가 생겼을 때만 화면을 다시 그린다 ──
+  async function poll() {
+    if (document.hidden || $("dashboard-refresh-btn").disabled || document.querySelector("main").hasAttribute("aria-busy")) return;
+    try {
+      const s = await apiFetch(`${API}/marts/latest/`);
+      if (!s || s.id === null || s.id === state.snapshotId) return;
+      const added = s.source_count - state.sourceCount;
+      // 화면을 켜 둔 채 날짜가 바뀌어도 "오늘 · 이번 달"에 새 검사가 들어오게 기간을 다시 계산한다
+      const preset = document.querySelector('#dashboard-range button[aria-pressed="true"]');
+      if (preset) setRange(preset.dataset.range);
+      if (await loadAll({ auto: true })) say(added > 0 ? `새 검사 결과 ${num(added)}건 반영` : "새 집계 반영", true);
+    } catch {
+      // 잠깐 끊긴 것일 수 있어 지금 숫자를 그대로 두고 다음 차례에 다시 확인한다
     }
   }
 
@@ -344,7 +367,7 @@
   for (const id of ["dashboard-from", "dashboard-to"]) {
     $(id).addEventListener("change", () => { markPreset(null); loadAll(); });
   }
-  $("dashboard-shift").addEventListener("change", loadAll);
+  $("dashboard-shift").addEventListener("change", () => loadAll());
   $("dashboard-fail-prev").addEventListener("click", () => { state.failPage--; loadFailures().catch((e) => say(e.message)); });
   $("dashboard-fail-next").addEventListener("click", () => { state.failPage++; loadFailures().catch((e) => say(e.message)); });
   $("dashboard-refresh-btn").addEventListener("click", async () => {
@@ -366,4 +389,6 @@
 
   setRange("month");
   loadAll();
+  setInterval(poll, POLL_MS);
+  document.addEventListener("visibilitychange", poll);   // 다른 탭에서 돌아오면 바로 확인
 })();

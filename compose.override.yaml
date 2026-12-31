@@ -1,5 +1,5 @@
 # 12-3 · 12-5 모니터링 스택 — Prometheus(:9090) · Grafana(:3000) + Worker 다중 프로세스 계측(:9101)
-# compose.yaml 과 자동 병합되어 총 7개 컨테이너로 실행된다.
+# compose.yaml 과 자동 병합되어 총 8개 컨테이너로 실행된다.
 # 실행: docker compose up -d --build
 
 services:

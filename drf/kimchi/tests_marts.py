@@ -12,6 +12,7 @@ import tempfile
 from datetime import datetime
 
 from django.contrib.auth import get_user_model
+from django.core.cache import caches
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -24,9 +25,13 @@ from unittest.mock import patch
 
 import pandas as pd
 
-from .lakehouse import clear_mart_cache, read_mart, refresh_marts
+from .lakehouse import (
+    MartValidationError, clear_mart_cache, lakehouse_root, marts_outdated, prune_auto_snapshots, read_mart, refresh_marts,
+    snapshot_dir,
+)
 from .services import evaluate_detections
 from .shifts import KST, shift_of
+from .tasks import refresh_marts_auto
 
 TMP = tempfile.mkdtemp(prefix="lakehouse-test-")
 
@@ -90,6 +95,63 @@ class MartBuildTests(TestCase):
     def build(self):
         snap = refresh_marts()
         return snap, {n: read_mart(snap, n) for n in ["mart_shift", "mart_defect_type", "mart_device", "mart_model"]}
+
+    # ── 자동 집계 (Celery Beat) ──
+    def test_auto_refresh_runs_only_when_results_changed(self):
+        refresh_marts_auto()
+        first = MartSnapshot.objects.get()
+        self.assertEqual((first.source_count, first.summary["trigger"]), (6, "auto"))
+        refresh_marts_auto()   # 바뀐 것이 없으면 새로 만들지 않는다
+        self.assertEqual(MartSnapshot.objects.count(), 1)
+
+        self.make_event(kst(2026, 12, 4, 9, 0), self.dev1, boxes([(3, 0.9)]), 100)
+        refresh_marts_auto()
+        last = MartSnapshot.objects.latest("id")
+        self.assertEqual((MartSnapshot.objects.count(), last.source_count), (2, 7))
+        self.assertEqual(last.summary["totals"]["ng"], first.summary["totals"]["ng"] + 1)
+
+    def test_waiting_job_does_not_trigger_but_review_and_failure_do(self):
+        refresh_marts()   # 버튼으로 집계한 뒤에도 바뀐 것이 없으면 자동 집계는 쉰다
+        self.assertFalse(marts_outdated())
+        job = InspectionJob.objects.create(device=self.dev1, input_ref="t/wait.jpg", status="PENDING")
+        self.assertFalse(marts_outdated())
+        InspectionJob.objects.filter(pk=job.pk).update(status="FAILED")
+        self.assertTrue(marts_outdated())
+        refresh_marts()
+        InferenceEvent.objects.filter(event_id="T-1").update(final_decision="NG", reviewed_at=kst(2026, 12, 5, 9))
+        self.assertTrue(marts_outdated())
+
+    def test_auto_refresh_skips_while_another_is_running(self):
+        lock = caches["captures"]
+        lock.add("mart-refresh", 1, timeout=60)
+        self.addCleanup(lock.delete, "mart-refresh")
+        refresh_marts_auto()
+        self.assertEqual(MartSnapshot.objects.count(), 0)
+
+    def test_failed_auto_refresh_keeps_last_snapshot_and_leaves_no_folder(self):
+        snap = refresh_marts()
+        self.make_event(kst(2026, 12, 4, 9, 0), self.dev1, [], 100)
+        before = set(lakehouse_root().iterdir())
+        with patch("kimchi.lakehouse.validate", side_effect=MartValidationError("건수 불일치")):
+            refresh_marts_auto()
+        self.assertEqual(MartSnapshot.objects.get().pk, snap.pk)
+        self.assertEqual(set(lakehouse_root().iterdir()), before)
+        refresh_marts_auto()   # 잠금이 풀려 있어 다음 차례에 다시 집계한다
+        self.assertEqual(MartSnapshot.objects.count(), 2)
+
+    def test_prune_keeps_recent_auto_and_all_manual(self):
+        manual = refresh_marts()
+        auto = [refresh_marts(trigger="auto") for _ in range(3)]
+        self.assertEqual(prune_auto_snapshots(keep=2), 1)
+        self.assertEqual(set(MartSnapshot.objects.values_list("pk", flat=True)), {manual.pk, auto[1].pk, auto[2].pk})
+        self.assertFalse(snapshot_dir(auto[0]).exists())
+        self.assertTrue(snapshot_dir(manual).exists())
+
+    def test_photo_path_reaches_bronze_and_silver(self):
+        snap = refresh_marts()
+        self.assertIn('"job__input_ref": "t/1.jpg"', (snapshot_dir(snap) / "bronze_events.jsonl").read_text(encoding="utf-8"))
+        silver = read_mart(snap, "silver_events")
+        self.assertEqual(silver.set_index("event_id").loc["T-1", "input_ref"], "t/1.jpg")
 
     # ── 판정 · 교대 규칙 ──
     def test_shift_boundaries(self):
