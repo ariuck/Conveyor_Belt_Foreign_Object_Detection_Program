@@ -126,7 +126,7 @@ docker compose -f compose.yaml exec django python manage.py createsuperuser
 | 팀원 | 주요 담당 | 직접 구현 및 주요 성과 |
 | --- | --- | --- |
 | **강동연** (`ariuck`) | 팀장 · 모니터링 · Edge 연동 | Prometheus·Grafana 운영 알림 규칙 및 표준 로그 체계 정립, 실물 Jetson 첫 배포·연동, 다흥카메라 실시간 화면(`edge/live_view.py`)·원클릭 실행(`start_camera.py`), 운영 검증 스크립트 |
-| **지혜성** (`Hyesung`) | AI 모델 · 백엔드 · 모니터링 · Jetson GPU | DB 11개 테이블 확장 · REST API 26개 · Data Mart 집계 구현, Docker Compose 와 Prometheus·Grafana 첫 구성, 부하 실험 A~D, PR 자동 테스트(`ci.yml`), 라벨 정제와 모델 개선(`kimchi_v7`~`v11`), Jetson GPU(TensorRT) 추론 전환(`trt_session.py`), 다흥 카메라 실물 10장 검사, Celery Beat 대시보드 자동 반영 |
+| **지혜성** (`Hyesung`) | AI 모델 · 백엔드 · 모니터링 · Jetson GPU | DB 11개 테이블 확장 · REST API 26개 · Data Mart 집계 구현, Docker Compose 와 Prometheus·Grafana 첫 구성, 부하 실험 A~D, 대시보드 읽기 캐시, PR 자동 테스트(`ci.yml`), 라벨 정제와 모델 개선(`kimchi_v7`~`v11`), Jetson GPU(TensorRT) 추론 전환(`trt_session.py`), 다흥 카메라 실물 10장 검사, Celery Beat 대시보드 자동 반영 |
 | **김석범** (`tjrqja021206-a11y`) | AWS EC2 · CI/CD · 백엔드 운영 · AI 실험 | AWS EC2 운영 배포(`deploy/ec2/compose.ec2.yaml`, `deploy/ec2/service.sh`), GitHub Actions CI/CD 자동 빌드·추론 검사·배포 파이프라인, 사용자 관리 화면(`users.html`), 인수인계 DB 집계 최적화, `v6` 이물 합성 실험(`exp200~202`) |
 | **손상우** (`sonsw4010-cmyk`) | 초기 웹·AI 서빙 · AI 실험(`v6~v8`) · K8s/Edge 검증 | 초기 DB/화면/규약 설계, Django 화면 6종(`SCR-01~05, 08`)·FastAPI `ai-server` 초기 구현 및 연동 테스트(53 tests), PostgreSQL 커넥션 풀 최적화(`CONN_MAX_AGE=60`), `08·09` AI 설계·실험 보고서 작성, `v6` 소형 갈변 보호·`box=10` 파인튜닝(`exp160~169`) 및 Model Soup(`soup2_v6_cp3`)으로 Val 104장 mAP50-95 단일 0.7875 · WBF 0.8036 달성, K8s 장애복구·HPA 검증 및 Raspberry Pi·Jetson 연동 |
 | **김동훈** (`ccbb1296`) | 모니터링 · K8s 복합장애 · AI 실험 | 모니터링 시나리오(`S1~S5`) 재현 측정, Kubernetes 복합 장애 및 HPA 끔/켬 비교 검증(`16_복합장애시나리오`), `v6` 갈변 개선 실험(`exp061, 075~078, 120`), 쿼리 최적화 |
