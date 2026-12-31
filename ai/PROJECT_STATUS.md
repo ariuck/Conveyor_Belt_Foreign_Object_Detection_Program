@@ -1,6 +1,6 @@
 # 프로젝트 종료 현황
 
-[전체 프로젝트](README.md) · [라벨링 단계](subject7/README.md) · [모델 학습 단계](subject8/README.md)
+[전체 프로젝트](README.md) · [라벨링 단계](labeling/README.md) · [모델 학습 단계](detection/README.md)
 
 **라벨링·모델 학습 단계는 2026-10-21 종료했고, 2026-10-22 발표를 마쳤습니다.** 종료 시점의 제공 기능·검증 근거·알려진 한계를 아래와 같이 기록합니다.
 
@@ -8,7 +8,7 @@
 |---|---|
 | 라벨링 단계 | 라벨링 도구·900장 전수 교차검수·최종 데이터·QA·테스트 기록 확보 |
 | 모델 학습 단계 | 데이터 분할·학습·개선 실험·Final 선택·Frozen Test·웹 시연·보고서 확보 |
-| 발표자료 | 2026-10-22 발표 완료. 발표본을 [`subject8/presentation/`](subject8/presentation/README.md)에 보존 |
+| 발표자료 | 2026-10-22 발표 완료. 발표본을 [`detection/presentation/`](detection/presentation/README.md)에 보존 |
 | 서비스 단계 | 대상·모델·진행 방향 미정. 김치 모델을 계속 사용할지 정해지지 않음 |
 
 ## 이번에 다시 확인한 것
@@ -19,7 +19,7 @@
 - 실제 GUI의 `saveTxt()` 함수에 합성 입력을 넣은 3개 시험 통과: YOLO 좌표 변환·빈 라벨·예측 없음 처리. 모델을 새로 평가한 시험은 아닙니다.
 - 로컬 시연 영상 2개(약 65.7초·49.1초)의 파일 열기와 처음·마지막 프레임 디코딩 통과. 영상 전체 재생·음성·자막의 품질을 보장하는 검사는 아닙니다.
 
-근거: [라벨링 단계 QA](subject7/reports/qa_summary.md) · [라벨링 단계 기존 시험 보고서](subject7/reports/test_report.md) · [모델 학습 단계 현행 인수 보고서](subject8/reports/05_acceptance/acceptance_test.md) · [자동 점검 원본](subject8/reports/05_acceptance/acceptance_check.csv)
+근거: [라벨링 단계 QA](labeling/reports/qa_summary.md) · [라벨링 단계 기존 시험 보고서](labeling/reports/test_report.md) · [모델 학습 단계 현행 인수 보고서](detection/reports/05_acceptance/acceptance_test.md) · [자동 점검 원본](detection/reports/05_acceptance/acceptance_check.csv)
 
 ## 제공 기능과 확인 범위
 
@@ -29,7 +29,7 @@
 | 전용 Auto Label 배치 도구 | `12_auto_label.py`·`auto_labeler.py`는 제공하지 않음. 초기 계획의 미제공 기능으로 기록하며 완료로 바꾸지 않음 |
 | 후보 TXT → 라벨링 단계 수정·승인 전체 흐름 | 도구별 구현과 별개로 전체 흐름의 독립 시험 기록은 확인되지 않음 |
 | 다른 팀원의 새 환경 재현 | 독립 재현 결과가 기록되어 있지 않음 |
-| 초기 `demo/` 폴더 | 비어 있음. 발표용 영상은 로컬 `subject8/presentation/private/videos/`에 있으며 Git에서 제외 |
+| 초기 `demo/` 폴더 | 비어 있음. 발표용 영상은 로컬 `detection/presentation/private/videos/`에 있으며 Git에서 제외 |
 
 후보 TXT 전체 흐름과 다른 팀원의 독립 재현은 2026-10-21 종료 확인에서도 별도 기록 없음으로 정리했습니다. 발표 이후의 필수 추가 작업으로 두지 않습니다.
 
@@ -43,4 +43,4 @@
 
 ## 후속 활용
 
-Bridge 156장은 모델 학습 단계에서 사용하지 않은 보존 데이터입니다. 이 모델과 데이터를 후속 과제에 사용할 때 참고할 수 있지만, 서비스 단계의 필수 입력·모델·첫 평가 절차로 확정하지 않습니다. 다른 검출 모델이나 데이터로 전환하는 경우 요구사항·분할·평가 기준을 새로 정해야 합니다. [후속 활용 참고](subject8/docs/project/handoff/subject14_handoff.md)
+Bridge 156장은 모델 학습 단계에서 사용하지 않은 보존 데이터입니다. 이 모델과 데이터를 후속 과제에 사용할 때 참고할 수 있지만, 서비스 단계의 필수 입력·모델·첫 평가 절차로 확정하지 않습니다. 다른 검출 모델이나 데이터로 전환하는 경우 요구사항·분할·평가 기준을 새로 정해야 합니다. [후속 활용 참고](detection/docs/project/handoff/service_handoff.md)

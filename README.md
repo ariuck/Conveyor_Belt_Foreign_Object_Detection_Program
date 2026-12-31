@@ -97,7 +97,7 @@ Docker 가 있으면 된다. 저장소 전체는 학습 기록까지 약 6GB 라
 ```bash
 git clone --depth 1 --filter=blob:none --sparse https://github.com/ariuck/Conveyor_Belt_Foreign_Object_Detection_Program.git
 cd Conveyor_Belt_Foreign_Object_Detection_Program
-git sparse-checkout set --no-cone '/*' '!/ai/' '/ai/subject8/models/final/'
+git sparse-checkout set --no-cone '/*' '!/ai/' '/ai/detection/models/final/'
 
 cp .env.example .env        # 비밀번호와 키를 채운다 (만드는 명령은 18 의 ④)
 docker compose -f compose.yaml up --build -d

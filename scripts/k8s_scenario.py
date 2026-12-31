@@ -39,7 +39,7 @@ NS = "kimchi"
 GPU = "--gpu" in sys.argv
 KUBECTL = ["kubectl", f"--context=kimchi-k8s{'-gpu' if GPU else ''}", "-n", NS]     # 다른 클러스터에 잘못 실행하지 않도록 항상 지정
 HPA_FILE = ROOT / "k8s-monitoring/11-hpa.yaml"
-IMAGE_DIR = ROOT / "ai/subject8/data/yolo_v10/images/val"
+IMAGE_DIR = ROOT / "ai/detection/data/yolo_v10/images/val"
 IMAGE_COUNT = 20
 GOAL = 20                                                   # K2 · K3 성공 기준: 평균 완료시간 20% 이상 감소
 # K8 의 악조건. 모니터링 실험 C(지연) · D(오류)와 같은 값을 한 번에 넣는다. seed 2 는 30건 중 8건이 오류

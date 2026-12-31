@@ -1,31 +1,31 @@
 # 문서 작성·공유 규칙
 
-[← 전체 프로젝트](README.md) · [라벨링 단계 문서](subject7/docs/README.md) · [모델 학습 단계 문서](subject8/docs/README.md)
+[← 전체 프로젝트](README.md) · [라벨링 단계 문서](labeling/docs/README.md) · [모델 학습 단계 문서](detection/docs/README.md)
 
 ## 문서의 역할
 
 | 위치 | 담는 내용 |
 |---|---|
 | 루트 `README.md` | 프로젝트 소개·핵심 결과·구성·첫 방문자의 읽는 순서 |
-| `subject7/README.md` · `subject8/README.md` | 해당 단계의 역할·빠른 시작·결과 요약·문서 링크 |
+| `labeling/README.md` · `detection/README.md` | 해당 단계의 역할·빠른 시작·결과 요약·문서 링크 |
 | 각 단계의 `docs/README.md` | 코드 설명서와 프로젝트 문서의 목차 |
 | 각 단계의 `docs/<원본 경로>.md` | 원본 파일의 역할·입출력·주요 구성요소·사용법·주의사항 |
 | 각 단계의 `docs/project/` | 상세 가이드·기준서·설계·팀 운영·과정 기록·시연·인계 |
 | 각 단계의 `reports/` | 검증·실험의 결과와 근거 파일 |
-| `subject8/presentation/` | 라벨링·모델 학습 단계 통합 발표 화면·대본·진행표 (2026-10-22 발표본) |
+| `detection/presentation/` | 라벨링·모델 학습 단계 통합 발표 화면·대본·진행표 (2026-10-22 발표본) |
 
 ## 코드 경로를 그대로 미러링
 
 기준은 **저장소 전체가 아니라 각 단계 폴더의 루트**입니다. `docs/code/`라는 중간 폴더를 만들지 않습니다.
 
 ```text
-subject7/main.py                      → subject7/docs/main.md
-subject7/src/ui/main_window.py        → subject7/docs/src/ui/main_window.md
-subject7/tests/test_bbox_edit.py      → subject7/docs/tests/test_bbox_edit.md
-subject8/scripts/00_setup.py          → subject8/docs/scripts/00_setup.md
-subject8/app/server.py                → subject8/docs/app/server.md
-subject8/presentation/serve_deck.py   → subject8/docs/presentation/serve_deck.md
-subject8/manifests/…/tools/groups.py   → subject8/docs/manifests/…/tools/groups.md
+labeling/main.py                      → labeling/docs/main.md
+labeling/src/ui/main_window.py        → labeling/docs/src/ui/main_window.md
+labeling/tests/test_bbox_edit.py      → labeling/docs/tests/test_bbox_edit.md
+detection/scripts/00_setup.py          → detection/docs/scripts/00_setup.md
+detection/app/server.py                → detection/docs/app/server.md
+detection/presentation/serve_deck.py   → detection/docs/presentation/serve_deck.md
+detection/manifests/…/tools/groups.py   → detection/docs/manifests/…/tools/groups.md
 ```
 
 - Python 파일을 추가·이름 변경·삭제하면 **같은 커밋에서** 대응 문서도 함께 바꿉니다. 비어 있는 `__init__.py`는 제외합니다.
@@ -59,11 +59,11 @@ subject8/manifests/…/tools/groups.py   → subject8/docs/manifests/…/tools/g
 
 | 단계 | 가상환경 | 의존성 | 준비 |
 |---|---|---|---|
-| 라벨링 단계 | `subject7/.venv` | `subject7/requirements.txt` | [라벨링 단계 README](subject7/README.md) (모델 학습 단계 올인원 준비가 함께 만듦) |
-| 모델 학습 단계 | `subject8/.venv` | `subject8/requirements.txt` | `cd ai/subject8 && python3 scripts/00_setup.py` |
+| 라벨링 단계 | `labeling/.venv` | `labeling/requirements.txt` | [라벨링 단계 README](labeling/README.md) (모델 학습 단계 올인원 준비가 함께 만듦) |
+| 모델 학습 단계 | `detection/.venv` | `detection/requirements.txt` | `cd ai/detection && python3 scripts/00_setup.py` |
 
-- 라벨링·모델 학습 단계는 하나로 이어진 프로젝트입니다. 모델 학습 단계가 `subject7/data/`의 최종 라벨·원본 사진을 직접 읽고, [`00_setup.py`](subject8/docs/scripts/00_setup.md)는 이 두 단계의 가상환경·데이터만 준비합니다.
-- 새 단계(예: `subject9/`)는 라벨링·모델 학습 단계와 독립입니다. 자기 폴더 안에 `requirements.txt`·`.venv`·준비 방법(README)을 두고, `subject7/`·`subject8/`의 가상환경이나 `00_setup.py`에 기대지 않습니다. `00_setup.py`에 다른 단계의 단계를 넣지 않습니다.
+- 라벨링·모델 학습 단계는 하나로 이어진 프로젝트입니다. 모델 학습 단계가 `labeling/data/`의 최종 라벨·원본 사진을 직접 읽고, [`00_setup.py`](detection/docs/scripts/00_setup.md)는 이 두 단계의 가상환경·데이터만 준비합니다.
+- 새 단계(예: `machine_vision/`)는 라벨링·모델 학습 단계와 독립입니다. 자기 폴더 안에 `requirements.txt`·`.venv`·준비 방법(README)을 두고, `labeling/`·`detection/`의 가상환경이나 `00_setup.py`에 기대지 않습니다. `00_setup.py`에 다른 단계의 단계를 넣지 않습니다.
 - 다른 단계의 결과(라벨·모델 등)를 가져다 쓰면 어느 파일을 어떤 버전으로 쓰는지 그 단계의 README에 적습니다.
 - `.venv/`는 저장소 맨 위 `.gitignore`가 어느 폴더에서든 제외합니다.
 
@@ -72,8 +72,8 @@ subject8/manifests/…/tools/groups.py   → subject8/docs/manifests/…/tools/g
 `ai/` 폴더에서 실행합니다 (`cd ai`). 문서의 존재 여부를 검사하며, 내용·화면·성능까지 검증하는 명령은 아닙니다.
 
 ```bash
-python3 subject7/tools/check_docs.py subject7
-python3 subject7/tools/check_docs.py subject8
+python3 labeling/tools/check_docs.py labeling
+python3 labeling/tools/check_docs.py detection
 git diff --check
 git status --short
 ```

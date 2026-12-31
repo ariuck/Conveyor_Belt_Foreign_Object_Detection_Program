@@ -97,7 +97,7 @@ Jetson CPU 속도를 줄이려고 입력 크기를 줄이고 INT8(8비트)로 �
 - **지금 모델을 유지합니다.** 1.9 ~ 4.2배 빨라지지만 모두 정한 기준을 넘지 못했습니다. 이물을 놓치지 않는 것이 속도보다 먼저입니다.
 - **속도가 꼭 필요하면 `exp050` · 2240 · INT8 이 가장 가깝습니다.** 찾은 이물은 3개만 줄고 이물 점수는 1.1%p 낮습니다.
 - 위 시간은 PC 값이고, INT8 모델은 Jetson 에서 재지 않았습니다. 모델을 줄이는 대신 GPU 로 속도를 올렸기 때문입니다 (2-6).
-- 재현: `ai/subject8/scripts/130_jetson_lite.py` · 결과 `ai/subject8/reports/jetson_lite_int8.csv` · `jetson_lite_val.csv`
+- 재현: `ai/detection/scripts/130_jetson_lite.py` · 결과 `ai/detection/reports/jetson_lite_int8.csv` · `jetson_lite_val.csv`
 
 ### 2-4. 배포와 연결
 

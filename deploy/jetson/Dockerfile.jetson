@@ -14,7 +14,7 @@ RUN grep -E '^torch(vision)?==' requirements.txt > torch.txt \
     && pip install --no-cache-dir -r torch.txt --index-url https://download.pytorch.org/whl/cpu \
     && pip install --no-cache-dir -r requirements.txt onnx==1.24.0
 # 가벼운 장비용 단일 모델 exp268. 고른 이유는 docs/15 의 4장
-COPY deploy/jetson/export_onnx.py ai/subject8/models/final/service_single.pt ./
+COPY deploy/jetson/export_onnx.py ai/detection/models/final/service_single.pt ./
 RUN python export_onnx.py service_single.pt best.onnx
 
 # 2단계: 추론에 필요한 것만 담는다. Jetson 의 TensorRT 가 Python 3.10 용이라 3.10 을 쓴다.
@@ -33,6 +33,6 @@ COPY ai-server/main.py ai-server/image_validation.py ai-server/metrics.py ./
 COPY ai-server/jetson/*.py ./jetson/
 COPY --from=export /export/best.onnx ./models/best.onnx
 # Jetson GPU 용 모델 파일. AI_ENGINE_PATH 를 줄 때만 쓴다 (deploy/jetson/make_engine.sh)
-COPY ai/subject8/models/final/service_single_jetson.engine ./models/best.engine
+COPY ai/detection/models/final/service_single_jetson.engine ./models/best.engine
 EXPOSE 8001
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8001"]

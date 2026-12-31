@@ -7,7 +7,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 ONNX="${1:?ONNX 파일을 입력하세요}"
-TARGET=ai/subject8/models/final/service_single_jetson.engine
+TARGET=ai/detection/models/final/service_single_jetson.engine
 # shellcheck source=/dev/null
 source "$HOME/.config/kimchi/target"
 HOST="${JETSON_HOST:?target 파일에 JETSON_HOST가 없습니다}"

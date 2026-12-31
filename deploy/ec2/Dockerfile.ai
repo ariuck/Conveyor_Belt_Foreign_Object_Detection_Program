@@ -21,7 +21,7 @@ RUN grep -E '^torch(vision)?==' requirements.txt > torch.txt \
 
 COPY ai-server/*.py ./
 # 가벼운 장비용 단일 모델 exp268. 고른 이유는 docs/15 의 4장
-COPY ai/subject8/models/final/service_single.pt ./models/best.pt
+COPY ai/detection/models/final/service_single.pt ./models/best.pt
 
 EXPOSE 8001
 
