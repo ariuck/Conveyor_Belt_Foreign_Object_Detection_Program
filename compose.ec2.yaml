@@ -1,4 +1,4 @@
-# EC2 에서 전체 서비스를 운영용으로 실행하는 설정. compose.yaml 에 겹쳐 쓴다 (모니터링을 뺀 7개 컨테이너).
+# EC2 에서 전체 서비스를 운영용으로 실행하는 설정. compose.yaml 에 겹쳐 쓴다 (모니터링까지 9개 컨테이너).
 # 직접 실행하지 않고 deploy/service.sh 가 쓴다. 메모리 제한은 4GB 서버(c7i-flex.large) 기준이다.
 
 x-service: &service
@@ -55,9 +55,12 @@ services:
       start_period: 60s
     mem_limit: 768m
 
-  # DB 구조가 최신이 된 뒤에 시작한다
+  # DB 구조가 최신이 된 뒤에 시작한다. 지표(:9101)를 내보내는 실행 명령은 공장 버전과 같은 것을 쓴다
   worker:
     <<: *service
+    extends:
+      file: compose.override.yaml
+      service: worker
     image: kimchi-backend:${RELEASE:-local}
     depends_on:
       django:
@@ -69,6 +72,22 @@ services:
     <<: *service
     image: kimchi-backend:${RELEASE:-local}
     mem_limit: 256m
+
+  # 모니터링은 공장 버전의 설정을 그대로 쓰고 메모리만 제한한다.
+  # 서버 안에서만 열리므로 SSH 터널로 본다 (docs/12 2-5)
+  prometheus:
+    <<: *service
+    extends:
+      file: compose.override.yaml
+      service: prometheus
+    mem_limit: 256m
+
+  grafana:
+    <<: *service
+    extends:
+      file: compose.override.yaml
+      service: grafana
+    mem_limit: 384m
 
   # 밖에서 들어오는 유일한 입구. SITE_DOMAIN 을 적으면 HTTPS 인증서를 자동으로 받는다.
   # 적지 않으면 서버 안에서만 열리므로 SSH 터널로 접속한다
@@ -93,3 +112,5 @@ services:
 volumes:
   static_data:
   caddy_data:
+  prometheus_data:
+  grafana_data:

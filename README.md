@@ -37,6 +37,7 @@
 flowchart LR
     U1["브라우저<br/>사진 올리기"] --> E1
     C1["카메라 PC<br/>촬영"] -->|"HTTPS"| E1
+    E1 --> L1["Raspberry Pi<br/>신호등"]
     subgraph SV["서버 버전 · AWS EC2 한 대"]
         E1["화면 · 판정 · DB"] --> A1["AI 추론<br/>PyTorch"]
     end
@@ -52,11 +53,11 @@ flowchart LR
 | 사진 | 카메라 PC 촬영 (인터넷 · HTTPS) · 파일 올리기 | 카메라 PC 촬영 (공장 안 네트워크) · 파일 올리기 |
 | 화면 · 판정 · DB | EC2 (`compose.yaml` + `compose.ec2.yaml`) | 공장 PC (`compose.yaml` + `compose.override.yaml`) |
 | AI 추론 | 같은 EC2 의 `ai-server` | Jetson 의 `ai-server` (`.env` 의 `AI_SERVER_URL` 로 연결) |
-| 결과 표시 | 웹 화면 | 웹 화면 · Raspberry Pi 신호등 |
-| 모니터링 (Grafana) | 없음 | 공장 PC 에서 함께 실행 |
+| 결과 표시 | 웹 화면 · Raspberry Pi 신호등 (인터넷 · HTTPS) | 웹 화면 · Raspberry Pi 신호등 |
+| 모니터링 (Grafana) | 같은 EC2 에서 함께 실행 (SSH 로 연결해서 봄) | 공장 PC 에서 함께 실행 |
 | 설치 방법 | [docs/12 2-5](docs/12_서비스배포및운영보고서.md) | [docs/11](docs/11_EdgeAI및장비연동보고서.md) |
-| 확인한 것 | ✅ 실제 EC2 에서 설치 · 검사 · 새 버전 교체 | ✅ 실물 Jetson · Raspberry Pi 로 배추 사진 검사, 다흥 카메라로 인쇄 사진 10장 검사 |
-| 남은 것 | ⏳ 자동 종료 · 껐다 켠 뒤 복구 · 실제 EC2 에 카메라 연결 (PC 에서 같은 구성으로 확인) | ⏳ 실제 배추 · 움직이는 컨베이어. 공장 PC 의 웹은 아직 그 PC 에서만 열리는 시연용 설정 |
+| 확인한 것 | ✅ 실제 EC2 에서 설치 · 검사 · 새 버전 교체 · 자동 종료 · 껐다 켠 뒤 복구 | ✅ 실물 Jetson · Raspberry Pi 로 배추 사진 검사, 다흥 카메라로 인쇄 사진 10장 검사 |
+| 남은 것 | ⏳ 실제 EC2 에서 카메라 촬영 검사 · 신호등 · 모니터링 (PC 에서 같은 구성으로 확인) | ⏳ 실제 배추 · 움직이는 컨베이어. 공장 PC 의 웹은 아직 그 PC 에서만 열리는 시연용 설정 |
 
 - **같은 것:** 화면, API, 판정 기준, DB 구조, 모델(`exp268`). 그래서 브랜치를 나누지 않고 `main` 하나로 관리합니다.
 - **다른 것:** 컨테이너 설정과 AI 이미지뿐입니다. 어떤 파일이 어느 버전 것인지는 [deploy/README.md](deploy/README.md) 에 있습니다.
@@ -112,7 +113,7 @@ flowchart LR
     LH -->|"D-01 ~ D-08"| UI
 ```
 
-두 버전을 합친 그림입니다. 카메라 PC 는 두 버전에서 모두 쓰고, Raspberry Pi · Jetson 은 공장 버전에서만 씁니다. AI 추론은 기본으로 같은 컴퓨터의 `ai-server` 가 하고, `.env` 의 `AI_SERVER_URL` 을 Jetson 주소로 바꾸면 Jetson 이 대신합니다.
+두 버전을 합친 그림입니다. 카메라 PC 와 Raspberry Pi 는 두 버전에서 모두 쓰고, Jetson 은 공장 버전에서만 씁니다. AI 추론은 기본으로 같은 컴퓨터의 `ai-server` 가 하고, `.env` 의 `AI_SERVER_URL` 을 Jetson 주소로 바꾸면 Jetson 이 대신합니다.
 
 ---
 
@@ -346,6 +347,8 @@ Insomnia 또는 Postman 에서 [`docs/api_collection/kimchi_api.postman_collecti
 | **서버 (EC2)** | 전체 서비스 설치 | EC2 에서 `bash deploy/service.sh setup` | [docs/12 2-5](docs/12_서비스배포및운영보고서.md) |
 | | 새 버전으로 교체 | EC2 에서 `bash deploy/service.sh update` | [docs/12 2-5](docs/12_서비스배포및운영보고서.md) |
 | | 카메라 연결 (카메라 PC) | `edge/.env` 의 `SERVER` 에 `https://` 주소를 적고 `python edge/start_camera.py` | [docs/11 2-5](docs/11_EdgeAI및장비연동보고서.md) |
+| | 신호등 켜기 → `http://127.0.0.1:18080` | `SERVER=https://주소 bash deploy/run_light.sh` | [docs/11 3-2](docs/11_EdgeAI및장비연동보고서.md) |
+| | 모니터링 보기 → `http://127.0.0.1:13000` | PC 에서 SSH 로 연결 | [docs/12 2-5](docs/12_서비스배포및운영보고서.md) |
 | **공장 (Jetson)** | AI 서버를 Jetson 에 배포 | `bash deploy/send.sh <TAG> jetson`, 계속 자동으로 배포하려면 `bash deploy/watch.sh jetson` (자동은 실물 확인 전) | [docs/12 2-6](docs/12_서비스배포및운영보고서.md) |
 | | 공장 PC 를 Jetson 에 연결 | `.env` 에 `AI_SERVER_URL=http://<jetson-ip>:8001` 을 적고 `docker compose up -d django worker` | [docs/11 2-4](docs/11_EdgeAI및장비연동보고서.md) |
 | | 카메라 촬영 검사 (카메라 PC) | `python edge/win_camera.py --server http://127.0.0.1:8000 --device LINE1-CAM01 --user <카메라 계정>` | [docs/11 2-5](docs/11_EdgeAI및장비연동보고서.md) |
