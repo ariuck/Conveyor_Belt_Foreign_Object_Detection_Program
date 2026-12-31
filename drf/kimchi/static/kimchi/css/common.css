@@ -93,6 +93,7 @@ header.top nav a.on { background: var(--surface-0); color: var(--text-primary); 
 .spacer { flex: 1; }
 .user-box { display: flex; align-items: center; gap: 12px; margin-left: auto; font-size: 14px; white-space: nowrap; }
 .role-pill { color: var(--shell-muted); }
+.user-box a { color: inherit; }
 .user-box button { background: transparent; border-color: #5b8074; color: inherit; }
 .user-box button:hover { background: var(--shell-raised); border-color: #8fb0a4; }
 
@@ -147,8 +148,8 @@ button, .link-btn {
 }
 button:hover, .link-btn:hover { background: var(--surface-0); border-color: var(--text-primary); }
 button:active { background: var(--border); }
-button.primary { background: var(--action); border-color: var(--action); color: #fff; }
-button.primary:hover { background: var(--action-hover); border-color: var(--action-hover); }
+button.primary, .link-btn.primary { background: var(--action); border-color: var(--action); color: #fff; }
+button.primary:hover, .link-btn.primary:hover { background: var(--action-hover); border-color: var(--action-hover); }
 button.ok-btn { background: var(--ok); border-color: var(--ok); color: #fff; }
 button.ok-btn:hover { background: #115a39; border-color: #115a39; }
 button.danger { background: var(--ng); border-color: var(--ng); color: #fff; }
@@ -299,7 +300,13 @@ body[data-auth="public"] main { max-width: none; padding: 0; }
 .auth-form h2 + p { margin: 6px 0 28px; }
 .auth-form button[type="submit"] { width: 100%; min-height: 46px; }
 .auth-links { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; }
-.auth-links button { border: 0; padding: 0; background: none; font-weight: 400; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+
+/* 복구 코드: 한 번만 보여 주므로 크게, 손으로 적기 쉽게 */
+.recovery:focus { outline: none; }
+.recovery > h2 { margin-bottom: 12px; }
+.recovery-code { display: block; margin: 16px 0; padding: 16px; border: 2px solid var(--text-primary); border-radius: var(--radius); background: var(--surface-1); font: 700 24px/1.2 ui-monospace, Consolas, monospace; letter-spacing: 0.04em; text-align: center; white-space: nowrap; user-select: all; }
+.account { max-width: 560px; }
+.account form > p:first-child { margin-bottom: 16px; }
 
 /* 덩어리 사이 간격 (위 규칙의 margin: 0 보다 뒤에 둔다) */
 .section { margin-top: 28px; }

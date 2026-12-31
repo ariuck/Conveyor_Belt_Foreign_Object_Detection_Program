@@ -55,6 +55,16 @@ def signup_page(request):
     return render(request, "kimchi/signup.html")
 
 
+def password_reset_page(request):
+    """SCR-02 /password-reset/ — 비밀번호 찾기 (아이디 · 복구 코드로 새 비밀번호 정하기)."""
+    return render(request, "kimchi/password_reset.html")
+
+
+def account_page(request):
+    """/account/ — 내 복구 코드 만들기 (로그인 사용자)."""
+    return render(request, "kimchi/account.html", {"auth_level": "user"})
+
+
 def inspection_page(request):
     """SCR-03 /inspection/ — 메인 검사 화면 (로그인 사용자)."""
     return render(request, "kimchi/inspection.html", {"active_nav": "inspection", "auth_level": "user"})

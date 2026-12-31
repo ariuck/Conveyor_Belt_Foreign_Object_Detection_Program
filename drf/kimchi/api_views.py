@@ -28,6 +28,8 @@ from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenRefreshView
 
+from . import recovery
+from .authentication import revoke_refresh_tokens
 from .models import (
     DetectionResult,
     Device,
@@ -55,6 +57,7 @@ from .serializers import (
     InspectionJobSerializer,
     LoginSerializer,
     NGActionSerializer,
+    PasswordResetSerializer,
     SignupSerializer,
     UserMeSerializer,
 )
@@ -101,7 +104,20 @@ def _parse_iso_date(value):
         return None
 
 
-# ── 03. 인증 (A-01 · A-02 · A-05 · A-06) ──────────────────────
+# ── 03. 인증 (A-01 · A-02 · A-05 ~ A-08) ──────────────────────
+class LimitedView(APIView):
+    """같은 IP 의 시도 횟수를 settings 의 throttle_scope 비율로 막는다 (비밀번호 · 복구 코드 무작위 대입 방지)."""
+
+    throttle_classes = [ScopedRateThrottle]
+    throttled_message, throttled_code = "", ""
+
+    def throttled(self, request, wait):
+        seconds = math.ceil(wait or 60)
+        exc = Throttled(detail=f"{self.throttled_message}, {seconds}초 뒤 다시 시도", code=self.throttled_code)
+        exc.wait = seconds   # Retry-After 헤더
+        raise exc
+
+
 class SignupView(APIView):
     # 로그인 전 화면에서 부르므로 토큰을 보지 않는다 (만료된 토큰이 남아 있어도 401 로 막히지 않게)
     authentication_classes = []
@@ -116,12 +132,13 @@ class SignupView(APIView):
                 "id": user.id,
                 "username": user.username,
                 "approval_status": user.approval_status,
+                "recovery_code": user.new_recovery_code,   # 지금 한 번만 보여 준다 (DB 에는 해시만 남는다)
             },
             status=status.HTTP_201_CREATED,
         )
 
 
-class LoginView(APIView):
+class LoginView(LimitedView):
     """A-02 로그인 — 승인 상태를 확인한 뒤 JWT(Access · Refresh)를 발급한다.
 
     Simple JWT 의 TokenObtainPairView 는 비밀번호와 is_active 만 보므로, 승인 대기(PENDING) ·
@@ -132,14 +149,8 @@ class LoginView(APIView):
 
     authentication_classes = []
     permission_classes = [AllowAny]
-    throttle_classes = [ScopedRateThrottle]
     throttle_scope = "login"
-
-    def throttled(self, request, wait):
-        seconds = math.ceil(wait or 60)
-        exc = Throttled(detail=f"로그인 시도 초과, {seconds}초 뒤 다시 시도", code="LOGIN_THROTTLED")
-        exc.wait = seconds   # Retry-After 헤더
-        raise exc
+    throttled_message, throttled_code = "로그인 시도 초과", "LOGIN_THROTTLED"
 
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
@@ -230,6 +241,53 @@ class LogoutView(APIView):
             return error_response("NOT_YOUR_TOKEN", "본인의 refresh 토큰만 폐기 가능", status.HTTP_403_FORBIDDEN)
         refresh.blacklist()
         return Response(status=status.HTTP_205_RESET_CONTENT)
+
+
+class PasswordResetView(LimitedView):
+    """A-07 비밀번호 찾기 — 아이디와 복구 코드가 맞으면 새 비밀번호로 바꾼다. 로그인 없이 쓴다.
+
+    쓴 코드는 바로 못 쓰게 되고 새 코드를 한 번 보여 준다. 예전 로그인(Refresh)도 모두 끊는다.
+    승인 상태는 바꾸지 않으므로 승인 대기 · 반려된 계정은 비밀번호를 바꿔도 로그인할 수 없다.
+    """
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_scope = "recovery"
+    throttled_message, throttled_code = "비밀번호 찾기 시도 초과", "RECOVERY_THROTTLED"
+
+    def post(self, request):
+        serializer = PasswordResetSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        with transaction.atomic():   # 같은 코드로 동시에 두 번 바꾸지 못하게 계정을 잠근다
+            user = User.objects.select_for_update().filter(username=data["username"]).first()
+            if not recovery.is_valid_code(user, data["recovery_code"]):
+                # 아이디가 없는지, 코드가 틀렸는지는 구분해 주지 않는다
+                return error_response("INVALID_RECOVERY_CODE", "아이디 또는 복구 코드 불일치",
+                                      status.HTTP_400_BAD_REQUEST)
+            user.set_password(data["password"])
+            code = recovery.issue_code(user)
+            user.save(update_fields=["password", "recovery_code"])
+            revoke_refresh_tokens([user])
+        log_event(logger, "user.password_reset", user_id=user.pk)
+        return Response({"recovery_code": code})
+
+
+class RecoveryCodeView(LimitedView):
+    """A-08 내 복구 코드 새로 만들기. 자리를 비운 사이 남이 만들지 못하게 지금 비밀번호를 다시 확인한다."""
+
+    permission_classes = [IsAuthenticated]
+    throttle_scope = "recovery"
+    throttled_message, throttled_code = "비밀번호 확인 시도 초과", "RECOVERY_THROTTLED"
+
+    def post(self, request):
+        user = request.user
+        if not user.check_password(str(request.data.get("password", ""))):
+            return error_response("WRONG_PASSWORD", "지금 비밀번호 불일치", status.HTTP_400_BAD_REQUEST)
+        code = recovery.issue_code(user)
+        user.save(update_fields=["recovery_code"])
+        log_event(logger, "user.recovery_code", user_id=user.pk, by=user.pk)
+        return Response({"recovery_code": code})
 
 
 # ── 04. 라인 · 검사 (L-01~03 · I-01~03 · I-05 · I-06) ──────────

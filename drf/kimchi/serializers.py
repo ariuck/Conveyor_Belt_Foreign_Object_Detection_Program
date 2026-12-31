@@ -2,6 +2,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
+from . import recovery
 from .models import (
     DetectionResult,
     Device,
@@ -13,15 +14,12 @@ from .models import (
 )
 
 
-class SignupSerializer(serializers.Serializer):
+class NewPasswordSerializer(serializers.Serializer):
+    """새 비밀번호를 정하는 요청의 공통 확인 (회원가입 · 비밀번호 찾기)."""
+
     username = serializers.CharField(max_length=150)
     password = serializers.CharField(write_only=True, min_length=8)
     password2 = serializers.CharField(write_only=True)
-
-    def validate_username(self, value):
-        if User.objects.filter(username=value).exists():
-            raise serializers.ValidationError("이미 사용 중인 아이디")
-        return value
 
     def validate(self, attrs):
         if attrs["password"] != attrs["password2"]:
@@ -32,13 +30,24 @@ class SignupSerializer(serializers.Serializer):
             raise serializers.ValidationError({"password": list(exc.messages)}) from exc
         return attrs
 
+
+class SignupSerializer(NewPasswordSerializer):
+    def validate_username(self, value):
+        if User.objects.filter(username=value).exists():
+            raise serializers.ValidationError("이미 사용 중인 아이디")
+        return value
+
     def create(self, validated_data):
-        return User.objects.create_user(
-            username=validated_data["username"],
-            password=validated_data["password"],
-            is_active=False,
-            approval_status=User.ApprovalStatus.PENDING,
-        )
+        user = User(username=User.normalize_username(validated_data["username"]), is_active=False,
+                    approval_status=User.ApprovalStatus.PENDING)
+        user.set_password(validated_data["password"])
+        user.new_recovery_code = recovery.issue_code(user)   # DB 컬럼이 아니다. 가입 응답(A-01)에서 한 번만 쓴다
+        user.save()
+        return user
+
+
+class PasswordResetSerializer(NewPasswordSerializer):
+    recovery_code = serializers.CharField(max_length=40, write_only=True)
 
 
 class LoginSerializer(serializers.Serializer):
@@ -48,10 +57,14 @@ class LoginSerializer(serializers.Serializer):
 
 class UserMeSerializer(serializers.ModelSerializer):
     assigned_lines = serializers.SerializerMethodField()
+    has_recovery_code = serializers.SerializerMethodField()
 
     class Meta:
         model = User
-        fields = ("id", "username", "is_staff", "approval_status", "assigned_lines")
+        fields = ("id", "username", "is_staff", "approval_status", "assigned_lines", "has_recovery_code")
+
+    def get_has_recovery_code(self, obj):
+        return bool(obj.recovery_code)
 
     def get_assigned_lines(self, obj):
         if obj.is_staff:

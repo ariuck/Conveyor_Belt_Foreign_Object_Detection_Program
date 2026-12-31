@@ -1,0 +1,24 @@
+{% extends "kimchi/base.html" %}
+{% load static %}
+
+{% block title %}내 복구 코드 · 김치워리어{% endblock %}
+
+{% block content %}
+<div class="page-head"><h1>내 복구 코드</h1></div>
+<section class="panel account">
+  <form id="account-form">
+    <p>비밀번호를 잊었을 때 로그인 화면의 <strong>비밀번호 찾기</strong>에서 쓰는 코드입니다. 새로 만들면 예전 코드는 쓸 수 없습니다.</p>
+    <div class="field">
+      <label for="account-password">지금 비밀번호</label>
+      <input id="account-password" type="password" autocomplete="current-password" required>
+    </div>
+    <p id="account-message" class="msg" role="status" aria-live="polite"></p>
+    <button id="account-submit-btn" type="submit" class="primary">복구 코드 만들기</button>
+  </form>
+  {% include "kimchi/_recovery_code.html" with title="새 복구 코드" next_url="/inspection/" next_text="적어 두었습니다, 검사 화면으로" %}
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'kimchi/js/auth.js' %}"></script>
+{% endblock %}

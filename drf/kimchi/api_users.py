@@ -1,4 +1,4 @@
-"""사용자 관리 API (U-01 ~ U-03 · 관리자 전용). 화면은 SCR-07 /users/.
+"""사용자 관리 API (U-01 ~ U-04 · 관리자 전용). 화면은 SCR-07 /users/.
 
 관리자(is_staff) 계정은 여기서 바꾸거나 지우지 않는다. 실수로 자기 자신이나 다른 관리자를 막아
 아무도 못 들어오는 일을 피하고, 필요하면 Django Admin 에서 한다.
@@ -10,6 +10,7 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from . import recovery
 from .authentication import approve_accounts, reject_accounts
 from .models import Device, HandoverNote, User, UserLine
 from .permissions import IsAdminStaff, error_response
@@ -109,3 +110,19 @@ class UserDetailView(APIView):
             return in_use
         log_event(logger, "user.deleted", user_id=pk, by=request.user.pk)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class UserRecoveryCodeView(APIView):
+    """U-04 복구 코드 발급. 코드도 비밀번호도 잊은 작업자에게 전해 주면, 새 비밀번호는 본인이 정한다."""
+
+    permission_classes = [IsAdminStaff]
+
+    def post(self, request, pk):
+        with transaction.atomic():
+            user, error = _locked_worker(pk)
+            if error:
+                return error
+            code = recovery.issue_code(user)
+            user.save(update_fields=["recovery_code"])
+        log_event(logger, "user.recovery_code", user_id=user.pk, by=request.user.pk)
+        return Response({"recovery_code": code})

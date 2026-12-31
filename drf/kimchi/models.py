@@ -51,6 +51,8 @@ class User(AbstractUser):
     is_active = models.BooleanField("active", default=True, db_default=True)
     is_staff = models.BooleanField("staff status", default=False, db_default=False)   # TRUE = 관리자
     date_joined = models.DateTimeField("date joined", default=timezone.now, db_default=Now())
+    # 비밀번호 찾기용 복구 코드의 해시 (recovery.py). 빈 값 = 아직 만들지 않음
+    recovery_code = models.CharField(max_length=128, default="", db_default="", blank=True, editable=False)
 
     class Meta:
         db_table = "accounts_user"

@@ -134,7 +134,7 @@ group_3/
 │   ├── manage.py, requirements.txt, Dockerfile
 │   ├── mysite/                          # settings.py, urls.py, celery.py
 │   ├── scripts/                         # PostgreSQL 계정 · DB 준비 스크립트
-│   └── kimchi/                          # 운영 DB 11테이블 · API 36개 · Lakehouse · 화면
+│   └── kimchi/                          # 운영 DB 11테이블 · API 39개 · Lakehouse · 화면
 │       ├── models.py, serializers.py, services.py, tasks.py, ai_client.py, lakehouse.py, shifts.py
 │       ├── api_views.py, api_captures.py, captures.py, api_dashboard.py, api_users.py, api_urls.py, views.py, admin.py
 │       ├── authentication.py, permissions.py, metrics.py, pipeline_metrics.py

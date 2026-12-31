@@ -2,16 +2,19 @@ from django.urls import path
 from . import api_captures, api_dashboard, api_users, api_views
 
 urlpatterns = [
-    # 03. 인증 (A-01 · A-02 · A-03 · A-05 · A-06)
+    # 03. 인증 (A-01 ~ A-03 · A-05 ~ A-08)
     path("auth/signup/", api_views.SignupView.as_view(), name="api-auth-signup"),
     path("auth/login/", api_views.LoginView.as_view(), name="api-auth-login"),
     path("auth/token/refresh/", api_views.SafeTokenRefreshView.as_view(), name="api-auth-token-refresh"),   # A-03 Access 재발급 (Simple JWT)
     path("auth/me/", api_views.MeView.as_view(), name="api-auth-me"),
     path("auth/logout/", api_views.LogoutView.as_view(), name="api-auth-logout"),
+    path("auth/password-reset/", api_views.PasswordResetView.as_view(), name="api-auth-password-reset"),   # A-07 비밀번호 찾기
+    path("auth/recovery-code/", api_views.RecoveryCodeView.as_view(), name="api-auth-recovery-code"),      # A-08 내 복구 코드
 
-    # 03-1. 사용자 관리 (U-01 ~ U-03 · 관리자)
+    # 03-1. 사용자 관리 (U-01 ~ U-04 · 관리자)
     path("users/", api_users.UserListView.as_view(), name="api-user-list"),
     path("users/<int:pk>/", api_users.UserDetailView.as_view(), name="api-user-detail"),
+    path("users/<int:pk>/recovery-code/", api_users.UserRecoveryCodeView.as_view(), name="api-user-recovery-code"),
 
     # 04. 라인 · 검사 (L-01~03 · I-01~03 · I-05~08)
     path("lines/", api_views.LineListView.as_view(), name="api-line-list"),

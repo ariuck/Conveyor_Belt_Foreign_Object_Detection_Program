@@ -1,4 +1,4 @@
-/* SCR-07 사용자 관리 (U-01, U-02, U-03 — 관리자 전용) */
+/* SCR-07 사용자 관리 (U-01 ~ U-04 — 관리자 전용) */
 let lines = [];
 const drafts = new Map();   // 승인 전에 고른 라인 {사용자 id: [라인 id]} — 다른 사람을 처리해도 고른 것이 풀리지 않게
 
@@ -86,6 +86,20 @@ function userRow(user) {
   if (!canLogin) {
     buttons.appendChild(actionButton("승인", user.username, () =>
       send("PATCH", { approval_status: "APPROVED", line_ids: chosen() }, "승인 완료"), true));
+  }
+  if (canLogin) {
+    // 비밀번호도 코드도 잊은 사람에게 전해 준다. 새 비밀번호는 본인이 비밀번호 찾기에서 정한다
+    buttons.appendChild(actionButton("복구 코드", user.username, async () => {
+      const msg = document.getElementById("users-message");
+      if (!window.confirm(`${user.username} 의 복구 코드를 새로 만들까요?\n\n본인이 적어 둔 예전 코드는 쓸 수 없게 됩니다.`)) return;
+      try {
+        const data = await apiFetch(`/api/v1/users/${user.id}/recovery-code/`, { method: "POST" });
+        setMsg(msg, `${user.username} 복구 코드 ${data.recovery_code} (지금만 표시, 로그인 화면의 비밀번호 찾기에서 사용)`, true);
+        msg.scrollIntoView({ block: "center" });
+      } catch (err) {
+        setMsg(msg, `${user.username}: ${err.message}`);
+      }
+    }));
   }
   if (state !== "반려") {
     const text = state === "승인 대기" ? "반려" : "승인 취소";

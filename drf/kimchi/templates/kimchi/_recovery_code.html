@@ -1,0 +1,11 @@
+{# 복구 코드를 한 번 보여 주는 칸. auth.js 의 showRecoveryCode() 가 채운다 #}
+<section id="recovery-result" class="recovery" tabindex="-1" aria-labelledby="recovery-title" hidden>
+  <h2 id="recovery-title">{{ title }}</h2>
+  <p><strong>복구 코드를 적어 두세요.</strong> 비밀번호를 잊었을 때 이 코드로 직접 바꿉니다. 이 화면을 닫으면 다시 볼 수 없습니다.</p>
+  <output id="recovery-code" class="recovery-code"></output>
+  <div class="row">
+    <button id="recovery-copy-btn" type="button">코드 복사</button>
+    <a class="link-btn primary" href="{{ next_url }}">{{ next_text }}</a>
+  </div>
+  <p id="recovery-copy-message" class="muted" role="status" aria-live="polite"></p>
+</section>

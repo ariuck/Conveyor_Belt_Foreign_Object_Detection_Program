@@ -83,6 +83,7 @@ erDiagram
         boolean is_active
         boolean is_staff
         datetime date_joined
+        string recovery_code
     }
     DEVICE {
         bigint id PK

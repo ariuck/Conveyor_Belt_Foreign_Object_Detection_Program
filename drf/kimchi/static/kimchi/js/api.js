@@ -11,7 +11,7 @@ const ACCESS_TOKEN_KEY = "access_token";
 const REFRESH_TOKEN_KEY = "refresh_token";
 // 토큰 없이 부르는 인증 API (만료된 토큰을 붙이면 401 로 막히므로 헤더를 넣지 않는다)
 const REFRESH_URL = "/api/v1/auth/token/refresh/";   // A-03
-const NO_TOKEN_URLS = ["/api/v1/auth/login/", "/api/v1/auth/signup/", REFRESH_URL];
+const NO_TOKEN_URLS = ["/api/v1/auth/login/", "/api/v1/auth/signup/", "/api/v1/auth/password-reset/", REFRESH_URL];
 
 function saveTokens({ access, refresh }) {
   if (access) localStorage.setItem(ACCESS_TOKEN_KEY, access);
@@ -270,6 +270,8 @@ async function guardPage() {
     role.textContent = user.is_staff ? "관리자" : "작업자";
     role.classList.toggle("admin", Boolean(user.is_staff));
   }
+  const account = document.getElementById("nav-account");
+  if (account && !user.has_recovery_code) account.textContent = "복구 코드 만들기";
   if (user.is_staff) document.querySelectorAll(".staff-only").forEach((el) => { el.hidden = false; });
   document.body.classList.add("auth-ok");
 }

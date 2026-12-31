@@ -11,11 +11,13 @@
 
 | API ID | 기능 ID | 화면 ID | 분류 | Method | Endpoint | 권한 | 요약 |
 | --- | --- | --- | --- | :---: | --- | --- | --- |
-| `A-01` | `F-001` | SCR-01 | 인증 | `POST` | `/api/v1/auth/signup/` | 공개 | 회원가입 신청 (`PENDING` 저장) |
+| `A-01` | `F-001` | SCR-01 | 인증 | `POST` | `/api/v1/auth/signup/` | 공개 | 회원가입 신청 (`PENDING` 저장, 복구 코드 1회 표시) |
 | `A-02` | `F-002` | SCR-02 | 인증 | `POST` | `/api/v1/auth/login/` | 공개 | 로그인 (JWT Access · Refresh 발급) |
 | `A-03` | `F-002` | 공통 (`api.js`) | 인증 | `POST` | `/api/v1/auth/token/refresh/` | 공개 (Refresh 필요) | Access 재발급 (Simple JWT `TokenRefreshView` 기반 `SafeTokenRefreshView`) |
 | `A-05` | `F-002` | 공통 (`api.js` 화면 접근 확인) | 인증 | `GET` | `/api/v1/auth/me/` | 로그인 | 현재 로그인 사용자 정보·권한·담당 라인 조회 |
 | `A-06` | `F-002` | 공통 헤더 (SCR-03~08) | 인증 | `POST` | `/api/v1/auth/logout/` | 로그인 | 로그아웃 (Refresh 블랙리스트 폐기 `205` + 브라우저 토큰 삭제) |
+| `A-07` | `F-002` | SCR-02 | 인증 | `POST` | `/api/v1/auth/password-reset/` | 공개 (복구 코드 필요) | 비밀번호 찾기 — 아이디와 복구 코드로 새 비밀번호 저장 |
+| `A-08` | `F-002` | 내 복구 코드 (`/account/`) | 인증 | `POST` | `/api/v1/auth/recovery-code/` | 로그인 | 내 복구 코드 새로 만들기 (지금 비밀번호 확인) |
 | `L-01` | `F-003` | SCR-03 | 라인 | `POST` | `/api/v1/lines/{id}/start/` | 작업자(담당) | 모의 컨베이어 라인 검사 시작 |
 | `L-02` | `F-003` | SCR-03 | 라인 | `POST` | `/api/v1/lines/{id}/stop/` | 작업자(담당) | 라인 검사 정지 |
 | `L-03` | `F-003` | SCR-03, SCR-05 | 라인 | `GET` | `/api/v1/lines/` | 로그인 | 담당(또는 전체) 라인·장치·모델·기준 상태 조회 |
@@ -47,12 +49,13 @@
 | `U-01` | `F-005` | SCR-07 | 사용자 | `GET` | `/api/v1/users/` | 관리자 | 사용자 목록과 지정할 수 있는 라인 조회 |
 | `U-02` | `F-005` | SCR-07 | 사용자 | `PATCH` | `/api/v1/users/{id}/` | 관리자 | 가입 승인 · 반려, 담당 라인 지정 |
 | `U-03` | `F-005` | SCR-07 | 사용자 | `DELETE` | `/api/v1/users/{id}/` | 관리자 | 계정 삭제 (검사 기록은 남음) |
+| `U-04` | `F-005` | SCR-07 | 사용자 | `POST` | `/api/v1/users/{id}/recovery-code/` | 관리자 | 작업자 복구 코드 발급 (본인에게 전달) |
 | `F-01` | `F-003` | — (내부: Django → FastAPI) | 내부 AI | `POST` | `FastAPI /predict` *(내부)* | 서버 내부 | YOLO 객체검출 + 밝기/블러 품질 지표 산출 |
 | `F-02` | `F-003` | — (내부) | 내부 AI | `GET` | `FastAPI /health` *(내부)* | 서버 내부 | AI 서버 상태 및 로드된 모델 버전 확인 |
 
 > 브라우저는 FastAPI(`F-01`, `F-02`)를 직접 호출하지 않으며, 반드시 Django DRF API를 경유한다.
 >
-> **API 수:** Django 업무 API 36개(34개 URL) + 내부 AI API 2개 = 총 38개 API 동작. 모니터링 전용 경로인 Django `/metrics`, `/pipeline-metrics`와 FastAPI `/metrics`는 제외한다.
+> **API 수:** Django 업무 API 39개(37개 URL) + 내부 AI API 2개 = 총 41개 API 동작. 모니터링 전용 경로인 Django `/metrics`, `/pipeline-metrics`와 FastAPI `/metrics`는 제외한다.
 >
 > **화면 ID 기준**: 각 화면의 JS(`static/kimchi/js/*.js`)가 실제로 호출하는 API 로 적었다. `A-05`(내 정보)는 모든 로그인 화면이 `api.js` `guardPage()` 에서 호출한다. `I-05`(작업 상태)는 `SCR-03` 상태 조회(Polling)에 쓴다. `C-03` · `C-04` · `I-08` 은 화면이 아니라 장비 프로그램(`edge/`)이 호출한다.
 >
@@ -136,7 +139,7 @@
 
 ### `A-01` 회원가입 신청 (`POST /api/v1/auth/signup/`)
 - **Request**: `{ "username": "worker01", "password": "********", "password2": "********" }` *(토큰 없이 호출)*
-- **Response (`201 Created`)**: `{ "id": 3, "username": "worker01", "approval_status": "PENDING" }`
+- **Response (`201 Created`)**: `{ "id": 3, "username": "worker01", "approval_status": "PENDING", "recovery_code": "XXXX-XXXX-XXXX" }` — 복구 코드는 이때 한 번만 준다 (DB 에는 해시만 남음)
 - **오류 (`400`)**: 아이디 중복, 비밀번호 규칙 위반, `password != password2`
 
 ### `A-02` 로그인 (`POST /api/v1/auth/login/`)
@@ -147,7 +150,7 @@
 - **오류**: 아이디/비밀번호 불일치(`401`), `PENDING`/`REJECTED`/비활성 계정(`403`, 사유별 메시지 구분), 같은 IP 에서 1분에 10번 넘게 시도(`429` "로그인 시도 초과, N초 뒤 다시 시도" + `Retry-After` 헤더, 비율은 `.env` `LOGIN_RATE`)
 
 ### `A-05` 내 정보 조회 (`GET /api/v1/auth/me/`) & `A-06` 로그아웃 (`POST /api/v1/auth/logout/`)
-- **내 정보 (`A-05`)**: JWT 로 인증된 사용자의 `id`, `username`, `is_staff`, 담당 라인 목록 반환 (토큰 없음 · 만료 · 위조 시 `401`, 로그인 뒤 반려 · 비활성화된 계정의 토큰도 `401`)
+- **내 정보 (`A-05`)**: JWT 로 인증된 사용자의 `id`, `username`, `is_staff`, 담당 라인 목록, 복구 코드를 만들었는지(`has_recovery_code`) 반환 (토큰 없음 · 만료 · 위조 시 `401`, 로그인 뒤 반려 · 비활성화된 계정의 토큰도 `401`)
 - **로그아웃 (`A-06`)**: Request `{ "refresh": "<JWT>" }` (+ `Authorization: Bearer <access>`) → 서버가 그 Refresh 를 Simple JWT 블랙리스트에 올리고 `205 Reset Content`. 이후 그 Refresh 로 `A-03` 을 부르면 `401` (`Token is blacklisted`). 브라우저는 응답과 관계없이 `clearTokens()` 로 토큰을 지우고 `/login/` 이동
   - **오류**: `refresh` 없음 `400 REFRESH_REQUIRED`, 깨짐 · 만료 · 이미 폐기 `400 INVALID_REFRESH`, 다른 사람의 Refresh `403 NOT_YOUR_TOKEN`, Access 없음 · 만료 `401`
   - 이미 발급된 Access 는 만료(30분)까지 남는다 — JWT 특성이라 Access 수명을 짧게 둔다
@@ -157,25 +160,32 @@
 - **오류 (`401` `token_not_valid`)**: Refresh 만료 · 위조 · Access 를 넣은 경우, 로그아웃으로 폐기된(블랙리스트) 경우, 계정이 비활성(`is_active = FALSE`)이 되거나 반려(`approval_status = 'REJECTED'`)된 경우 (`USER_AUTHENTICATION_RULE` = `kimchi.authentication.can_use_token`), 관리 화면에서 반려 · 비활성화돼 그때까지 받은 Refresh 가 블랙리스트에 들어간 경우 (다시 승인돼도 다시 로그인해야 함), 계정이 지워진 경우 (`no_active_account`)
 - **화면 처리 (`api.js`)**: 업무 API 가 `401` 이면 한 번만 재발급 → 같은 요청을 다시 보낸다. 재발급도 실패하면 토큰 삭제 후 `/login/?expired=1&next=<보던 화면>` — 다시 로그인하면 보던 화면으로 돌아간다. `403`(권한 부족)은 재발급하지 않는다
 
-### `U-01` ~ `U-03` 사용자 관리 (`/api/v1/users/` — 관리자 전용)
+### `A-07` 비밀번호 찾기 (`POST /api/v1/auth/password-reset/`) & `A-08` 내 복구 코드 (`POST /api/v1/auth/recovery-code/`)
+- 가입할 때 이메일을 받지 않고 메일 서버도 없어, 메일 대신 **복구 코드**로 본인을 확인한다. 코드는 31자(헷갈리는 `0 O 1 I L` 제외) 중 12자를 임의로 뽑고, 소문자 · 빈칸 · 줄표 차이는 같은 코드로 본다 (`recovery.py`)
+- **비밀번호 찾기 (`A-07`)**: Request `{ "username": "worker01", "recovery_code": "XXXX-XXXX-XXXX", "password": "********", "password2": "********" }` *(토큰 없이 호출)* → `200` `{ "recovery_code": "<새 코드>" }`. 쓴 코드는 바로 못 쓰고, 예전에 받은 Refresh 는 모두 폐기된다. 승인 상태는 바뀌지 않는다
+  - **오류**: 아이디가 없음 · 코드가 틀림 · 코드를 만든 적 없음은 모두 같은 `400 INVALID_RECOVERY_CODE` (아이디가 있는지 알려 주지 않는다), 비밀번호 규칙 위반 · 불일치 `400` (코드는 그대로 남음), 같은 IP 에서 1분에 10번 넘게 시도 `429 RECOVERY_THROTTLED` (비율은 `LOGIN_RATE`)
+- **내 복구 코드 (`A-08`)**: Request `{ "password": "<지금 비밀번호>" }` → `200` `{ "recovery_code": "<새 코드>" }`. 예전 코드는 못 쓴다. 비밀번호가 틀리면 `400 WRONG_PASSWORD`
+
+### `U-01` ~ `U-04` 사용자 관리 (`/api/v1/users/` — 관리자 전용)
 - **목록 (`U-01` `GET`)**: `{ "lines": [{ "id": 1, "device_id": "LINE1-CAM01", "name": "...", "line_name": "LINE1" }], "users": [{ "id": 3, "username": "worker01", "approval_status": "PENDING", "is_active": false, "is_staff": false, "line_ids": [], "date_joined": "...", "last_login": null }] }`. 최근 가입한 순서이고 `lines` 에는 사용 중인 라인만 있다
 - **승인 · 라인 (`U-02` `PATCH`)**: Request `{ "approval_status": "APPROVED", "line_ids": [1, 2] }` → 바뀐 사용자 1명(`200`). 두 값 중 보낸 것만 바꾼다. `approval_status` 는 `APPROVED` · `REJECTED` 만 받고, `line_ids` 는 담당 라인 전체를 새로 정한다 (사용 중지된 라인의 지정은 그대로 둔다)
   - `REJECTED` 로 바꾸면 이미 받은 토큰도 바로 막힌다. 다시 승인해도 새로 로그인해야 한다
 - **삭제 (`U-03` `DELETE`)**: `204`. 검사 기록은 남고 검사한 사람만 비워진다 (`SET NULL`)
+- **복구 코드 발급 (`U-04` `POST`)**: `200` `{ "recovery_code": "<새 코드>" }`. 비밀번호도 코드도 잊은 작업자에게 전해 주면 새 비밀번호는 본인이 `A-07` 로 정한다
 - **오류**: 값 없음 · 없는 라인 `400`, 관리자 계정 `403 ADMIN_ACCOUNT` (자기 자신과 다른 관리자를 실수로 막지 않게 한다. 필요하면 Django Admin 에서 바꾼다), 없는 사용자 `404 USER_NOT_FOUND`, 인수인계를 작성한 계정 삭제 `409 HAS_HANDOVER`
 
 ---
 
 ## 5. API별 인증 및 접근 권한 요약
 
-> `A-01` · `A-02` · `A-03` 외 모든 API 는 `Authorization: Bearer <access>` 헤더가 필요하다 (`api.js` `apiFetch()` 가 자동 첨부). 헤더는 브라우저가 자동으로 보내지 않으므로 API 에는 CSRF 토큰이 필요 없다 — `/admin/` 의 세션 · CSRF 보호는 그대로 둔다.
+> `A-01` · `A-02` · `A-03` · `A-07` 외 모든 API 는 `Authorization: Bearer <access>` 헤더가 필요하다 (`api.js` `apiFetch()` 가 자동 첨부). 헤더는 브라우저가 자동으로 보내지 않으므로 API 에는 CSRF 토큰이 필요 없다 — `/admin/` 의 세션 · CSRF 보호는 그대로 둔다.
 
 | 권한 수준 | DRF Permission | 대상 API | 위반 시 응답 |
 | --- | --- | --- | :---: |
-| 공개 | `AllowAny` | `A-01`, `A-02`, `A-03` | - |
-| 로그인 사용자 | `ApprovedJWTAuthentication` (Simple JWT + 승인 확인) + `IsAuthenticated` | `A-05`, `A-06`, `L-01~03`, `I-01~03`, `I-05~08`, `C-01~04`, `H-01~02` | `401` (토큰 없음 · 만료 · 위조) |
+| 공개 | `AllowAny` | `A-01`, `A-02`, `A-03`, `A-07` | - |
+| 로그인 사용자 | `ApprovedJWTAuthentication` (Simple JWT + 승인 확인) + `IsAuthenticated` | `A-05`, `A-06`, `A-08`, `L-01~03`, `I-01~03`, `I-05~08`, `C-01~04`, `H-01~02` | `401` (토큰 없음 · 만료 · 위조) |
 | 담당 라인 제한 | `IsAuthenticated` + 소유/라인 검증 | `L-01`, `L-02`, `I-01`, `I-02`, `I-05~08`, `C-01~04`, `H-01`, `H-02` (작업자 담당 라인 외 차단 `NOT_ASSIGNED_LINE`). 목록 `L-03` · `I-03` 은 담당 라인 것만 보여 줌 | `403 Forbidden` |
-| 관리자 전용 | `IsAdminStaff` (`permissions.py`, `is_staff = TRUE`) | `H-03`, `R-01~03`, `D-01~08`, `U-01~03`, `/admin/` | `403 Forbidden` |
+| 관리자 전용 | `IsAdminStaff` (`permissions.py`, `is_staff = TRUE`) | `H-03`, `R-01~03`, `D-01~08`, `U-01~04`, `/admin/` | `403 Forbidden` |
 
 ---
 
@@ -253,6 +263,8 @@
 | `A-03` | `F-002` | 공통 (api.js `apiFetch()` 401 → 재발급) | FR-02 | drf/kimchi/api_views.py · SafeTokenRefreshView | static/kimchi/js/api.js · apiFetch() | 200 OK · 2026-12-11 로컬 실서버(화면 F12) |
 | `A-05` | `F-002` | SCR-03~08 (공통) | FR-02 | drf/kimchi/api_views.py · MeView | static/kimchi/js/api.js · guardPage() | 200 OK · 2026-12-10 로컬 호출 |
 | `A-06` | `F-002` | 공통 헤더 (로그인 후 모든 화면) | FR-03 | drf/kimchi/api_views.py · LogoutView | static/kimchi/js/api.js | 205 Reset Content · 2026-12-11 로컬 실서버 |
+| `A-07` | `F-002` | SCR-02 | FR-02 | drf/kimchi/api_views.py · PasswordResetView | static/kimchi/js/auth.js | 200 OK · 2026-12-31 로컬 호출(화면) |
+| `A-08` | `F-002` | 내 복구 코드 (`/account/`) | FR-02 | drf/kimchi/api_views.py · RecoveryCodeView | static/kimchi/js/auth.js | 200 OK · 2026-12-31 로컬 호출(화면) |
 | `L-01` | `F-003` | SCR-03 | FR-04 | drf/kimchi/api_views.py · LineStartView | static/kimchi/js/inspection.js | 200 OK · 2026-12-10 로컬 호출 |
 | `L-02` | `F-003` | SCR-03 | FR-04 | drf/kimchi/api_views.py · LineStopView | static/kimchi/js/inspection.js | 200 OK · 2026-12-10 로컬 호출 |
 | `L-03` | `F-003` | SCR-03, SCR-05 | FR-04, FR-07 | drf/kimchi/api_views.py · LineListView | static/kimchi/js/inspection.js, handover.js | 200 OK · 2026-12-10 로컬 호출 |
@@ -284,6 +296,7 @@
 | `U-01` | `F-005` | SCR-07 | FR-08 | drf/kimchi/api_users.py · UserListView | static/kimchi/js/users.js | 200 OK · 2026-12-30 로컬 호출(화면) |
 | `U-02` | `F-005` | SCR-07 | FR-08 | drf/kimchi/api_users.py · UserDetailView.patch | static/kimchi/js/users.js | 200 OK · 2026-12-30 로컬 호출(화면) |
 | `U-03` | `F-005` | SCR-07 | FR-08 | drf/kimchi/api_users.py · UserDetailView.delete | static/kimchi/js/users.js | 204 No Content · 2026-12-30 로컬 호출(화면) |
+| `U-04` | `F-005` | SCR-07 | FR-08 | drf/kimchi/api_users.py · UserRecoveryCodeView | static/kimchi/js/users.js | 200 OK · 2026-12-31 로컬 호출(화면) |
 | `F-01` | `F-003` | 없음 (서버 내부, I-01 경유) | FR-04 | ai-server/main.py · predict() | drf/kimchi/ai_client.py · call_fastapi_predict() | 200 OK · 2026-12-10 로컬 호출 |
 | `F-02` | `F-003` | 없음 (서버 내부) | FR-04 | ai-server/main.py · health() | 없음 (서버 상태 확인용) | 200 OK · 2026-12-10 로컬 호출 |
 
