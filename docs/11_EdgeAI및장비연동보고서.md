@@ -32,6 +32,11 @@ flowchart LR
 | **카메라 PC (Windows)** | 촬영 요청을 받아 사진을 찍어 올림 (2-5) | USB → HTTP | ✅ 다흥 카메라 실물 확인 (2026-12-30, 4-3) |
 | **컨베이어 벨트** | 배추 이송 및 연속 촬영 | — | 세운 채 촬영 확인 (2026-12-30) / 움직이며 촬영 ⏳ 예정 |
 
+![실물 하드웨어 구성 — 다흥 USB 카메라 · 조명 후드 · 컨베이어 벨트](images/edge/hardware_conveyor_camera.jpg)
+
+- **전체 검사 화면 녹화 시연 영상 (2분 31초):** [camera_inspection_demo.mp4](images/edge/camera_inspection_demo.mp4) (`4.9MB`, 다흥 카메라 촬영 → Jetson 추론 → 판정 · 신호등)
+- **실물 컨베이어 · 다흥 카메라 동작 영상 (10초):** [conveyor_camera_demo.mp4](images/edge/conveyor_camera_demo.mp4) (`4.3MB`, 컨베이어 위 배추 샘플 이송 및 상단 다흥 카메라 구성)
+
 작업자 이상 동작으로 컨베이어를 멈추는 릴레이 제어는 [13](13_스마트팩토리확장계획서.md) 계획이며 이 구성에 들어 있지 않습니다.
 
 ---
@@ -431,6 +436,16 @@ PC 한 대에서 모의 카메라 → Django → Redis → Worker → Jetson 용
 - 움직이는 벨트와 실제 배추는 확인하지 않았습니다.
 
 인쇄물로 얻은 결과는 연결 확인용입니다. 색과 질감이 실제 배추와 달라 모델 성능으로 적지 않습니다.
+
+### 4-4. 검사 결과 → 레이크하우스 → 대시보드 자동 반영 검증 (2026-12-31)
+
+Jetson 검사 1건이 완료되면 수동 갱신 없이 `Celery Beat`(30초 주기)가 `Bronze(JSONL) → Silver(Parquet) → Gold(Data Mart)`를 갱신하고, 관리자 대시보드(`SCR-06`)가 10초 주기로 새 집계를 반영하는 전체 흐름을 확인했습니다.
+
+| 단계 | 확인 내용 | 증빙 |
+| :--- | :--- | :--- |
+| **① 검사 전 대시보드** | 전체 검사량 **71건** | ![검사 전 대시보드 71건](images/edge/dashboard_auto_before.png) |
+| **② Jetson 신규 검사 완료** | 실물 Jetson 추론 후 DB 저장 | ![Jetson 검사 결과](images/edge/dashboard_auto_result.png) |
+| **③ 검사 후 대시보드 자동 반영** | 수동 버튼 없이 **72건 (+1건)** 자동 갱신 확인 | ![검사 후 대시보드 72건](images/edge/dashboard_auto_after.png) |
 
 ---
 

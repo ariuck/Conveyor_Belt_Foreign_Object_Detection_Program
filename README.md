@@ -174,6 +174,14 @@ group_3/
 | `SCR-07` | 사용자 관리 · 관리 화면 | `/users/`, `/admin/` | 관리자 전용 |
 | `SCR-08` | 판정 검토 | `/review/` | 관리자 전용 |
 
+### 실물 장비 구성 및 시연 영상
+
+![실물 하드웨어 구성 — 다흥 USB 카메라 · 조명 후드 · 컨베이어 벨트](docs/images/edge/hardware_conveyor_camera.jpg)
+
+- **전체 검사 시연 영상 (2분 31초 — 다흥 카메라 · Jetson · 신호등):** [docs/images/edge/camera_inspection_demo.mp4](docs/images/edge/camera_inspection_demo.mp4)
+- **실물 컨베이어 · 다흥 카메라 동작 영상 (10초):** [docs/images/edge/conveyor_camera_demo.mp4](docs/images/edge/conveyor_camera_demo.mp4)
+- **실물 검사 결과 · 웹 신호등 · 대시보드 자동 반영(`71건 → 72건`):** [docs/11 EdgeAI및장비연동보고서](docs/11_EdgeAI및장비연동보고서.md)
+
 ---
 
 ## 7. 프로젝트 실행 방법 (Redis + 터미널 3개: FastAPI `:8001` · Django `:8000` · Celery Worker)
@@ -367,3 +375,16 @@ Insomnia 또는 Postman 에서 [`docs/api_collection/kimchi_api.postman_collecti
 | AI 모델 | [08 AI모델개발계획및설계서](docs/08_AI모델개발계획및설계서.md) · [09 AI실험및성능개선보고서](docs/09_AI실험및성능개선보고서.md) · [15 이물검출성능정리](docs/15_이물검출성능정리.md) · [17 문제해결과정](docs/17_문제해결과정.md) |
 | 운영 · 장비 · 배포 | [10 시스템모니터링및최적화보고서](docs/10_시스템모니터링및최적화보고서.md) · [11 EdgeAI및장비연동보고서](docs/11_EdgeAI및장비연동보고서.md) · [12 서비스배포및운영보고서](docs/12_서비스배포및운영보고서.md) · [16 복합장애시나리오_자동확장비교](docs/16_복합장애시나리오_자동확장비교.md) |
 | 확장 계획 | [13 스마트팩토리확장계획서](docs/13_스마트팩토리확장계획서.md) · [14 스마트팩토리운영시나리오](docs/14_스마트팩토리운영시나리오.md) |
+
+---
+
+## 9. 팀원별 역할 및 개인 기여도
+
+| 팀원 | 주요 담당 | 직접 구현 및 주요 성과 |
+| --- | --- | --- |
+| **강동연** (`ariuck`) | 팀장 · 모니터링 · Edge 연동 | Prometheus·Grafana 운영 알림 규칙 및 표준 로그 체계 정립, 실물 Jetson 첫 배포·연동, 다흥카메라 실시간 화면(`edge/live_view.py`)·원클릭 실행(`start_camera.py`), 운영 검증 스크립트 |
+| **지혜성** (`Hyesung`) | AI 고도화 · TensorRT · 장비 통합 | AI 모델 v9~v11 고도화 및 라벨 정제, Jetson GPU(TensorRT) 추론 전환(`trt_session.py`), 다흥카메라 실물 10장 검사·신호등 연동, Celery Beat 대시보드 자동 반영, 검사/신호등 UI 개선 및 산출물 현행화 |
+| **김석범** (`tjrqja021206-a11y`) | AWS EC2 · CI/CD · 백엔드 운영 | AWS EC2 운영 배포(`compose.ec2.yaml`, `deploy/service.sh`), GitHub Actions CI/CD 자동 빌드·추론 검사·배포 파이프라인, 사용자 관리 화면(`users.html`), 인수인계 DB 집계 최적화 |
+| **손상우** (`sonsw4010-cmyk`) | 초기 웹·AI 서빙 · AI 실험(`v6~v8`) · K8s/Edge 검증 | 초기 DB/화면/규약 설계, Django 화면 6종(`SCR-01~05, 08`)·FastAPI `ai-server` 초기 구현 및 연동 테스트(53 tests), PostgreSQL 커넥션 풀 최적화(`CONN_MAX_AGE=60`), `08·09` AI 설계·실험 보고서 작성, `v6` 소형 갈변 보호·Model Soup(`exp160~169, 200~202`)으로 단일 0.7875·WBF 0.8036 달성, K8s 장애복구·HPA 검증 및 Raspberry Pi·Jetson 연동 |
+| **김동훈** (`ccbb1296`) | 모니터링 · K8s 복합장애 · AI 실험 | 모니터링 시나리오(`S1~S5`) 재현 측정, Kubernetes 복합 장애 및 HPA 끔/켬 비교 검증(`16_복합장애시나리오`), `v6` 갈변 개선 실험(`exp061, 075~078, 120`), 쿼리 최적화 |
+| **이후영** (`Hu250506`) | 백엔드 개선 · AI P2 검증 · 문서 체계 | 검사 이력 페이지네이션·인수인계 동시 수정 버그 해결, `v6` P2 아키텍처 실험(`exp069~071, 140`), CI/CD 초안 및 최종 산출물 문서 구조 정리 |
