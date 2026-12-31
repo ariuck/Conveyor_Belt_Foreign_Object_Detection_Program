@@ -1,7 +1,7 @@
 """카메라 PC(Windows)에서 사이트 · 자동 검사 · 실시간 화면을 한 번에 켠다. 설명은 docs/11 2-5 에 있다.
 
 설정은 옆의 .env 에서 읽는다 (camera.env.example 을 복사해 만든다). 비밀번호가 들어 있어 Git 에 올리지 않는다.
-이 PC 의 Docker Desktop · WSL 에서 서비스를 돌릴 때만 COMPOSE_DIR 을 적는다. 비우면 사이트는 켜지 않고 확인만 한다.
+SERVER 가 이 PC 면 Docker Desktop · WSL 의 서비스(COMPOSE_DIR)까지 켜고, EC2 나 다른 PC 면 켜져 있는지 확인만 한다.
 """
 
 import os
@@ -12,14 +12,18 @@ import time
 import urllib.request
 import webbrowser
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import live_view
 import win_camera
+from django_api import check_address
 
 SETTINGS = Path(__file__).with_name(".env")
 SCREEN = f"http://127.0.0.1:{live_view.PORT}"
-DOCKER = r"C:\Program Files\Docker\Docker\Docker Desktop.exe"
+# Docker Desktop 은 모든 사용자용으로 설치하면 앞쪽, 내 계정에만 설치하면 뒤쪽에 있다
+DOCKER = (r"%ProgramFiles%\Docker\Docker\Docker Desktop.exe", r"%LOCALAPPDATA%\Programs\DockerDesktop\Docker Desktop.exe")
 SITE_WAIT = 240
+REMOTE_TRIES = 3        # 인터넷은 한 번쯤 늦을 수 있어 몇 번 더 물어본다
 STUCK_SECONDS = 25      # 컨테이너를 켜고 이만큼 지나도 응답이 없으면 Django 를 다시 켠다
 
 
@@ -39,6 +43,12 @@ def read_settings(path=SETTINGS):
 
 def server_url(settings):
     return (settings.get("SERVER") or "http://127.0.0.1:8000").rstrip("/")
+
+
+def compose_folder(settings):
+    """이 PC 에서 켤 서비스 폴더. 다른 컴퓨터의 사이트면 None"""
+    is_here = urlsplit(server_url(settings)).hostname in ("127.0.0.1", "localhost")
+    return settings.get("COMPOSE_DIR") if is_here else None
 
 
 def camera_args(settings):
@@ -73,6 +83,14 @@ def alive(url):
         return False
 
 
+def open_docker():
+    for path in map(os.path.expandvars, DOCKER):
+        if os.path.exists(path):
+            subprocess.Popen([path])
+            return
+    say("      Docker Desktop 을 찾지 못함, 직접 켜 주세요")
+
+
 def docker_ready():
     return subprocess.run(["docker", "version", "--format", "{{.Server.Version}}"], capture_output=True).returncode == 0
 
@@ -91,10 +109,10 @@ def compose(folder, command):
 def start_site(url, folder):
     """멈춘 컨테이너까지 켠다. PC 를 켠 직후에는 DB 같은 일부가 저절로 켜지지 않을 때가 있다."""
     if not folder:
-        return alive(url)
+        return any(alive(url) for _ in range(REMOTE_TRIES))
     if not docker_ready():
         say("      꺼져 있어서 켜는 중 (1~3분 걸림)")
-        subprocess.Popen([DOCKER])
+        open_docker()
     begin, up_at = time.monotonic(), None
     while time.monotonic() - begin < SITE_WAIT:
         if up_at is None:
@@ -116,14 +134,17 @@ def main():
         return 0
     try:
         settings = read_settings()
+        check_address(server_url(settings))
     except (OSError, ValueError) as exc:
         say(f"설정을 읽지 못함: {exc}\ncamera.env.example 을 .env 로 복사해 값을 적어 주세요")
         return 1
     load_sdk_settings()
     os.environ["KIMCHI_PASSWORD"] = settings["KIMCHI_PASSWORD"]
     say("[1/2] 사이트 확인")
-    if not start_site(server_url(settings) + "/login/", settings.get("COMPOSE_DIR")):
-        say("      사이트가 켜지지 않음. Docker Desktop 창과 .env 의 SERVER · COMPOSE_DIR 확인 필요")
+    folder = compose_folder(settings)
+    if not start_site(server_url(settings) + "/login/", folder):
+        say("      사이트가 켜지지 않음. Docker Desktop 창과 .env 의 COMPOSE_DIR 확인 필요" if folder else
+            "      사이트 응답 없음. 서버가 켜져 있는지, .env 의 SERVER 주소가 맞는지 확인 필요 (EC2 는 껐다 켜면 주소가 바뀜)")
         return 1
     say("      켜져 있음")
     say("[2/2] 화면 열기. 보는 동안 이 창을 닫지 마세요 (최소화는 괜찮음, 끝내려면 Ctrl+C)\n")
