@@ -10,6 +10,7 @@
   ③ 채점 사진으로 가장 좋은 epoch 을 고르지 않고 마지막 epoch(last.pt)을 쓴다. 확신도 기준은 서비스와 같은 0.25
   ④ 학습 조건은 exp066 과 같다 (YOLO11s · 2240 · 50 epoch · seed 123). 모델 1개라 여러 개를 합친 최종 모델보다 낮게 나온다
   ⑤ Bridge 56장은 읽지 않는다. Test 사진도 학습에 들어가므로 이 모델 5개는 서비스에 쓰지 않는다
+점수를 본 뒤 까닭을 알려고 더 센 것: 찾은 것 중 이름까지 맞은 수, 틀린 표시 중 갈변 라벨과 겹치는(IoU 0.5 이상) 수. 점수 계산은 바꾸지 않았다
 """
 import csv
 import importlib.util
@@ -130,11 +131,11 @@ def score():
     print(f"평균 {v.mean():.4f} · 가장 낮음 {v.min():.4f} · 가장 높음 {v.max():.4f}")
 
 
-def truth(stem):
-    """v10 라벨 → (박스 px, Class). Train 사진은 채점용 정답 파일이 없어 라벨에서 바로 읽는다"""
+def truth(stem, brown=False):
+    """v10 라벨 → (박스 px, Class). Train 사진은 채점용 정답 파일이 없어 라벨에서 바로 읽는다. brown = 갈변만"""
     f = next(SRC.glob(f"labels/*/{stem}.txt"))
     a = np.array([line.split()[:5] for line in f.read_text().splitlines() if line.strip()], float).reshape(-1, 5)
-    a = a[a[:, 0] != 5]
+    a = a[(a[:, 0] == 5) == brown]
     c, wh = a[:, 1:3] * (4848, 2704), a[:, 3:5] * (4848, 2704)
     return np.hstack([c - wh / 2, c + wh / 2]).astype(np.float32), a[:, 0].astype(int)
 
@@ -145,12 +146,17 @@ def measure(B, ap, P, G):
         p = [(P[n][0][P[n][2] == c].astype(np.float32), P[n][1][P[n][2] == c]) for n in G]
         g = [G[n][0][G[n][1] == c].astype(np.float32) for n in G]
         A[t] = float(ap.ap(ap.hits(p, g), p, g)[0])
-    n = hit = wrong = 0
-    for k, (g, _) in G.items():
-        b, s, _c = B.one_name(*P[k])
-        f = B.found(b[s >= 0.25], g)
+    n = hit = name = wrong = brown = 0
+    for k, (g, gc) in G.items():
+        b, s, c = B.one_name(*P[k])
+        b, c = b[s >= 0.25], c[s >= 0.25]
+        f = B.found(b, g)
         n, hit, wrong = n + len(g), hit + int((f >= 0).sum()), wrong + int((f < 0).sum())
-    return {"이물 4종 mAP50-95": round(float(np.mean(list(A.values()))), 4), **{t: round(v, 4) for t, v in A.items()}, "이물 수": n, "찾음": hit, "틀린 표시": wrong}
+        name += int((gc[f[f >= 0]] == c[f >= 0]).sum())
+        d = truth(k, brown=True)[0]
+        brown += int((B.iou(b[f < 0], d).max(1) >= 0.5).sum()) if len(d) and (f < 0).any() else 0
+    return {"이물 4종 mAP50-95": round(float(np.mean(list(A.values()))), 4), **{t: round(v, 4) for t, v in A.items()}, "이물 수": n, "찾음": hit, "이름까지 맞음": name,
+            "틀린 표시": wrong, "틀린 표시 중 갈변 자리": brown}
 
 
 if __name__ == "__main__":
