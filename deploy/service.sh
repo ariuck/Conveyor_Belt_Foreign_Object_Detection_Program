@@ -18,7 +18,7 @@ KEEP_BACKUPS=7
 BACKUPS="$HOME/kimchi-backups"
 CHECK_DB=kimchi_restore_check
 # 저장소에는 모델 파일이 약 5GB 있어 실행에 필요한 폴더만 받는다
-FOLDERS=(ai-server ai/subject8/models/final ci deploy drf)
+FOLDERS=(ai-server ai/subject8/models/final ci deploy drf monitoring)
 
 fail() {
   echo "[service] 중단: $1" >&2
@@ -44,13 +44,18 @@ setting() {
 }
 
 make_env() {
-  [ ! -e .env ] || return 0
+  [ ! -e .env ] || {
+    # 모니터링이 생기기 전에 설치한 서버에는 Grafana 비밀번호가 없다
+    grep -q '^GRAFANA_ADMIN_PASSWORD=' .env ||
+      python3 -c 'import secrets; print("\nGRAFANA_ADMIN_PASSWORD=" + secrets.token_urlsafe(32))' >>.env
+    return 0
+  }
   say "비밀번호와 키를 새로 만들어 .env 에 저장합니다 (화면에 표시하지 않습니다)"
   (
     umask 077
     python3 - >.env <<'PY'
 import secrets
-for name in ("POSTGRES_ADMIN_PASSWORD", "POSTGRES_PASSWORD"):
+for name in ("POSTGRES_ADMIN_PASSWORD", "POSTGRES_PASSWORD", "GRAFANA_ADMIN_PASSWORD"):
     print(f"{name}={secrets.token_urlsafe(32)}")
 for name in ("DJANGO_SECRET_KEY", "JWT_SIGNING_KEY"):
     print(f"{name}={secrets.token_urlsafe(64)}")
@@ -91,6 +96,8 @@ EOF
 start() {
   local sha
   make_env
+  # 새 버전에 필요한 폴더가 늘었을 수 있다 (일부 폴더만 받은 서버에서만)
+  [ "$(git config core.sparseCheckout)" != true ] || git sparse-checkout add "${FOLDERS[@]}"
   sha=$(git rev-parse HEAD)
   echo "RELEASE=$sha" >.release
   compose build &&
@@ -137,14 +144,15 @@ update() {
   backup
   say "교체: ${old:0:7} -> ${new:0:7}"
   git checkout --quiet --detach "$new"
-  if start; then
+  # 필요한 폴더와 설정은 버전마다 다르므로 그 버전의 스크립트로 켠다
+  if bash deploy/service.sh start; then
     clean_images "$new" "$old"
     return 0
   fi
   compose logs --tail 30 django ai-server >&2 || true
   say "배포 실패. 이전 버전으로 되돌립니다."
   git checkout --quiet --detach "$old"
-  start || fail "이전 버전도 켜지지 않았습니다. bash deploy/service.sh status 로 확인하세요."
+  bash deploy/service.sh start || fail "이전 버전도 켜지지 않았습니다. bash deploy/service.sh status 로 확인하세요."
   fail "새 버전에 문제가 있어 이전 버전(${old:0:7})으로 돌아왔습니다."
 }
 
@@ -276,6 +284,7 @@ status() {
 
 # 함수로 묶어 두면 update 가 이 파일을 새 버전으로 바꿔도 읽어 둔 내용으로 끝까지 실행된다
 main() {
+  [ ! -e .env ] || make_env # 새로 생긴 설정이 빠져 있으면 어떤 명령도 되지 않으므로 먼저 채운다
   case "${1:-}" in
     setup | admin | start | status | backup) "$1" ;;
     restore-test) restore_test ;;
