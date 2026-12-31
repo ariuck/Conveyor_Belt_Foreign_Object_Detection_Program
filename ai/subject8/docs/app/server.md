@@ -67,12 +67,12 @@ cd ai/subject8
 - **사용하는 것**: [`src/registry`](../src/registry.md) (`resolve("final")`, `run_args`), [`src/inference`](../src/inference.md) (`load_gt`, `match`), [`src/split_builder`](../src/split_builder.md), [`src/train_detector`](../src/train_detector.md) (`sha256_short`), FastAPI · uvicorn (`requirements.txt`)
 - **사용하는 곳**: 발표자료 [`presentation/index.html`](../../presentation/README.md) 부록 A13
 
-## 주의사항 (보안 · 교과 8 규칙)
+## 주의사항 (보안 · 모델 학습 단계 규칙)
 
 - **127.0.0.1 에서만** 연다 (`--host` 를 바꾸지 않는 것을 권장 — 화면에 회사 사진이 보인다).
 - **Frozen Test · Bridge Holdout 사진은 목록에 없고, 같은 이름의 사진을 올려도 403 으로 거절**한다 (`split_manifest.csv` 의 역할 기준). 이름을 바꿔 올린 사진까지는 막지 못한다 — 시연자는 Validation 사진만 쓴다.
 - 올린 사진은 **메모리에만** 두고(최근 30장) 디스크에 저장하지 않는다. 서버를 끄면 사라진다.
-- TXT 후보는 **Auto Label 후보**다. 교과 7 라벨링 도구에서 사람이 확인 · 수정 · 승인한 뒤에만 정답으로 쓴다.
+- TXT 후보는 **Auto Label 후보**다. 라벨링 단계 라벨링 도구에서 사람이 확인 · 수정 · 승인한 뒤에만 정답으로 쓴다.
 - 일괄 채점 숫자는 **박스 개수 기준**(IoU 0.5)이라 mAP 와 다르다. 성능은 Frozen Test mAP50-95 0.639 로 말한다.
 - 학습이 돌고 있는 PC 에서는 GPU 메모리가 모자랄 수 있다 (2240 예측 약 1.1GB 추가).
 

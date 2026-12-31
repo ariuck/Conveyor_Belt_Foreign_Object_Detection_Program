@@ -1,9 +1,9 @@
-# 교과 8 Handoff
+# 모델 학습 단계 Handoff
 
-> 교과 7(조각김치 이물검출 라벨링)의 결과를 교과 8(Object Detection 학습)에서 바로 쓸 수 있도록 **무엇이 어디에 있고, 무엇을 지켜야 하는지** 한곳에 정리한 문서입니다.
+> 라벨링 단계(조각김치 이물검출 라벨링)의 결과를 모델 학습 단계(Object Detection 학습)에서 바로 쓸 수 있도록 **무엇이 어디에 있고, 무엇을 지켜야 하는지** 한곳에 정리한 문서입니다.
 > 숫자는 2026-10-08 기준 검수표와 라벨에서 읽은 값이며, 자세한 통계는 [QA Summary](../../../reports/qa_summary.md) 에 있습니다.
 >
-> **데이터 성격**: 본 프로젝트는 AI캠퍼스 교육을 위해 실제 산업데이터와 유사한 분포 구조로 100% 가상 생성된 조각김치 이물검출 학습데이터를 활용하여 수행하였습니다. 실제 생산라인 원본 데이터라고 표현하지 않습니다.
+> **데이터 성격**: 본 프로젝트는 실제 산업데이터와 유사한 분포 구조로 100% 가상 생성된 조각김치 이물검출 학습데이터를 활용하여 수행하였습니다. 실제 생산라인 원본 데이터라고 표현하지 않습니다.
 
 ## 1. FINAL Dataset 수량
 
@@ -38,7 +38,7 @@ data/final/
 ```
 
 - 사진은 RAW 의 복사본, 라벨은 검수한 `data/work` 라벨입니다. 수량·짝·Class 분포의 근거: [final_evidence](../../../reports/final_evidence.md)
-- **원래의 train / validation 구분을 폴더로 유지했습니다.** 학습데이터1 train 500 + 학습데이터2 train 220 = `train` 720장, 학습데이터2 validation = `validation` 180장입니다. 새로 나누거나 섞지 않았습니다. (재구성은 교과 8 에서 결정)
+- **원래의 train / validation 구분을 폴더로 유지했습니다.** 학습데이터1 train 500 + 학습데이터2 train 220 = `train` 720장, 학습데이터2 validation = `validation` 180장입니다. 새로 나누거나 섞지 않았습니다. (재구성은 모델 학습 단계에서 결정)
 - 어느 데이터셋(학습데이터1·2)에서 왔는지는 `검수표.csv` 의 `출처 데이터셋` 칸에서 확인합니다.
 - 다른 구조가 필요하면 `python tools/build_final.py --apply --overwrite --layout flat`(한 폴더) 또는 `--layout nested`(`<데이터셋>/images|labels/<split>/`) 로 다시 만들 수 있습니다.
 
@@ -81,7 +81,7 @@ class_id x_center y_center width height
 | 프로그램 Acceptance Test (가이드 §7.5) | 2026-10-08, 테스터 손상우 — 16단계 모두 통과 ([Test Report](../../../reports/test_report.md) §4) |
 | Human Final QA (가이드 §7.3 우선순위 점검) | 2026-10-08, 강동연 — 40장 점검(Class 변경 1 · 작은 BBox 30 · BBox 많은 이미지 9), 이상 없음, 수정 0건 ([점검 목록](../../../reports/human_qa_worklist.md)) |
 | REVIEW 이력 2장 (180번 · 601번) | 지혜성 · 김석범 확인. 180번은 잎사귀로 보기에는 너무 작아 갈변(Class 5)으로 라벨링, 601번은 REVIEW 로 잘못 표시된 것을 바로잡음 ([이슈 기록](../records/이슈기록.md)) |
-| 최종 QA 판정 | **교과 8 사용 가능** |
+| 최종 QA 판정 | **모델 학습 단계 사용 가능** |
 
 자세한 내용: [QA Summary](../../../reports/qa_summary.md) · 프로그램 시험: [Test Report](../../../reports/test_report.md)
 
@@ -90,9 +90,9 @@ class_id x_center y_center width height
 - 위치: `manifests/dataset_manifest.csv` (제출 파일) · `data/final/검수표.csv` · `data/final/dataset_manifest.xlsx`
 - 칸 설명: [manifest_guide](../standards/manifest_guide.md)
 
-교과 8 에서 특히 쓰는 값과 우리 검수표의 칸 대응:
+모델 학습 단계에서 특히 쓰는 값과 우리 검수표의 칸 대응:
 
-| 교과 8 에서 필요한 값 | 우리 검수표의 칸 |
+| 모델 학습 단계에서 필요한 값 | 우리 검수표의 칸 |
 |---|---|
 | `file_name` | `이미지 파일명` (`라벨(TXT) 파일명`) |
 | `source_dataset` | `출처 데이터셋` |
@@ -112,7 +112,7 @@ class_id x_center y_center width height
 | Project Baseline | [docs/project/standards/project_baseline.md](../standards/project_baseline.md) |
 | 검수 분담 | [docs/project/team/검수_배정.md](../team/검수_배정.md) |
 
-## 8. 교과 8 에서 알아 둘 점
+## 8. 모델 학습 단계에서 알아 둘 점
 
 - **정상 김치(이물 없는) 사진이 0장**입니다. 이미지 유형은 김치+대상 객체 749 · 대상 객체 단독 150 · 판단 어려움 1 입니다. 모든 사진에 BBox 가 한 개 이상 있어서, 이물이 없는 사진에서 "없다"고 맞히는 능력은 이 데이터로는 학습·평가하기 어렵습니다.
 - 비슷한 사진이 Train 과 Test 에 함께 들어가는 Data Leakage 를 확인할 때 `검수표.csv` 의 출처·원래 split·이미지 유형을 사용하세요.
@@ -121,7 +121,7 @@ class_id x_center y_center width height
 - **FINAL Freeze**: `data/final` 은 2026-10-08 에 `tools/build_final.py` 로 만들었고 직접 고치지 않습니다. 라벨 문제를 찾으면 `data/work` 를 고치고 Validation · 검수 후 `python tools/build_final.py --apply --overwrite` 로 다시 만드세요.
 - 라벨을 더 고치면 최종본을 다시 만들어야 합니다: `python tools/build_final.py --apply --overwrite` (옛것은 `data/backup` 으로 옮김).
 
-## 9. 교과 8 로 넘어가기 전 최소 확인
+## 9. 모델 학습 단계로 넘어가기 전 최소 확인
 
 | 확인 항목 | 결과 |
 |---|:-:|
@@ -134,7 +134,7 @@ class_id x_center y_center width height
 | Validation Critical Error 가 없다 | ✅ 0건 |
 | QA 결과가 최종 완료 상태이다 | ✅ [QA Summary](../../../reports/qa_summary.md) |
 
-다음 단계는 교과 8 에서 합니다: `Train / Validation / Test 구성 → dataset.yaml 작성 → YOLO Object Detection 학습`
+다음 단계는 모델 학습 단계에서 합니다: `Train / Validation / Test 구성 → dataset.yaml 작성 → YOLO Object Detection 학습`
 
 ## 10. 지켜야 할 것
 
@@ -142,6 +142,6 @@ class_id x_center y_center width height
 - RAW 원본은 수정하지 않습니다.
 - 학습 전에 `python tools/build_final.py` 로 조건(검수 상태·검수자·짝·Validation)을 다시 확인할 수 있습니다.
 
-## 11. 교과 8 에서 정할 것
+## 11. 모델 학습 단계에서 정할 것
 
 - train / validation / test 구성 방식 (원래 split 은 `검수표.csv` 에 있음)

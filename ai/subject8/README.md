@@ -1,6 +1,6 @@
-# 교과 8 · 객체검출
+# 모델 학습 단계 · 객체검출
 
-**2026-10-21 교과 7·8 종료 · 2026-10-22 발표 완료.** [종료 현황](../PROJECT_STATUS.md) · [발표자료](presentation/README.md)
+**2026-10-21 라벨링·모델 학습 단계 종료 · 2026-10-22 발표 완료.** [종료 현황](../PROJECT_STATUS.md) · [발표자료](presentation/README.md)
 
 **라벨 품질을 바탕으로 모델을 개선하고, 놓치는 이물까지 확인합니다.**
 
@@ -51,7 +51,7 @@ python3 scripts/00_setup.py
 | 분할 정책·실험 운영·시연 | [프로젝트 문서](docs/project/README.md) |
 | 실험·성능·검증 근거 | [보고서](reports/README.md) · [모델 목록](models/README.md) |
 | 종료 범위·미제공·검증 기록 | [프로젝트 종료 현황](../PROJECT_STATUS.md) |
-| 교과 7·8 통합 발표자료 (2026-10-22 발표본) | [발표자료 안내](presentation/README.md) |
+| 라벨링·모델 학습 단계 통합 발표자료 (2026-10-22 발표본) | [발표자료 안내](presentation/README.md) |
 
 <details>
 <summary>개선 과정·평가 조건·구현 상태</summary>
@@ -82,7 +82,7 @@ python3 scripts/00_setup.py
 |---:|---:|---:|---:|
 | 558장 | 104장 | 82장 | 156장 |
 
-Bridge 156장은 교과 8 학습·선택·평가에 사용하지 않고 보존했습니다. 후속 과제에서 김치 모델·데이터를 사용할지는 미정입니다. 같은 촬영 묶음의 공유를 줄이기 위한 [분할 정책](docs/project/split_policy.md)과 [v5 기준](docs/project/kimchi_v5_split.md)을 따릅니다. 갈변 학습 데이터 보강을 위해 [v6 기준](docs/project/kimchi_v6_split.md)으로 다시 나눴습니다 (Train 659 · Val 104 · Test 81 · Bridge 56).
+Bridge 156장은 모델 학습 단계 학습·선택·평가에 사용하지 않고 보존했습니다. 후속 과제에서 김치 모델·데이터를 사용할지는 미정입니다. 같은 촬영 묶음의 공유를 줄이기 위한 [분할 정책](docs/project/split_policy.md)과 [v5 기준](docs/project/kimchi_v5_split.md)을 따릅니다. 갈변 학습 데이터 보강을 위해 [v6 기준](docs/project/kimchi_v6_split.md)으로 다시 나눴습니다 (Train 659 · Val 104 · Test 81 · Bridge 56).
 
 ```text
 subject8/
@@ -90,10 +90,10 @@ subject8/
 ├── src/ · scripts/        공통 모듈·단계별 실행
 ├── configs/ · manifests/  설정·데이터 분할 기록
 ├── docs/                   미러 설명서 + project/ 상세 문서
-├── presentation/           교과 7·8 통합 발표자료 (발표 화면·대본·진행표)
+├── presentation/           라벨링·모델 학습 단계 통합 발표자료 (발표 화면·대본·진행표)
 └── reports/ · models/ · runs/   보고서·모델·학습 기록
 ```
 
-학습·평가 명령은 상세 가이드를 따릅니다. Frozen Test를 점검용으로 반복 실행하거나 Bridge 평가를 교과 8에서 실행하지 않습니다.
+학습·평가 명령은 상세 가이드를 따릅니다. Frozen Test를 점검용으로 반복 실행하거나 Bridge 평가를 모델 학습 단계에서 실행하지 않습니다.
 
 </details>

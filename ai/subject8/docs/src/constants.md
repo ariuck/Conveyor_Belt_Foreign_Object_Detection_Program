@@ -1,6 +1,6 @@
 # `subject8/src/constants.py`
 
-> 교과 8 전체가 함께 쓰는 상수의 유일한 정의 (SSOT). Class 이름, 장면 유형, 촬영 묶음 기준, Dataset Version 별 분할 규칙, 라벨 수정본 경로, 역할·용도를 한 곳에서만 고친다.
+> 모델 학습 단계 전체가 함께 쓰는 상수의 유일한 정의 (SSOT). Class 이름, 장면 유형, 촬영 묶음 기준, Dataset Version 별 분할 규칙, 라벨 수정본 경로, 역할·용도를 한 곳에서만 고친다.
 
 [← 코드 문서 목차](../README.md) · [코드 보기](../../src/constants.py)
 
@@ -15,7 +15,7 @@
 |---|---|
 | `CLASS_NAMES` | `{0: leaf_paper, 1: plastic_stone_metal, 2: branch, 3: insect, 4: rubber_glove_unused, 5: disease_browning, 6: green_onion_pepper}` — Class 4 미사용이지만 번호 유지 |
 | `SCENE_TYPES`, `NORMAL_SCENE` | 검수표 `이미지 유형` → 영문 scene_type. `정상 김치` 는 빈 TXT 대조에 쓴다 |
-| `SUBJECT7_FINAL_DIR`, `SUBJECT7_RAW_DIR` | 교과 7 입력 위치 (subject8 기준) `../subject7/data/final` (라벨·검수표, Git) · `../subject7/data/raw` (사진, 각 PC) |
+| `SUBJECT7_FINAL_DIR`, `SUBJECT7_RAW_DIR` | 라벨링 단계 입력 위치 (subject8 기준) `../subject7/data/final` (라벨·검수표, Git) · `../subject7/data/raw` (사진, 각 PC) |
 | `CAPTURE_GROUP_INTERVAL_SECONDS` | `300` — 촬영 간격이 이보다 길면 다음 묶음 |
 | `DEFAULT_DATASET_VERSION` | **공식 Version** `kimchi_v5` — 가이드 이름 폴더(`data/yolo` · `manifests/*.csv` · `configs/dataset.yaml`)를 쓰고, 03·06 의 기본값. 다른 Version 은 꼬리표 폴더 (`data/yolo_v4` · `manifests/kimchi_v4/` …, [`split_builder`](split_builder.md)). v4 → v5 로 바꾼 이유: v4 Val 132장 중 83장이 Train 과 같은 촬영 묶음 |
 | `DATASET_VERSIONS` | `kimchi_v1` ~ `kimchi_v5` |

@@ -6,7 +6,7 @@
 
 ## 역할
 
-- 가이드 18.1 `evaluate_detector` 구현. "학습이 끝났다"가 아니라 "얼마나 잘 검출하는가"를 숫자로 확인한다.
+- `evaluate_detector` 구현. "학습이 끝났다"가 아니라 "얼마나 잘 검출하는가"를 숫자로 확인한다.
 - **Frozen Test 보호**: `split="test"` 는 `allow_test=True` 일 때만 실행한다 (8일차 Final 확정 후).
 
 ## 주요 구성요소

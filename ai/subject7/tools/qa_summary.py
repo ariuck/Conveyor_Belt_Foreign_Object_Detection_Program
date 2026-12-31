@@ -125,7 +125,7 @@ def build_markdown(stats, validation=None, today=None):
     L = [f"# QA Summary — 최종 라벨 품질검사 결과", "",
          f"> 검수표(`manifests/dataset_manifest.csv`)와 라벨(RAW 원본·`data/work`)을 읽어 `tools/qa_summary.py` 로 만든 보고서입니다. ({today or time.strftime('%Y-%m-%d')} 기준)",
          "> 실제 사진 파일명은 넣지 않았습니다.",
-         "> 데이터는 AI캠퍼스 교육을 위해 실제 산업데이터와 유사한 분포 구조로 100% 가상 생성된 조각김치 이물검출 학습데이터입니다.", "",
+         "> 데이터는 실제 산업데이터와 유사한 분포 구조로 100% 가상 생성된 조각김치 이물검출 학습데이터입니다.", "",
          "## 1. 결론", "",
          f"- 전체 **{n}장** 모두 검수를 마쳤고, 상태는 검수 완료 {status['검수 완료']} · 수정 완료 {status['수정 완료']} 입니다. "
          f"(검수 전 {status['검수 전']} · 수정 필요 {status['수정 필요']} · 제외 {status['제외']})",
@@ -133,7 +133,7 @@ def build_markdown(stats, validation=None, today=None):
          f"- Validation: CRITICAL {sev['CRITICAL']} · WARNING {sev['WARNING']} · INFO {sev['INFO']}",
          f"- 최종 FAIL **{fail}건** · 최종 REVIEW **{unresolved}건** · 최종 잔여 이슈 **{'없음' if leftover == 0 else str(leftover) + '건'}**",
          f"- BBox 는 원본 {raw_total}개 → 최종 {fin_total}개 ({fin_total - raw_total:+d})",
-         f"- **최종 QA 판정: {'교과 8 사용 가능 (FAIL 0 · REVIEW 0)' if verdict else '미완료 — 아래 7장을 확인하세요'}**  (판정 기준: 아래 7장의 완료 기준 · 실측 확인자: 김석범 · 판정 확인자: 강동연)", "",
+         f"- **최종 QA 판정: {'모델 학습 단계 사용 가능 (FAIL 0 · REVIEW 0)' if verdict else '미완료 — 아래 7장을 확인하세요'}**  (판정 기준: 아래 7장의 완료 기준 · 실측 확인자: 김석범 · 판정 확인자: 강동연)", "",
          "## 2. 검수 현황", "", "| 검수자 | 사진 | 검수 완료 | 수정 완료 | 그 밖 |", "|---|---:|---:|---:|---:|"]
     for who, c in sorted(reviewers.items()):
         total = sum(c.values())
@@ -165,7 +165,7 @@ def build_markdown(stats, validation=None, today=None):
     L += ["", "## 4. 이미지 유형", "", "| 이미지 유형 | 사진 |", "|---|---:|"]
     for k, v in scene.most_common():
         L.append(f"| {k} | {v} |")
-    L += ["", "- 교과 8 에서 분할·평가 방식을 정할 때 참고합니다. (정상 김치 사진이 없으면 '이물 없음' 사례가 학습·평가에 거의 없다는 뜻입니다)", "",
+    L += ["", "- 모델 학습 단계에서 분할·평가 방식을 정할 때 참고합니다. (정상 김치 사진이 없으면 '이물 없음' 사례가 학습·평가에 거의 없다는 뜻입니다)", "",
           "## 5. Validation 결과 (전체 900장)", "",
           "| 종류 | 수량 |", "|---|---:|"]
     kinds = Counter((v["severity"], v["code"]) for v in validation)

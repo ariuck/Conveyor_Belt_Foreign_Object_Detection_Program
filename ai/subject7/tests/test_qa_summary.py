@@ -72,7 +72,7 @@ class QaSummaryTest(unittest.TestCase):
         self.assertNotIn("【기입】", md)
         self.assertNotIn("a.jpg", md)                                # 사진 파일명은 넣지 않는다
         self.assertIn("최종 FAIL **0건**", md)
-        self.assertIn("교과 8 사용 가능", md)
+        self.assertIn("모델 학습 단계 사용 가능", md)
 
     def test_unresolved_review_and_same_person_are_reported_as_fail(self):
         with open(self.manifest, encoding="utf-8-sig", newline="") as f:

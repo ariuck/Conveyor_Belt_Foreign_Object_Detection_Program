@@ -35,7 +35,7 @@
 | 걸린 시간 | 18분 18초 |
 | 실행 폴더 | `runs/exp012_v5_s_imgsz1280_aug` |
 
-## 학습 점검 (가이드 17.4)
+## 학습 점검
 
 | 항목 | 결과 | 내용 |
 |---|:---:|---|
@@ -51,5 +51,5 @@
 - Frozen Test 와 Bridge Holdout 은 학습·검증에 사용하지 않았다. 학습 전 `data/yolo/train·val` 이 manifest 와 정확히 같은지 확인했다.
 - kimchi_v5 = C안 재분할(묶음 통째 배정, 예외는 G00 하나) + 라벨 수정본 kimchi_v5(v3 + 이물 없는 박스 3개 삭제). 기준: `docs/project/kimchi_v5_split.md`. v4 와는 Val 이 달라 점수를 직접 비교하지 않는다.
 - Baseline(06) 조건에서 model_name yolo11n.pt → yolo11s.pt, imgsz 640 → 1280, batch 16 → 6, flipud 0.0 → 0.5, hsv_v 0.4 → 0.6 으로 바꿨다. 비교 대상: exp007_v5 (imgsz 1920).
-- exp007_v5 와 다른 변수는 imgsz(1920 → 1280) 하나 (batch 3 → 6). 예측 속도가 중요한 현장(교과 14)용 가벼운 후보.
+- exp007_v5 와 다른 변수는 imgsz(1920 → 1280) 하나 (batch 3 → 6). 예측 속도가 중요한 현장(서비스 단계)용 가벼운 후보.
 - 참고 — best.pt 가 저장된 epoch 35 의 학습 중 Validation: P 0.748 · R 0.741 · mAP50 0.785 · mAP50-95 0.680

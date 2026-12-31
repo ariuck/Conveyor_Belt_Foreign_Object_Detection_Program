@@ -1,4 +1,4 @@
-# 교과 8 — Python 3.14 (WSL2 Ubuntu) · NVIDIA GPU 에서 확인한 버전 (2026-10-15)
+# 모델 학습 단계 — Python 3.14 (WSL2 Ubuntu) · NVIDIA GPU 에서 확인한 버전 (2026-10-15)
 # 같은 버전으로 맞춰야 다른 PC 에서도 학습·평가 결과가 같게 나온다
 ultralytics==8.4.175
 torch==2.14.1

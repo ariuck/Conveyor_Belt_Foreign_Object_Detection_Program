@@ -1,4 +1,4 @@
-"""3일차 Smoke Test — 작은 데이터(Train 40 / Val 8)로 학습 → Weight → Prediction 이 끝까지 되는지 확인 (가이드 16.5~16.7).
+"""3일차 Smoke Test — 작은 데이터(Train 40 / Val 8)로 학습 → Weight → Prediction 이 끝까지 되는지 확인.
 
     python scripts/05_smoke_train.py              # 3 epoch
     python scripts/05_smoke_train.py --overwrite  # runs/smoke_v1 을 지우고 다시
@@ -55,7 +55,7 @@ def main():
     )
     checks = check_training(result)
 
-    # Smoke Weight 로 Val 이미지 1장 Prediction (가이드 16.7)
+    # Smoke Weight 로 Val 이미지 1장 Prediction
     # 3 epoch 모델은 확신이 낮아 conf 0.25 에서 0개일 수 있다 → 그때는 기준을 낮춰 표시 기능만 확인
     sample = sorted((smoke["root"] / "images" / "val").iterdir())[0]
     model = YOLO(str(result["best"]))

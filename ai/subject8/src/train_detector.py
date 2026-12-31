@@ -1,4 +1,4 @@
-"""YOLO11 학습 공통 기능. Smoke Test · Baseline · 개선 실험이 모두 이 함수를 쓴다 (가이드 17.2).
+"""YOLO11 학습 공통 기능. Smoke Test · Baseline · 개선 실험이 모두 이 함수를 쓴다.
 
 같은 함수를 쓰면 "바꾼 변수 하나" 외에는 학습 방식이 똑같다는 것이 보장된다.
 """
@@ -104,7 +104,7 @@ def train_detector(
 
 
 def check_training(result: Dict) -> Dict:
-    """가이드 17.4 의 확인 항목을 자동 점검. {항목: (통과 여부, 설명)}"""
+    """학습 확인 항목을 자동 점검. {항목: (통과 여부, 설명)}"""
     rows = []
     if result["results_csv"].is_file():
         with result["results_csv"].open(encoding="utf-8") as f:
@@ -218,7 +218,7 @@ def write_condition_report(path: Path, title: str, condition: Dict, result: Dict
               f"| 학습 종료 | {result['end']:%Y-%m-%d %H:%M:%S} |",
               f"| 걸린 시간 | {result['seconds'] // 60}분 {result['seconds'] % 60}초 |",
               f"| 실행 폴더 | `{rel(result['save_dir'])}` |",
-              "", "## 학습 점검 (가이드 17.4)", "", "| 항목 | 결과 | 내용 |", "|---|:---:|---|"]
+              "", "## 학습 점검", "", "| 항목 | 결과 | 내용 |", "|---|:---:|---|"]
     lines += [f"| {k} | {'✅' if ok else '❌'} | {detail} |" for k, (ok, detail) in checks.items()]
     if notes:
         lines += ["", "## 메모", ""] + [f"- {n}" for n in notes]

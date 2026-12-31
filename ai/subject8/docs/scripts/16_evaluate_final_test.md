@@ -1,6 +1,6 @@
 # `subject8/scripts/16_evaluate_final_test.py`
 
-> Final Model 의 **Frozen Test 평가 (한 번만)**. Validation 근거로 Final 을 확정하고 선택 이유를 기록한 뒤에만 실행된다 (가이드 21장, 산출물 5).
+> Final Model 의 **Frozen Test 평가 (한 번만)**. Validation 근거로 Final 을 확정하고 선택 이유를 기록한 뒤에만 실행된다.
 
 [← 코드 문서 목차](../README.md) · [코드 보기](../../scripts/16_evaluate_final_test.py)
 
@@ -27,5 +27,5 @@ python scripts/16_evaluate_final_test.py
 
 ## 주의사항
 
-- 결과는 보고만 한다. Test 점수를 보고 모델·조건을 다시 고르지 않는다 (가이드 4037행).
+- 결과는 보고만 한다. Test 점수를 보고 모델·조건을 다시 고르지 않는다.
 - 학습 때 imgsz·batch 로 평가한다 (`runs/<실행>/args.yaml`).

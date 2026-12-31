@@ -1,6 +1,6 @@
 # Baseline vs Improved — 개선 분석 (`baseline_v4` · `exp001` · `exp002` · `exp003`)
 
-> 산출물 5 · 7일차 (가이드 20.6). 같은 Dataset(`kimchi_v4`)·같은 Validation 132장·YOLO11n·seed 42.
+> 산출물 5 · 7일차. 같은 Dataset(`kimchi_v4`)·같은 Validation 132장·YOLO11n·seed 42.
 > 숫자 근거: [`improvement_summary.csv`](improvement_summary.csv) (재현: `python scripts/plot_improvement.py`) · 원자료 `runs/*/results.csv`.
 > Class별·갈변 TP/FN/FP 숫자는 [README 10장](../../README.md)에 정리된 값을 옮겼다 (집계에 쓴 원자료 CSV 는 Git 에 없다).
 > 모든 값은 **Validation** 기준이다. Frozen Test 는 아직 보지 않았다.

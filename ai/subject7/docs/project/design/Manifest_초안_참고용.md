@@ -17,13 +17,13 @@
 | 누가 어느 사진을 작업했는지 모른다 | `assignee` / `reviewer` |
 | 어떤 사진을 고쳤는지, 어떤 사진이 애매한지 모른다 | `status` = EDITED / REVIEW, `issue`, `note` |
 | 같은 이름 사진이 데이터셋1·2 에 둘 다 있다 | `source_dataset` + `original_split` + `relative_path` 로 구분 |
-| 교과 8 에서 train/validation 을 다시 나눠야 한다 | 원래 출처와 분할이 기록되어 있어야 가능 |
+| 모델 학습 단계에서 train/validation 을 다시 나눠야 한다 | 원래 출처와 분할이 기록되어 있어야 가능 |
 | 정상 김치 / 대상 단독 사진이 몇 장인지 알아야 한다 | `scene_type` |
 | 원본 BBox 수와 최종 BBox 수가 얼마나 달라졌나 | `original_bbox_count` → `final_bbox_count` |
 
 ```text
-교과 7  → 작업 배분 · 교차검수 · QA 통계에 사용
-교과 8  → 출처 확인 · 기존 train/validation 확인 · 장면 유형 비율 확인 · 최종 분할 결정
+라벨링 단계  → 작업 배분 · 교차검수 · QA 통계에 사용
+모델 학습 단계  → 출처 확인 · 기존 train/validation 확인 · 장면 유형 비율 확인 · 최종 분할 결정
 ```
 
 > **한 줄 요약**: 사진 1장 = Manifest 1행. 900장이면 900행.
@@ -97,7 +97,7 @@ WORKING   작업 중 (상태를 고르지 않고 저장함)
                 ↓ 다른 팀원이 확인
         REVIEWED   교차검수 완료 (작업자 ≠ 검수자)
                 ↓ 최종 QA 통과
-        FINAL      교과 8 로 넘길 최종 확정
+        FINAL      모델 학습 단계로 넘길 최종 확정
 ```
 
 | 상태 | 언제 쓰나 | 이때 꼭 있어야 하는 것 |
@@ -223,7 +223,7 @@ WORKING   작업 중 (상태를 고르지 않고 저장함)
 | 수정이 많았던 사진 | `status = EDITED` 개수, `original → final` 차이 |
 | 남은 애매한 사진 | `status = REVIEW` 목록과 `issue` |
 | 출처별 비율 | `source_dataset`, `original_split` 별 개수 |
-| 장면 유형 비율 | `scene_type` 별 개수 (교과 8 분할 참고) |
+| 장면 유형 비율 | `scene_type` 별 개수 (모델 학습 단계 분할 참고) |
 | 작업자별 처리량 | `assignee` 별 개수 |
 | 교차검수 진행 | `reviewer` 가 채워진 개수 |
 

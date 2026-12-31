@@ -1,6 +1,6 @@
 # 라벨링 도구 상세 가이드
 
-[← 교과 7](../../../README.md) · [프로젝트 문서](../README.md)
+[← 라벨링 단계](../../../README.md) · [프로젝트 문서](../README.md)
 
 명령과 데이터 경로는 별도 표기가 없으면 `subject7/` 기준입니다. 코드 구조는 [문서 목차](../../README.md), QA 수치는 [검수 결과](../../../reports/qa_summary.md)에서 확인합니다.
 
@@ -12,7 +12,7 @@
 
 ### 실행 화면 예시
 
-아래 화면은 교과 안내 자료의 **예시 이미지**(김치와 이물 종류가 표시된 그림)를 프로그램으로 열어서 캡처한 것입니다. 회사 데이터가 아니며, 화면의 BBox 는 설명을 위해 이 예시 이미지에 직접 그려 넣은 것입니다.
+아래 화면은 프로젝트 안내 자료의 **예시 이미지**(김치와 이물 종류가 표시된 그림)를 프로그램으로 열어서 캡처한 것입니다. 회사 데이터가 아니며, 화면의 BBox 는 설명을 위해 이 예시 이미지에 직접 그려 넣은 것입니다.
 
 **1. 폴더를 열면 사진과 기존 BBox 가 함께 표시됩니다.**
 Class 마다 색이 다르고, 오른쪽 `라벨 목록`에 번호·Class·위치(x, y, w, h)·상태(원본/변경)가 나옵니다. 아래 `검수 기록`에서 상태·이미지 유형·작성자·검수자를 입력합니다.
@@ -68,7 +68,7 @@ Class 마다 색이 다르고, 오른쪽 `라벨 목록`에 번호·Class·위�
 
 ## 4. 설치
 
-`subject7/` 폴더 안에 교과 7 전용 가상환경(`subject7/.venv`)을 준비합니다. 가상환경은 교과마다 그 폴더 안에 따로 둡니다 (교과 8은 `subject8/.venv`). 교과 8의 올인원 준비(`subject8/scripts/00_setup.py`)를 실행했다면 이미 만들어져 있습니다.
+`subject7/` 폴더 안에 라벨링 단계 전용 가상환경(`subject7/.venv`)을 준비합니다. 가상환경은 단계마다 그 폴더 안에 따로 둡니다 (모델 학습 단계는 `subject8/.venv`). 모델 학습 단계의 올인원 준비(`subject8/scripts/00_setup.py`)를 실행했다면 이미 만들어져 있습니다.
 
 Linux / WSL:
 
@@ -272,7 +272,7 @@ reports/qa_summary.md
 
 검수 현황, BBox 변화(추가·수정·삭제), Class 별 증감, 이미지 유형, 완료 기준 점검이 들어 있습니다. 검수표를 읽어 다시 만들 수 있습니다: `python tools/qa_summary.py --apply`
 
-교과 8 에서 바로 쓸 수 있게 정리한 인계 문서: [교과 8 Handoff](../handoff/subject08_handoff.md)
+모델 학습 단계에서 바로 쓸 수 있게 정리한 인계 문서: [모델 학습 단계 Handoff](../handoff/subject08_handoff.md)
 
 ---
 
@@ -318,15 +318,15 @@ data/final/
 └── dataset_manifest.xlsx  같은 내용의 엑셀 (python tools/export_manifest_xlsx.py)
 ```
 
-- **원래의 `train` / `validation` 구분을 폴더로 그대로 유지했습니다.** 학습데이터1 train 500 + 학습데이터2 train 220 = `train` 720장, 학습데이터2 validation = `validation` 180장입니다. 새로 나누거나 섞지 않았습니다. (재구성은 교과 8 에서 결정)
+- **원래의 `train` / `validation` 구분을 폴더로 그대로 유지했습니다.** 학습데이터1 train 500 + 학습데이터2 train 220 = `train` 720장, 학습데이터2 validation = `validation` 180장입니다. 새로 나누거나 섞지 않았습니다. (재구성은 모델 학습 단계에서 결정)
 - 사진 이름이 겹치지 않아서 데이터셋 폴더(학습데이터1·2)는 합쳤고, **어느 데이터셋에서 왔는지는 `검수표.csv` 의 `출처 데이터셋` 칸에 남아 있습니다.**
 - 사진은 RAW 의 복사본, 라벨은 `data/work` 의 검수한 라벨입니다. 수량·짝·폴더 구조 캡처는 [reports/final_evidence.md](../../../reports/final_evidence.md), 자동 계산한 숫자는 `python tools/final_evidence.py` 로 볼 수 있습니다.
 - 만드는 방법: `python tools/build_final.py` (확인만) → `python tools/build_final.py --apply` (만들기). 이미 있으면 `--overwrite` (옛것은 `data/backup` 으로 옮김). 다른 구조는 `--layout flat`(한 폴더) · `--layout nested`(데이터셋별 폴더).
 - 아래 조건 중 하나라도 어긋나면 만들지 않습니다: 모든 사진이 검수표에 있고 상태가 `검수 완료`·`수정 완료`, 검수자 칸이 채워져 있고 작성자와 다름, 짝이 맞고 Validation 치명적 오류 0건. (`검수 전`·`수정 필요`·`제외` 사진은 최종본에 넣지 않습니다.)
 - FINAL 의 **사진은 Git 에 올리지 않고**, 라벨 TXT 900개·`검수표.csv`·`classes.txt` 만 올립니다. (`data/` 는 `.gitignore`, `data/final` 의 이 세 가지만 예외)
-- 다른 PC 에서는 회사 원본을 `data/raw/` 에 그대로 넣고 `python tools/restore_from_final.py --apply` 를 실행하면 `data/work`·`manifests/dataset_manifest.csv`·`data/final/images` 가 되살아납니다 ([문서](../../tools/restore_from_final.md)). 교과 8 은 이 라벨과 RAW 사진을 직접 읽습니다.
+- 다른 PC 에서는 회사 원본을 `data/raw/` 에 그대로 넣고 `python tools/restore_from_final.py --apply` 를 실행하면 `data/work`·`manifests/dataset_manifest.csv`·`data/final/images` 가 되살아납니다 ([문서](../../tools/restore_from_final.md)). 모델 학습 단계는 이 라벨과 RAW 사진을 직접 읽습니다.
 
-FINAL 데이터는 교과 8 Object Detection 학습에 사용합니다.
+FINAL 데이터는 모델 학습 단계 Object Detection 학습에 사용합니다.
 
 ---
 

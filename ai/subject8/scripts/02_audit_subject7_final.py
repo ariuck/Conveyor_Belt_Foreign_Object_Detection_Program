@@ -20,7 +20,7 @@ def section(title):
 
 
 def main():
-    builder = SplitBuilder(project_root=PROJECT_ROOT)   # 교과 7 FINAL 위치 (라벨: subject7/data/final, 사진: subject7/data/raw)
+    builder = SplitBuilder(project_root=PROJECT_ROOT)   # 라벨링 단계 FINAL 위치 (라벨: subject7/data/final, 사진: subject7/data/raw)
     data_root = builder.data_final_dir
     report_dir = PROJECT_ROOT / "reports" / "01_data"
 

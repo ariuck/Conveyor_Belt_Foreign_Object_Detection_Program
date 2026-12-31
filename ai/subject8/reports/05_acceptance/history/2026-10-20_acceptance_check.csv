@@ -1,5 +1,5 @@
 ﻿area,item,status,detail
-Dataset,교과 7 출처(source_dataset·original_split·scene_type)를 추적할 수 있다,PASS,"900장 모두 출처 데이터셋, 원래 split, 이미지 유형 기록"
+Dataset,라벨링 단계 출처(source_dataset·original_split·scene_type)를 추적할 수 있다,PASS,"900장 모두 출처 데이터셋, 원래 split, 이미지 유형 기록"
 Dataset,Dataset Version 을 확인할 수 있다,PASS,manifest {'kimchi_v5': 900} · dataset_summary ['kimchi_v5']
 Dataset,Train/Validation/Frozen Test/Bridge Holdout Manifest 가 있고 합이 900장,PASS,"{'train': 558, 'val': 104, 'test': 82, 'bridge_holdout': 156} 합 900 · split_manifest 900"
 Dataset,dataset_summary.csv 가 Manifest 와 같다,PASS,"summary {'train': 558, 'val': 104, 'test': 82, 'bridge_holdout': 156}"
@@ -9,7 +9,7 @@ Dataset,Split 정책이 문서로 확정(FROZEN)되어 있다,PASS,docs/project/
 Dataset,Class ID 0~6 을 그대로 쓴다,PASS,"dataset.yaml names [0, 1, 2, 3, 4, 5, 6]"
 Dataset,Bridge Holdout 이 dataset.yaml 에 포함되지 않는다,PASS,configs/dataset.yaml
 Dataset,Frozen Test 가 Final Model 선택 전에 사용되지 않았다,PASS,"runs/ 에 test·final 실행 없음, evaluate_detector 에 allow_test 보호 있음 (휴리스틱 — 사람이 학습 로그로 한 번 더 확인)"
-Dataset,Bridge Holdout 을 교과 8 에서 사용하지 않았다,PASS,runs/ · runs/eval · reports/06_subject14 에 Bridge 사용 흔적 없음 (휴리스틱 — 03 이 만든 data/bridge_holdout 폴더는 사진 보관용)
+Dataset,Bridge Holdout 을 모델 학습 단계에서 사용하지 않았다,PASS,runs/ · runs/eval · reports/06_subject14 에 Bridge 사용 흔적 없음 (휴리스틱 — 03 이 만든 data/bridge_holdout 폴더는 사진 보관용)
 Dataset,학습에 쓴 Train/Val Manifest 가 지금 Manifest 와 같다 (해시),PASS,train 989eebc34e7e=989eebc34e7e · val c897b139828f=c897b139828f
 Model,baseline_best.pt (= baseline_v5) Weight 가 있고 기록(해시)과 같다,PASS,models/baseline/baseline_best.pt · cc688f2b3589
 Model,baseline_v5 Weight 가 있고 기록(해시)과 같다,PASS,models/baseline/baseline_v5.pt · cc688f2b3589
@@ -80,7 +80,7 @@ Evaluation,Frozen Test 를 잰 모델이 공식 Final 과 같다,PASS,['exp050_v
 Evaluation,Frozen Test Class 별 성능이 있다,PASS,reports/05_final/final_class_metrics.csv
 Inference · Auto Label,이미지 Detection 이 실행되고 BBox·Class·Confidence 가 표시된다,MANUAL,사진·GPU 가 있는 PC 에서 `python scripts/08_predict_images.py` 실행 후 비교 이미지 확인
 Inference · Auto Label,새 이미지에서 YOLO TXT 후보가 저장된다,TODO,src/auto_labeler.py · scripts/12_auto_label.py 아직 없음 (8일차)
-Inference · Auto Label,후보 TXT 를 교과 7 라벨링 도구에서 열고 수정·삭제·추가·승인·저장할 수 있다,MANUAL,`cd subject7 && python main.py` 로 후보 TXT 를 열어 확인 (Auto Label 구현 후)
+Inference · Auto Label,후보 TXT 를 라벨링 단계 라벨링 도구에서 열고 수정·삭제·추가·승인·저장할 수 있다,MANUAL,`cd subject7 && python main.py` 로 후보 TXT 를 열어 확인 (Auto Label 구현 후)
 Inference · Auto Label,시연 백업자료: 예측 이미지,TODO,demo/prediction_images — 0개
 Inference · Auto Label,시연 백업자료: Auto Label 후보,TODO,demo/auto_label/candidate_labels — 0개
 Inference · Auto Label,시연 백업자료: 검수 완료 라벨,TODO,demo/auto_label/reviewed_labels — 0개
@@ -88,5 +88,5 @@ Inference · Auto Label,시연 백업자료: 검수 완료 라벨,TODO,demo/auto
 환경 · 코드 · 보안,학습·추론에 필요한 패키지가 이 PC 에 설치되어 있다,PASS,전부 import 가능
 환경 · 코드 · 보안,회사 사진이 Git 에 추적되지 않는다,PASS,사진 0장
 환경 · 코드 · 보안,Weight(.pt) 는 models/ 안의 것만 추적된다,PASS,models/ 밖 .pt 0개
-환경 · 코드 · 보안,교과 14 Handoff 문서가 있다 (Final · Bridge · Version · 한계 포함),PASS,docs/handoff_subject14.md
-환경 · 코드 · 보안,다른 팀원이 README 만 보고 처음부터 재실행할 수 있다,MANUAL,README 6장 순서대로 다른 PC 에서 실행하고 막힌 곳을 기록 (가이드 22.6)
+환경 · 코드 · 보안,서비스 단계 Handoff 문서가 있다 (Final · Bridge · Version · 한계 포함),PASS,docs/handoff_subject14.md
+환경 · 코드 · 보안,다른 팀원이 README 만 보고 처음부터 재실행할 수 있다,MANUAL,README 6장 순서대로 다른 PC 에서 실행하고 막힌 곳을 기록

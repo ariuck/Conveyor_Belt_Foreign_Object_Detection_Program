@@ -1,4 +1,4 @@
-"""Baseline 학습 — 한 Dataset Version 의 Train 전체로 YOLO11n 을 학습한다 (가이드 17장).
+"""Baseline 학습 — 한 Dataset Version 의 Train 전체로 YOLO11n 을 학습한다.
 
     python scripts/06_train_baseline.py                       # 공식 Version (kimchi_v5) → baseline_v5
     python scripts/06_train_baseline.py --version kimchi_v4   # 지난 Version 재현 → baseline_v4
@@ -11,7 +11,7 @@
 
 Baseline 조건은 아래 BASELINE 한 곳에서만 정한다. 개선 실험은 이 값에서 변수 하나만 바꾼다 (exp001 = imgsz).
 Validation 공식 평가(baseline_metrics.csv)는 07 에서 한다.
-가이드 11.5·20.5 에 따라 Dataset Version 이 바뀌면 같은 Version 에서 Baseline 을 다시 학습한다 (v1 → v4 → v5).
+Dataset Version 이 바뀌면 같은 Version 에서 Baseline 을 다시 학습한다 (v1 → v4 → v5).
 """
 import argparse
 import csv
@@ -56,7 +56,7 @@ def read_manifest(split):
 
 
 def precheck():
-    """학습 전에 확인 (가이드 4장 예시 1): yaml, 폴더 = manifest, Dataset Version"""
+    """학습 전에 확인: yaml, 폴더 = manifest, Dataset Version"""
     if not DATA_YAML.is_file():
         raise FileNotFoundError(f"{DATA_YAML} 이 없습니다. python scripts/03_build_split.py")
     versions, counts = set(), {}
@@ -120,7 +120,7 @@ def main():
         f"Frozen Test(test.csv)와 Bridge Holdout 은 학습·검증에 사용하지 않았다. 학습 전 `{rel(YOLO_DIR)}/train·val` 이 manifest 와 정확히 같은지 확인했다.",
         f"이 Weight 는 {version} Train 전체로 학습한 기준 모델이다. 개선 실험은 같은 Version·같은 Val 에서 비교한다.",
         "이력: kimchi_v1 첫 Baseline 의 실패 분석으로 Dataset 을 v2~v4 로 고쳤고, v4 의 Val 누수를 없애려 v5 로 다시 나눴다. "
-        "가이드 11.5·20.5 에 따라 Version 마다 같은 Version 에서 Baseline 을 다시 학습했다.",
+        "비교 기준을 맞추려고 Version 마다 같은 Version 에서 Baseline 을 다시 학습했다.",
         "Validation 공식 평가와 `reports/02_baseline/baseline_metrics.csv` 는 `scripts/07_evaluate_baseline.py` 로 작성한다.",
     ]
     if ref:

@@ -1,4 +1,4 @@
-"""학습된 Weight 의 검출 성능을 숫자로 측정한다 (가이드 18.1). Baseline · 개선 실험 · Final 이 모두 이 함수를 쓴다.
+"""학습된 Weight 의 검출 성능을 숫자로 측정한다. Baseline · 개선 실험 · Final 이 모두 이 함수를 쓴다.
 
 Frozen Test 는 Final Model 을 정한 뒤 8일차에 한 번만 쓴다. 그래서 split="test" 는 allow_test=True 일 때만 허용한다.
 """

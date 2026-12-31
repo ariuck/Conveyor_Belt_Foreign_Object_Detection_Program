@@ -1,6 +1,6 @@
 # `subject8/scripts/01_check_environment.py`
 
-> 교과 8 학습 환경 점검. Python · PyTorch · Ultralytics 버전과 CUDA(GPU) 사용 가능 여부를 출력하고, YOLO11n 사전학습 가중치를 불러와 본다.
+> 모델 학습 단계 학습 환경 점검. Python · PyTorch · Ultralytics 버전과 CUDA(GPU) 사용 가능 여부를 출력하고, YOLO11n 사전학습 가중치를 불러와 본다.
 
 [← 코드 문서 목차](../README.md) · [코드 보기](../../scripts/01_check_environment.py)
 
@@ -32,7 +32,7 @@ COCO Classes count: 80
 ## 의존성
 
 - **사용하는 것**: `torch`, `ultralytics`, 가중치 파일 `yolo11n.pt` (subject8 폴더에 있음. 없으면 Ultralytics 가 내려받으려고 시도)
-- **사용하는 곳**: 직접 실행 (교과 8 1일차 환경 점검)
+- **사용하는 곳**: 직접 실행 (모델 학습 단계 1일차 환경 점검)
 
 ## 주의사항
 

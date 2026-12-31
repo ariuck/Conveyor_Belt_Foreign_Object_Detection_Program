@@ -1,5 +1,5 @@
 {
-    // 교과 8 전용 가상환경 (subject8/.venv)
+    // 모델 학습 단계 전용 가상환경 (subject8/.venv)
     "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python",
     "python.terminal.activateEnvironment": true,
     "python.analysis.extraPaths": ["${workspaceFolder}"],

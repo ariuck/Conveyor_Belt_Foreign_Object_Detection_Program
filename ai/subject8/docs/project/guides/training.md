@@ -1,12 +1,12 @@
 # 객체검출 실행·실험 가이드
 
-[← 교과 8](../../../README.md) · [프로젝트 문서](../README.md)
+[← 모델 학습 단계](../../../README.md) · [프로젝트 문서](../README.md)
 
-명령과 데이터 경로는 별도 표기가 없으면 `subject8/` 기준입니다. 현재 결과를 빠르게 보려면 [교과 8 README](../../../README.md), 모든 실험과 근거는 [보고서 목차](../../../reports/README.md)를 봅니다.
+명령과 데이터 경로는 별도 표기가 없으면 `subject8/` 기준입니다. 현재 결과를 빠르게 보려면 [모델 학습 단계 README](../../../README.md), 모든 실험과 근거는 [보고서 목차](../../../reports/README.md)를 봅니다.
 
 ## 1. 프로젝트 목적
 
-교과 7 에서 검수·확정한 정답 데이터(JPG 900장 + YOLO TXT 900개)로 YOLO11 객체검출 모델(Baseline 11n → Final 11s)을 학습하고,
+라벨링 단계에서 검수·확정한 정답 데이터(JPG 900장 + YOLO TXT 900개)로 YOLO11 객체검출 모델(Baseline 11n → Final 11s)을 학습하고,
 
 ```text
 Dataset Audit → Split → Smoke Test → Baseline → Validation 평가
@@ -14,19 +14,19 @@ Dataset Audit → Split → Smoke Test → Baseline → Validation 평가
 → Final Model → Frozen Test → Detection · Auto Label → Human Review
 ```
 
-까지 수행한 교과 8의 종료 결과를 기록합니다. 교과 14의 대상·모델·진행 방향은 미정입니다.
+까지 수행한 모델 학습 단계의 종료 결과를 기록합니다. 서비스 단계의 대상·모델·진행 방향은 미정입니다.
 
-## 2. 교과 7 → 교과 8 연결
+## 2. 라벨링 단계 → 모델 학습 단계 연결
 
 | 항목 | 내용 |
 |---|---|
-| 교과 7 FINAL 라벨 | `../subject7/data/final/labels/` (Git) — 복사하지 않고 직접 읽음, 직접 수정하지 않음 (고친 라벨은 `data/label_fixes/`) |
+| 라벨링 단계 FINAL 라벨 | `../subject7/data/final/labels/` (Git) — 복사하지 않고 직접 읽음, 직접 수정하지 않음 (고친 라벨은 `data/label_fixes/`) |
 | 사진 | `../subject7/data/raw/` 의 회사 원본 (각 PC) — 파일명으로 찾음 |
 | 검수 기록 | `../subject7/data/final/검수표.csv` (900행, Git) |
-| QA 결과 | [QA Summary](../../../../subject7/reports/qa_summary.md) — FAIL 0 · REVIEW 0 · **교과 8 사용 가능** |
-| 인계 문서 | [교과 8 Handoff](../../../../subject7/docs/project/handoff/subject08_handoff.md) |
+| QA 결과 | [QA Summary](../../../../subject7/reports/qa_summary.md) — FAIL 0 · REVIEW 0 · **모델 학습 단계 사용 가능** |
+| 인계 문서 | [모델 학습 단계 Handoff](../../../../subject7/docs/project/handoff/subject08_handoff.md) |
 
-교과 8 에서 지키는 것:
+모델 학습 단계에서 지키는 것:
 
 - Class ID 0~6 과 BBox 기준을 그대로 사용합니다. 900장을 다시 라벨링하지 않습니다.
 - `출처 데이터셋`, `원래 split`, `이미지 유형(scene_type)` 정보를 삭제·변경하지 않습니다.
@@ -34,7 +34,7 @@ Dataset Audit → Split → Smoke Test → Baseline → Validation 평가
 
 ## 3. Dataset 설명
 
-교과 7 FINAL 구조 (원래의 train / validation 구분을 폴더로 유지):
+라벨링 단계 FINAL 구조 (원래의 train / validation 구분을 폴더로 유지):
 
 ```text
 data/final/
@@ -121,7 +121,7 @@ python scripts/01_check_environment.py
 
 | 올림 ✅ | 올리지 않음 ❌ |
 |---|---|
-| 교과 7 FINAL 라벨 `subject7/data/final/labels/**/*.txt` (900개), `검수표.csv`, `classes.txt` | **김치·이물 사진** (`*.jpg` 등, 어느 폴더든) · `subject7/data/raw`·`work` |
+| 라벨링 단계 FINAL 라벨 `subject7/data/final/labels/**/*.txt` (900개), `검수표.csv`, `classes.txt` | **김치·이물 사진** (`*.jpg` 등, 어느 폴더든) · `subject7/data/raw`·`work` |
 | 라벨 수정본 `data/label_fixes/kimchi_v3`·`kimchi_v5/*.txt` (v3~v5 재현에 필요) | `data/yolo*/`, `data/bridge_holdout*/`, `data/smoke/` — 03·05 가 다시 만듦 |
 | 모델 Weight `models/**/*.pt` (실험마다 best 1개, 약 5MB) — 목록 [`models/README.md`](../../../models/README.md) | `runs/*/weights/` (models/ 와 중복), `yolo11n.pt` (자동 다운로드) |
 | `runs/<실행>/results.csv`·`args.yaml`·그래프(`*.png`, `labels.jpg` — Confusion Matrix · PR 곡선 등, 실행당 약 1.6MB) | `runs/*/*_batch*.jpg` (김치 사진 미리보기) · `runs/eval`·`runs/predict` (사진 섞임) |
@@ -138,7 +138,7 @@ cd ~/group_3/ai/subject8
 #   subject7/data/raw/이물검출_학습데이터1/images/train/*.jpg …, 이물검출_학습데이터2/…
 cp -r <USB>/이물검출_학습데이터1 <USB>/이물검출_학습데이터2 ../subject7/data/raw/
 
-# 올인원: subject8/.venv · subject7/.venv → 교과 7 복원(work·검수표·final) → 점검 → kimchi_v4·v5 학습 폴더 → Git 과 같은지 확인
+# 올인원: subject8/.venv · subject7/.venv → 라벨링 단계 복원(work·검수표·final) → 점검 → kimchi_v4·v5 학습 폴더 → Git 과 같은지 확인
 python3 scripts/00_setup.py      # 이미 준비된 PC 에서 다시 실행해도 된다 (된 단계는 건너뜀, 약 7초)
 ```
 
@@ -146,7 +146,7 @@ python3 scripts/00_setup.py      # 이미 준비된 PC 에서 다시 실행해�
 
 - VSCode 는 이 폴더를 직접 엽니다 (`code ~/group_3/ai/subject8`). `.vscode/` 설정이 Git 에 있어 `.venv` 인터프리터·실행 메뉴(F5)가 바로 잡힙니다.
 - 모델이 Git 에 있으므로 학습 없이 바로 평가·예측할 수 있습니다 (`07`, `08`, `09`).
-- 교과 8 은 사진을 `subject7/data/raw` 아래에서 파일명으로 찾으므로 하위 폴더 구조는 상관없습니다. 교과 8 만 쓸 거라면 `restore_from_final.py` 는 건너뛰어도 됩니다.
+- 모델 학습 단계는 사진을 `subject7/data/raw` 아래에서 파일명으로 찾으므로 하위 폴더 구조는 상관없습니다. 모델 학습 단계 만 쓸 거라면 `restore_from_final.py` 는 건너뛰어도 됩니다.
 
 **그래프 정책 (실험이 수십 개가 되어도 저장소가 가볍게)**
 
@@ -165,8 +165,8 @@ python scripts/02_audit_subject7_final.py
 ```
 
 - 이미지-라벨 1:1 매칭, YOLO 좌표(0~1)·사진 밖 BBox, Class 범위(0~6), 이름 중복, 검수표 대조 전수 검사
-- 이미지별 BBox 수, Class × 장면 분포 (가이드 15.1·15.2)
-- 촬영 묶음(5분 간격) × 사진 지문(dHash)으로 Data Leakage 확인 (가이드 15.3)
+- 이미지별 BBox 수, Class × 장면 분포
+- 촬영 묶음(5분 간격) × 사진 지문(dHash)으로 Data Leakage 확인
 - 산출물: `reports/01_data/audit_summary.csv`, `reports/01_data/audit_issue.csv`, `reports/01_data/audit_class_scene.csv`, `reports/01_data/leakage_check.csv`, `reports/01_data/capture_group_summary.csv`
 
 ### 6.4 3일차 — Dataset Split & Freeze
@@ -235,14 +235,14 @@ python scripts/plot_runs.py                         # 그래프 · runs_summary.
 
 - `kimchi_v3`: Class 5(갈변) 기준 개정 — 라벨링 프로그램에서 고친 TXT 를 `04_import_label_fixes.py` 로 `data/label_fixes/kimchi_v3/` 에 가져옴. 기준 [`class_guide.md`](../../../../subject7/docs/project/standards/class_guide.md) Class 5 "검출 대상 범위", 작업 목록 `reports/01_data/label_fixes_kimchi_v3/`
 - `kimchi_v5`: v3 + 이물이 없는 박스 3개 삭제 (`data/label_fixes/kimchi_v5/`, 기록 `reports/01_data/label_fixes_kimchi_v5/`)
-- 교과 7 최종본(`subject7/data/final`)은 고치지 않고, Version 별 수정본 폴더만 둡니다.
+- 라벨링 단계 최종본(`subject7/data/final`)은 고치지 않고, Version 별 수정본 폴더만 둡니다.
 
 ## 7. Dataset Split (`kimchi_v5` = C안 재분할, 공식)
 
 - **정책**: 촬영 간격 5분 초과로 나눈 18개 `capture_group` 을 **통째로** 배정, 예외는 파·고추(Class 6)가 몰린 `G00` 하나 (구간별 시간순 블록). 평가 역할마다 Class 별 15박스 이상, 그 조건에서 Train 이 가장 큰 조합
 - **v4 → v5 이유**: v4 는 Val 132장 중 83장이 Train 과 같은 촬영 묶음 → v5 는 6장(G00 예외)뿐. v4 의 높은 Val 점수(특히 갈변)는 이미 본 장면으로 잰 값이었음 — [`docs/project/kimchi_v5_split.md`](../kimchi_v5_split.md), 비교 그림 `reports/figures/comparison/v5_vs_v4.png`
 - 버전: `kimchi_v1`(2026-10-12) → `v2`(분할) → `v3`(Class 5 라벨 개정) → `v4`(G09 분할) → **`v5`(재분할, 2026-10-16)**. Version 마다 Val 이 달라 Validation 점수는 직접 비교하지 않습니다. 지난 Version: [split_policy.md](../split_policy.md), `reports/history/`
-- Bridge Holdout 은 교과 8 학습·튜닝·모델 선택·Frozen Test 에 사용하지 않고 후속 활용을 위해 보존합니다. `dataset.yaml` 에 넣지 않습니다.
+- Bridge Holdout 은 모델 학습 단계 학습·튜닝·모델 선택·Frozen Test 에 사용하지 않고 후속 활용을 위해 보존합니다. `dataset.yaml` 에 넣지 않습니다.
 
 | 역할 | 장수 | C0 | C1 | C2 | C3 | C5 | C6 | 촬영 묶음 | 용도 |
 |---|---:|---:|---:|---:|---:|---:|---:|---|---|
@@ -284,7 +284,7 @@ python scripts/plot_runs.py                         # 그래프 · runs_summary.
 정답 541개 중 TP 395 · 실패 233건 — FN 111 · CLASS_ERROR 35 · FP_DUPLICATE 30 · FP_PARTIAL 33 · FP_BACKGROUND 24
 
 - 가장 많은 실패: 플라스틱·돌 FN 64 · CLASS_ERROR 22, 갈변 FN 15 (15개 전부)
-- **갈변**: v5 Val 의 갈변은 대부분 작은 갈색 점(한 변 20~30px)이라 640 에서 3px 안팎 — Train 갈변은 거의 G09 의 넓게 변한 배추 조각. 라벨 기준은 교과 7 `class_guide.md` 대로 그대로 두고 모델 쪽(해상도·타일링)으로 다룸
+- **갈변**: v5 Val 의 갈변은 대부분 작은 갈색 점(한 변 20~30px)이라 640 에서 3px 안팎 — Train 갈변은 거의 G09 의 넓게 변한 배추 조각. 라벨 기준은 라벨링 단계 `class_guide.md` 대로 그대로 두고 모델 쪽(해상도·타일링)으로 다룸
 - 원인 가설 문서: [`reports/03_failure_analysis/failure_hypothesis.md`](../../../reports/03_failure_analysis/failure_hypothesis.md) (v5 기준 H1~H5 · 이후 검증). kimchi_v1 때의 가설(H1~H5): [`reports/history/kimchi_v1/03_failure_analysis/failure_hypothesis.md`](../../../reports/history/kimchi_v1/03_failure_analysis/failure_hypothesis.md)
 
 ## 10. Improvement (kimchi_v5, 같은 Val 104장)
@@ -358,7 +358,7 @@ python scripts/08_predict_images.py --model final --source 사진.jpg    # 사�
 - 결과: `runs/predict/exp050_v5_s_imgsz2240_aug_seed2_val/compare/*.jpg` (왼쪽 정답 · 오른쪽 예측), `predictions.csv`, `per_image.csv` — 사진이라 Git 제외.
 - 2026-10-20 확인: **Val 104장 전체** · 예측 538 · 정답 541 · **TP 506 · FN 34 · FP 31 · Class 틀림 1** (Baseline 은 TP 395 · FN 111 · Class 틀림 35). Class 별 대표 사진도 눈으로 확인 ([`acceptance_test.md`](../../../reports/05_acceptance/acceptance_test.md) 4장). Final 의 남은 실패 분석: [`failure_hypothesis.md`](../../../reports/03_failure_analysis/failure_hypothesis.md) 6장.
 - 폴더 단위 예측: `--source <사진 폴더>`. 사진은 한 장씩 예측한다 (imgsz 2240 에서 목록째 넘기면 GPU 메모리 초과).
-- 보존 Bridge 평가용 기존 도구: `python scripts/17_evaluate_bridge.py --subject14` (교과 8 에서는 실행하지 않음, `--dry-run` 은 개수만 확인).
+- 보존 Bridge 평가용 기존 도구: `python scripts/17_evaluate_bridge.py --subject14` (모델 학습 단계에서는 실행하지 않음, `--dry-run` 은 개수만 확인).
 
 **시연 프로그램 (FastAPI + 브라우저)** — 본편 15번은 녹화 시연이며 라이브 GUI는 부록 A13 또는 서버 주소로 연다. 설명: [`docs/app/server.md`](../../app/server.md)
 
@@ -371,7 +371,7 @@ pip install -r requirements.txt          # fastapi · uvicorn 이 없으면 (202
 - Validation 104장 일괄 채점(약 12초) — 기준 0.25 에서 맞힘 506 · 놓침 34 · 오검출 31 로 `08` · `09` 와 같다.
 - 사진 끌어다 놓기 · YOLO TXT 후보 저장(Auto Label 후보 — 사람 검수 후 확정). Frozen Test · Bridge 사진은 거절, 127.0.0.1 전용, 올린 사진은 저장하지 않음.
 
-**Auto Label — 웹 시연에서 YOLO TXT 후보를 저장할 수 있습니다.** 전용 배치 모듈(`src/auto_labeler.py` · `scripts/12_auto_label.py`)과 사람 검수까지 이어지는 전체 자동화는 종료 시점 제공하지 않은 범위입니다. 후보 TXT는 교과 7 라벨링 도구에서 사람이 확인·수정·승인한 뒤에만 정답으로 사용합니다.
+**Auto Label — 웹 시연에서 YOLO TXT 후보를 저장할 수 있습니다.** 전용 배치 모듈(`src/auto_labeler.py` · `scripts/12_auto_label.py`)과 사람 검수까지 이어지는 전체 자동화는 종료 시점 제공하지 않은 범위입니다. 후보 TXT는 라벨링 단계 라벨링 도구에서 사람이 확인·수정·승인한 뒤에만 정답으로 사용합니다.
 
 ## 14. 알려진 한계
 
@@ -386,6 +386,6 @@ pip install -r requirements.txt          # fastapi · uvicorn 이 없으면 (202
 
 ## 15. 후속 활용 참고 (방향 미정)
 
-교과 7·8은 종료했습니다. 현재 김치 모델·데이터를 후속 과제에서 계속 사용할지, 다른 검출 모델로 바꿀지는 정해지지 않았습니다.
+라벨링·모델 학습 단계는 종료했습니다. 현재 김치 모델·데이터를 후속 과제에서 계속 사용할지, 다른 검출 모델로 바꿀지는 정해지지 않았습니다.
 
-기존 [후속 활용 참고 문서](../handoff/subject14_handoff.md)는 Final·미사용 Bridge 156장·알려진 한계·재현 경로를 보존합니다. 교과 14의 필수 인계 조건이나 확정 실행 계획으로 사용하지 않습니다.
+기존 [후속 활용 참고 문서](../handoff/subject14_handoff.md)는 Final·미사용 Bridge 156장·알려진 한계·재현 경로를 보존합니다. 서비스 단계의 필수 인계 조건이나 확정 실행 계획으로 사용하지 않습니다.

@@ -91,7 +91,7 @@ RUNS = {
                "note": "exp007_v5 와 다른 변수는 증강 하나 (flipud·hsv_v 를 기본값으로). 큰 모델에서 증강이 실제로 도움이 되는지 분리."},
     "exp012": {"change": {**_EXP007, "imgsz": 1280, "batch": 6}, "run_name": "exp012_v5_s_imgsz1280_aug",
                "title": "kimchi_v5 개선 실험 exp012", "compare": "exp007_v5 (imgsz 1920)", "augmentation": _AUG_TEXT,
-               "note": "exp007_v5 와 다른 변수는 imgsz(1920 → 1280) 하나 (batch 3 → 6). 예측 속도가 중요한 현장(교과 14)용 가벼운 후보."},
+               "note": "exp007_v5 와 다른 변수는 imgsz(1920 → 1280) 하나 (batch 3 → 6). 예측 속도가 중요한 현장(서비스 단계)용 가벼운 후보."},
     "exp013": {"change": {**_EXP007, "seed": 7}, "run_name": "exp013_v5_s_imgsz1920_aug_seed7",
                "title": "kimchi_v5 반복 실험 exp013", "compare": "exp007_v5 (seed 42)", "augmentation": _AUG_TEXT,
                "note": "exp007_v5 와 seed 만 다르다 (42 → 7). 같은 조건에서 점수가 얼마나 흔들리는지 재서, 실험 사이 0.02 차이가 의미 있는지 판단한다."},
@@ -150,7 +150,7 @@ for _key, _seed in (("exp049", 1), ("exp050", 2)):   # B 자체도 seed 5개로 
 R4_DIR = PROJECT_ROOT / "data" / "yolo_v5_r4"   # 생성 데이터 (data/yolo*/ 라 Git 제외 · 어느 PC 에서나 같은 결과로 다시 만든다)
 SPECK_MAX_PX = 100        # 이보다 작은 갈변 박스 = 반점
 SYNTH_IMAGES, SYNTH_PER_IMAGE, SYNTH_SEED = 150, 3, 0
-S7_FINAL_LABELS = PROJECT_ROOT.parent / "subject7" / "data" / "final" / "labels"   # 교과 7 최종 라벨 (kimchi_v3 개정 전)
+S7_FINAL_LABELS = PROJECT_ROOT.parent / "subject7" / "data" / "final" / "labels"   # 라벨링 단계 최종 라벨 (kimchi_v3 개정 전)
 
 
 def _read_labels(label_path):
@@ -234,7 +234,7 @@ def make_synth():
 
 
 def restore_specks():
-    """교과 7 최종 라벨에는 있었는데 kimchi_v3 개정 때 지운 Train 반점(긴 변 SPECK_MAX_PX 미만 갈변)을 되살린 라벨을
+    """라벨링 단계 최종 라벨에는 있었는데 kimchi_v3 개정 때 지운 Train 반점(긴 변 SPECK_MAX_PX 미만 갈변)을 되살린 라벨을
     R4_DIR/restore 에 만든다 (사진은 원본 심볼릭 링크). 반환 {stem: 학습 목록에 쓸 사진 경로}"""
     from PIL import Image
     final = {lp.stem: lp for lp in S7_FINAL_LABELS.rglob("*.txt") if lp.name != "classes.txt"}
@@ -437,7 +437,7 @@ def train_one(key, counts, report_only=False):
     if spec.get("note"):
         notes.append(spec["note"])
     if spec.get("data", {}).get("restore"):
-        notes.append("Train 반점 복원: 교과 7 최종 라벨에는 있었는데 kimchi_v3 개정 때 지운 Train 갈변 반점(긴 변 100px 미만)을 이 실험의 학습 라벨에만 되살렸다 "
+        notes.append("Train 반점 복원: 라벨링 단계 최종 라벨에는 있었는데 kimchi_v3 개정 때 지운 Train 갈변 반점(긴 변 100px 미만)을 이 실험의 학습 라벨에만 되살렸다 "
                      f"(`{rel(R4_DIR)}/restore`, Git 제외). 공식 kimchi_v5 라벨 · Val · Test 는 그대로.")
     if spec.get("data", {}).get("oversample"):
         notes.append(f"학습 목록만 바꿨다: 긴 변 {SPECK_MAX_PX}px 미만 갈변이 있는 Train 사진을 {spec['data']['oversample']}번씩 넣음 (사진 파일·라벨은 그대로, Val 그대로).")

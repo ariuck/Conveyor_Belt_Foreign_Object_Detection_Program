@@ -34,7 +34,7 @@ python scripts/07_evaluate_baseline.py
 ## 의존성
 
 - **사용하는 것**: [`src/registry`](../src/registry.md), [`src/evaluate_detector`](../src/evaluate_detector.md), [`src/split_builder`](../src/split_builder.md), [`src/train_detector`](../src/train_detector.md) (`rel`)
-- **사용하는 곳**: 직접 실행 (교과 8 5일차)
+- **사용하는 곳**: 직접 실행 (모델 학습 단계 5일차)
 
 ## 주의사항
 

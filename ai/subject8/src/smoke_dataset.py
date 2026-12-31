@@ -1,4 +1,4 @@
-"""Smoke Test 용 작은 Dataset 을 만든다 (가이드 16.5).
+"""Smoke Test 용 작은 Dataset 을 만든다.
 
 Train 에서 40장, Validation 에서 8장만 뽑아 data/smoke/ 에 YOLO 구조로 복사하고 configs/smoke_dataset.yaml 을 쓴다.
 Frozen Test 와 Bridge Holdout 은 사용하지 않는다. 목적은 성능이 아니라 "학습 Pipeline 이 끝까지 도는가" 확인이다.

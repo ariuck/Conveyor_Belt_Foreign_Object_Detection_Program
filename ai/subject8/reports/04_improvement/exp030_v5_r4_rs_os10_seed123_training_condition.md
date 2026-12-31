@@ -35,7 +35,7 @@
 | 걸린 시간 | 80분 7초 |
 | 실행 폴더 | `runs/exp030_v5_r4_rs_os10_seed123` |
 
-## 학습 점검 (가이드 17.4)
+## 학습 점검
 
 | 항목 | 결과 | 내용 |
 |---|:---:|---|
@@ -52,6 +52,6 @@
 - kimchi_v5 = C안 재분할(묶음 통째 배정, 예외는 G00 하나) + 라벨 수정본 kimchi_v5(v3 + 이물 없는 박스 3개 삭제). 기준: `docs/project/kimchi_v5_split.md`. v4 와는 Val 이 달라 점수를 직접 비교하지 않는다.
 - Baseline(06) 조건에서 model_name yolo11n.pt → yolo11s.pt, imgsz 640 → 2240, batch 16 → 2, flipud 0.0 → 0.5, hsv_v 0.4 → 0.6, seed 42 → 123 으로 바꿨다. 비교 대상: exp018_v5 (B · 같은 seed 123) · B seed 3개 평균 0.735.
 - 4라운드 방향 'B + Train 반점 복원 + 복제 ×10' 의 seed 123. 갈변(작은 반점) 개선이 목적이라 클래스별 갈변 mAP 도 함께 본다.
-- Train 반점 복원: 교과 7 최종 라벨에는 있었는데 kimchi_v3 개정 때 지운 Train 갈변 반점(긴 변 100px 미만)을 이 실험의 학습 라벨에만 되살렸다 (`data/yolo_v5_r4/restore`, Git 제외). 공식 kimchi_v5 라벨 · Val · Test 는 그대로.
+- Train 반점 복원: 라벨링 단계 최종 라벨에는 있었는데 kimchi_v3 개정 때 지운 Train 갈변 반점(긴 변 100px 미만)을 이 실험의 학습 라벨에만 되살렸다 (`data/yolo_v5_r4/restore`, Git 제외). 공식 kimchi_v5 라벨 · Val · Test 는 그대로.
 - 학습 목록만 바꿨다: 긴 변 100px 미만 갈변이 있는 Train 사진을 10번씩 넣음 (사진 파일·라벨은 그대로, Val 그대로).
 - 참고 — best.pt 가 저장된 epoch 43 의 학습 중 Validation: P 0.907 · R 0.823 · mAP50 0.829 · mAP50-95 0.735

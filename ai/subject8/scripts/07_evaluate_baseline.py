@@ -1,4 +1,4 @@
-"""Baseline Validation 평가 — 공식 Baseline(models/baseline/baseline_best.pt)을 그 Dataset Version 의 Validation 에서 평가한다 (가이드 18.1).
+"""Baseline Validation 평가 — 공식 Baseline(models/baseline/baseline_best.pt)을 그 Dataset Version 의 Validation 에서 평가한다.
 
 어느 실행이 공식 Baseline 인지는 src/registry.py 의 OFFICIAL["baseline"] (지금 baseline_v5 · kimchi_v5).
 imgsz · batch 는 그 실행의 runs/<실행>/args.yaml 에서 읽는다. 지난 Version 결과는 reports/history/<Version>/.

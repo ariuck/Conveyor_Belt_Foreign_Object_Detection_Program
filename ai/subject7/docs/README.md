@@ -1,6 +1,6 @@
-# 교과 7 · 문서 목차
+# 라벨링 단계 · 문서 목차
 
-[교과 7 README](../README.md) · [프로젝트 문서](project/README.md) · [공통 작성 규칙](../../CONTRIBUTING.md)
+[라벨링 단계 README](../README.md) · [프로젝트 문서](project/README.md) · [공통 작성 규칙](../../CONTRIBUTING.md)
 
 | 찾는 내용 | 위치 |
 |---|---|
@@ -42,7 +42,7 @@ tools/   import_labels · pack_results · merge_manifests · share_server   ← 
          build_final · export_manifest_xlsx · final_evidence · qa_summary ← 최종본·보고서
          check_docs                                                       ← 코드 ↔ 문서 대응 점검
 
-(교과 8 은 저장소의 subject8/ — 코드 문서도 같은 규칙으로 subject8/docs/ 에 있다)
+(모델 학습 단계는 저장소의 subject8/ — 코드 문서도 같은 규칙으로 subject8/docs/ 에 있다)
 ```
 
 ### `main.py` · `src/`

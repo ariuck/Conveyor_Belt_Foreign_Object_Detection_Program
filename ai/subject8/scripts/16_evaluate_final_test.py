@@ -1,10 +1,10 @@
-"""Final Model Frozen Test 평가 — Final Model 을 Validation 근거로 확정한 뒤 **한 번만** 실행한다 (가이드 21장, 산출물 5).
+"""Final Model Frozen Test 평가 — Final Model 을 Validation 근거로 확정한 뒤 **한 번만** 실행한다.
 
     python scripts/16_evaluate_final_test.py
 
-순서 (가이드 21.1): Validation 으로 Final 선택 → models/final/final_best.pt 복사 · src/registry.py OFFICIAL["final"] 에 실행 이름
+순서: Validation 으로 Final 선택 → models/final/final_best.pt 복사 · src/registry.py OFFICIAL["final"] 에 실행 이름
 → reports/final_model_selection.md 작성 → 이 스크립트 (Frozen Test 82장).
-결과는 보고만 한다 — 이 점수를 보고 모델·조건을 다시 고르지 않는다 (가이드 4037행).
+결과는 보고만 한다 — 이 점수를 보고 모델·조건을 다시 고르지 않는다.
 
 결과:
     reports/05_final/final_metrics.csv · final_class_metrics.csv          Frozen Test 성능 (산출물 5)
@@ -34,7 +34,7 @@ SELECTION = PROJECT_ROOT / "reports" / "final_model_selection.md"
 def main():
     weight, run = registry.resolve("final")            # Final 이 정해지지 않았으면 여기서 멈춘다
     if not SELECTION.is_file():
-        sys.exit(f"{rel(SELECTION)} 가 없습니다. Final 선택 이유를 먼저 기록하세요 (가이드 21.1).")
+        sys.exit(f"{rel(SELECTION)} 가 없습니다. Final 선택 이유를 먼저 기록하세요.")
     if any(OUT_DIR.glob("final_metrics.csv")):
         sys.exit(f"{rel(OUT_DIR / 'final_metrics.csv')} 가 이미 있습니다. Frozen Test 는 한 번만 평가합니다.")
     version = registry.run_version(run)

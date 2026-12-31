@@ -152,7 +152,7 @@ def build_report(demo, conf: float, viewed: List[str], include_crops: bool = Fal
             f'<td>{_pct(r["recall"])}</td><td>{_pct(r["precision"])}</td><td>{r["f1"]:.3f}</td></tr>'
             for r in sw["rows"] if round(r["conf"] * 100) % 10 == 5 or abs(r["conf"] - conf) < 1e-6 or (best and r["conf"] == best["conf"]))
         sweep_html = f"""<h2>2. 확신도 기준별 결과</h2>
-        <p>기준을 낮추면 놓침이 줄고 오검출이 늘어납니다. 현장에서는 <b>놓침과 오검출 중 무엇이 더 위험한지</b>로 기준을 정합니다 (교과 14 과제).
+        <p>기준을 낮추면 놓침이 줄고 오검출이 늘어납니다. 현장에서는 <b>놓침과 오검출 중 무엇이 더 위험한지</b>로 기준을 정합니다 (서비스 단계 과제).
         F1(두 비율의 조화평균)이 가장 높은 기준은 <b>{best['conf']:.2f}</b> (F1 {best['f1']:.3f}) — 이 값은 Validation 으로 고른 것이라 참고용입니다.</p>
         {_sweep_svg(sw["rows"], conf, best)}
         <div class="legend"><span style="--c:#16a34a">찾은 비율 (Recall)</span><span style="--c:#2563eb">맞은 비율 (Precision)</span><span style="--c:#4f46e5">F1</span></div>
@@ -241,7 +241,7 @@ ul{{padding-left:18px}} li{{margin:3px 0}} footer{{margin-top:30px;border-top:1p
 .model td:first-child{{color:var(--mut);width:150px}}
 @media print{{body{{background:#fff}} .page{{border:0;box-shadow:none;margin:0;max-width:none;padding:0}} h2{{break-after:avoid}} tr{{break-inside:avoid}} .pb{{break-before:page}} @page{{size:A4;margin:14mm}}}}
 </style></head><body><div class="page">
-<header><div><div class="kick">AI Campus 3조 · 교과 8 Vision 객체검출 · 라이브 시연</div><h1>조각김치 이물검출 — Final Model 시연 보고서</h1></div>
+<header><div><div class="kick">3조 · 모델 학습 단계 Vision 객체검출 · 라이브 시연</div><h1>조각김치 이물검출 — Final Model 시연 보고서</h1></div>
 <div class="meta">{now}{f"<br>시연 {e(presenter)}" if presenter else ""}<br>{e(demo.run)}</div></header>
 {warn_photo}
 <h2>1. 요약</h2>
@@ -259,10 +259,10 @@ ul{{padding-left:18px}} li{{margin:3px 0}} footer{{margin-top:30px;border-top:1p
 <li><b>판정</b>: 예측과 정답 박스가 IoU 0.5 이상 겹치고 Class 가 같으면 <b>맞힘</b>, Class 가 다르면 <b>종류 틀림</b>, 어떤 정답과도 겹치지 않으면 <b>오검출</b>, 어떤 예측과도 겹치지 않은 정답은 <b>놓침</b> (<span class="mono">src/inference.py</span> 와 같은 규칙).</li>
 <li>이 보고서의 비율은 <b>박스 개수 기준</b>이라 mAP 와 다릅니다. 모델의 공식 성능은 <b>Frozen Test mAP50-95 {test.get('map50_95', 0):.3f}</b> 입니다 (Final 확정 뒤 정식 평가 1회).</li>
 <li>Validation 은 Final Model 을 고르는 데 쓴 데이터라 결과가 실제보다 조금 좋게 나올 수 있습니다.</li>
-<li><b>병해·갈변(작은 반점)</b>은 거의 찾지 못합니다 — Train 갈변은 대부분 잎 전체가 변한 큰 조각이라 다른 물체입니다 (데이터 과제, 교과 14).</li>
+<li><b>병해·갈변(작은 반점)</b>은 거의 찾지 못합니다 — Train 갈변은 대부분 잎 전체가 변한 큰 조각이라 다른 물체입니다 (데이터 과제, 서비스 단계).</li>
 <li>정상 김치(이물 없음) 사진이 데이터에 없어 정상 제품 오검출률은 측정하지 못했습니다. 평가 사진은 Train 과 같은 날 · 같은 소품으로 찍었습니다.</li>
 </ul>
-<footer><span>subject8/app/server.py · app/report.py 가 만든 보고서 — 서버에는 저장하지 않음</span><span>AI캠퍼스 교육용 100% 가상 생성 데이터</span></footer>
+<footer><span>subject8/app/server.py · app/report.py 가 만든 보고서 — 서버에는 저장하지 않음</span><span>프로젝트용 100% 가상 생성 데이터</span></footer>
 </div></body></html>"""
 
 

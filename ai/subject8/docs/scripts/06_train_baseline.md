@@ -31,13 +31,13 @@ python scripts/06_train_baseline.py --version kimchi_v4   # 지난 Version 재�
 ## 핵심 동작
 
 - `precheck` 가 폴더와 manifest 를 대조하므로, Frozen Test·Bridge Holdout 사진이 학습 폴더에 섞여 있으면 학습을 시작하지 않는다.
-- 학습 점검(가이드 17.4)이 모두 통과해야 Weight 를 보관한다.
+- 학습 점검이 모두 통과해야 Weight 를 보관한다.
 - 조건 기록에는 manifest·Weight 의 sha256 앞 12자리를 남겨, 어떤 목록·Weight 인지 나중에 확인할 수 있다.
 - best.pt epoch 의 학습 중 Validation 지표를 **참고**로 적는다. 공식 평가(`baseline_metrics.csv`)는 [`07`](07_evaluate_baseline.md).
 
 ## 이력
 
-kimchi_v1 첫 Baseline(`baseline_v1`, 574장) → 실패 분석으로 Dataset 을 v2~v4 로 고치고 v4 에서 다시 학습(`baseline_v4`, 526장) → v4 Val 누수를 없애려 v5 로 다시 나누고 다시 학습(`baseline_v5`, 558장, 공식). 가이드 11.5·20.5 "Baseline 과 Improved 비교기준도 같은 Version 으로". 지난 Version 기록은 `reports/history/<Version>/`.
+kimchi_v1 첫 Baseline(`baseline_v1`, 574장) → 실패 분석으로 Dataset 을 v2~v4 로 고치고 v4 에서 다시 학습(`baseline_v4`, 526장) → v4 Val 누수를 없애려 v5 로 다시 나누고 다시 학습(`baseline_v5`, 558장, 공식). Baseline 과 Improved 를 같은 Version 에서 비교하기 위해서다. 지난 Version 기록은 `reports/history/<Version>/`.
 
 ## 의존성
 

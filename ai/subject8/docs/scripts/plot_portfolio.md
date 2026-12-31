@@ -20,7 +20,7 @@ python scripts/plot_portfolio.py
 | 입력 | `reports/05_final/final_metrics.csv` — 이미 기록된 공식 Final의 Test 결과 |
 | 기준 | `src/constants.py`의 공식 Dataset Version과 `src/registry.py`의 Baseline·Final 이름 |
 | 출력 | `reports/figures/comparison/portfolio_summary.svg` · `.png` |
-| 사용하는 곳 | 루트 README·교과 8 README·보고서 목차 |
+| 사용하는 곳 | 루트 README·모델 학습 단계 README·보고서 목차 |
 
 ## 주요 구성요소
 

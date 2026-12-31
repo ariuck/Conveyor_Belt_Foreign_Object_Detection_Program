@@ -19,7 +19,7 @@ kimchi\_v5는 kimchi\_v4 라벨 900장을 촬영 묶음(G00\~G17) 단위로 통�
 | 항목 | 내용 |
 | --- | --- |
 | 이미지·라벨 위치 | `subject8/data/yolo/{train,val,test}` + `data/bridge_holdout` |
-| 라벨 버전 | 교과 7 원본 대비 154개 파일 수정 = v3 수정본 153개 + 박스 3개 삭제 (`data/label_fixes/kimchi_v5`) |
+| 라벨 버전 | 라벨링 단계 원본 대비 154개 파일 수정 = v3 수정본 153개 + 박스 3개 삭제 (`data/label_fixes/kimchi_v5`) |
 | 매니페스트 | `manifests/split_manifest.csv` (900행) |
 | 촬영 묶음 | G00\~G17, 촬영 간격 5분 초과 지점에서 분리 |
 | 촬영 날짜 | 0410 (G00\~G04) · 0411 (G05\~G09) · 0424 (G10\~G16) · 0513 (G17, 이물 단독) |

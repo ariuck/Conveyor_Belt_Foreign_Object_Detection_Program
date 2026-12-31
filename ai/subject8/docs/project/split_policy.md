@@ -4,8 +4,8 @@
 > **현행 공식 Dataset Version**: **`kimchi_v5`** (2026-10-16) — Train 558 · Val 104 · Frozen Test 82 · **Bridge Holdout 156장 (G10 · G11 · G12 + G00 6장)**. 분할표 · 근거는 [`kimchi_v5_split.md`](kimchi_v5_split.md), 요약은 7.3장.  
 > **이 문서 1~7.2장**: `kimchi_v1`~`kimchi_v4` 의 기록입니다. 그 안의 Bridge 158장(G10 · G13 · G15)은 v4 까지의 값이며 현행이 아닙니다.  
 > **Split 상태**: `FROZEN`  
-> **Bridge Holdout 상태**: `RESERVED` — 교과 8 미사용·후속 활용 미정  
-> **대상 데이터**: 교과 7 FINAL 데이터셋 (4K JPG 900장 + YOLO TXT 900개)  
+> **Bridge Holdout 상태**: `RESERVED` — 모델 학습 단계 미사용·후속 활용 미정  
+> **대상 데이터**: 라벨링 단계 FINAL 데이터셋 (4K JPG 900장 + YOLO TXT 900개)  
 > **확정 일자**: 2026-10-12 (`kimchi_v1` 2일차 확정 / 3일차 동결) · 2026-10-14 (`kimchi_v2` 개정)  
 > **핵심 원칙**: 촬영 묶음(`capture_group`) 단위 분할을 통한 회차 누수(Data Leakage) 차단 및 희귀 Class 6 평가를 위한 제어된 예외 적용  
 > **재현**: `python scripts/03_build_split.py --copy-files` (기본 `kimchi_v5`, `--version kimchi_v1` 등으로 이전 분할 재현 · 규칙은 `src/constants.py` 의 `BLOCK_RULES`)  
@@ -14,7 +14,7 @@
 
 ## 1. 📌 Split 정책 개요 및 원칙
 
-본 문서는 교과 7에서 전수 검수를 마친 900장의 데이터를 교과 8 개발용(`Train`, `Validation`, `Frozen Test`)과 후속 활용을 위해 보존한 `Bridge Holdout`의 4가지 역할로 나누는 분할 기준을 정의합니다.
+본 문서는 라벨링 단계에서 전수 검수를 마친 900장의 데이터를 모델 학습 단계 개발용(`Train`, `Validation`, `Frozen Test`)과 후속 활용을 위해 보존한 `Bridge Holdout`의 4가지 역할로 나누는 분할 기준을 정의합니다.
 
 ### 1.1 핵심 분할 원칙
 1. **회차(Session) 누수 방지**:
@@ -26,9 +26,9 @@
    - 원칙: **각 Class 의 주요 모습(하위 유형)이 Train 에 있어야 한다.** 평가 역할에만 있는 모습은 모델이 배울 수 없어 성능이 아니라 데이터 구성을 재게 됩니다.
 3. **평가 장면의 일관성 (이물 단독 150장 처리)**:
    - G17(이물 단독 150장)은 동일한 배경에서 연속 촬영되어 사진 간 유사도가 매우 높으므로, 여러 Split으로 쪼갤 경우 누수 위험이 큽니다.
-   - 당시 김치+이물 장면의 검출 성능을 비교하기 위해 **G17(150장)은 Train에 전량 배정**하고, Val / Test / Bridge는 '김치+이물' 장면으로 구성했습니다. 이는 교과 8의 평가 설계이며 교과 14의 대상·환경을 확정한 것은 아닙니다.
+   - 당시 김치+이물 장면의 검출 성능을 비교하기 위해 **G17(150장)은 Train에 전량 배정**하고, Val / Test / Bridge는 '김치+이물' 장면으로 구성했습니다. 이는 모델 학습 단계의 평가 설계이며 서비스 단계의 대상·환경을 확정한 것은 아닙니다.
 
-### 1.2 원본 데이터 출처 구성 (교과 7 FINAL)
+### 1.2 원본 데이터 출처 구성 (라벨링 단계 FINAL)
 * **이물검출_학습데이터1 (train)**: 500장
 * **이물검출_학습데이터2 (train)**: 220장
 * **이물검출_학습데이터2 (validation)**: 180장
@@ -37,7 +37,7 @@
 ### 1.3 데이터 분할 아키텍처 (`kimchi_v4`)
 ```mermaid
 flowchart TD
-    Raw["교과 7 FINAL 데이터 (900장)"] --> Audit["Data Audit (무결성 전수 감사)"]
+    Raw["라벨링 단계 FINAL 데이터 (900장)"] --> Audit["Data Audit (무결성 전수 감사)"]
     Audit --> Groups["18개 촬영 묶음 도출 (G00~G17)<br>5분 간격 분리 & dHash 유사도 검증"]
     
     Groups --> Decision{"Split 배정 전략 (Plan B)"}
@@ -91,10 +91,10 @@ flowchart TD
 
 * 김치 묶음(G00~G16)은 묶음 **안** 사진끼리의 거리 중앙값이 97~112 로, 서로 다른 묶음 사이(평균 112)와 비슷합니다. 김치 사진은 같은 회차 안에서도 배치가 매번 다릅니다. 반대로 G17 은 배경이 같아 묶음 안 중앙값이 23 으로 매우 가깝습니다.
 * Class 6 묶음(`G00`) 내부 사진끼리의 차이는 중앙값 104로, 서로 다른 묶음 간의 평균 차이(112)와 유사하여 **G00 50장의 배치와 형태가 모두 상이함(육안 및 수치 검증 완료)**을 확인했습니다.
-* 한계: dHash 는 좌우 반전·회전 사진과 같은 실물 이물의 재촬영은 잡지 못합니다. 교과 7 FINAL 에는 변형(Augmentation) 사진을 넣지 않았습니다.
+* 한계: dHash 는 좌우 반전·회전 사진과 같은 실물 이물의 재촬영은 잡지 못합니다. 라벨링 단계 FINAL 에는 변형(Augmentation) 사진을 넣지 않았습니다.
 
 ### 2.3 원래 train / validation 구분을 Split 에 쓰지 않은 이유
-교과 7 FINAL 은 회사가 나눠 준 원래 구분(`원래 split`: train 720장 / validation 180장)을 보존하고 있습니다. 가이드(11.2)는 원래 `Dataset 2 / validation` 을 Validation 우선 후보로 검토하도록 하지만, **그대로 쓰지 않았습니다.**
+라벨링 단계 FINAL 은 회사가 나눠 준 원래 구분(`원래 split`: train 720장 / validation 180장)을 보존하고 있습니다. 원래 `Dataset 2 / validation` 을 Validation 우선 후보로 검토했지만, **그대로 쓰지 않았습니다.**
 
 * **근거**: 18개 촬영 묶음 중 **17개 묶음에 원래 train 과 원래 validation 사진이 함께 들어 있습니다.** (나머지 `G01` 은 1장뿐인 묶음)
   - 예: `G17`(250513, 약 43분 연속 촬영) = 원래 train 120장 + 원래 validation 30장
@@ -130,8 +130,8 @@ flowchart TD
 
 * **모든 Class 가 김치 장면에 충분히 있습니다.** 예: 나뭇가지(Class 2)는 이물 단독에만 몰려 있지 않고 김치 장면에 297장 있습니다.
 * **Class 5·6 은 이물 단독 사진에 0장입니다.** 갈변은 배추에서만, 파·고추는 김치 양념과 함께만 나타나기 때문입니다. 그래서 이물 단독 150장(G17)을 평가 역할로 보내면 Class 5·6 을 평가할 수 없고, Train 에 넣어도 Class 5·6 학습에는 영향이 없습니다 → 1.1 의 3번 원칙(G17 전량 Train) 근거.
-* **정상 김치(이물 없음) 사진은 0장**입니다 (`Empty Label` 0, 교과 7 Handoff 의 "빈 TXT 0개"와 일치). 모델이 "이물 없는 김치"를 따로 배우지 못하므로 FP 분석 때 참고합니다.
-* 사진 1장당 BBox 는 1~12개(평균 5.07)이며 **537장(60%)이 정확히 5개**입니다 (`reports/01_data/audit_summary.csv` 의 `BBox per Image`). 실제 공장 사진(대부분 0~1개)과 분포가 다를 수 있어 교과 14 연결 시 참고합니다.
+* **정상 김치(이물 없음) 사진은 0장**입니다 (`Empty Label` 0, 라벨링 단계 Handoff 의 "빈 TXT 0개"와 일치). 모델이 "이물 없는 김치"를 따로 배우지 못하므로 FP 분석 때 참고합니다.
+* 사진 1장당 BBox 는 1~12개(평균 5.07)이며 **537장(60%)이 정확히 5개**입니다 (`reports/01_data/audit_summary.csv` 의 `BBox per Image`). 실제 공장 사진(대부분 0~1개)과 분포가 다를 수 있어 서비스 단계 연결 시 참고합니다.
 
 ---
 
@@ -269,7 +269,7 @@ G09 시간순 75장
 
 * 라벨 수정본: `data/label_fixes/kimchi_v3/` (153장, Git 제외) · 변경 기록 `reports/01_data/label_fixes_kimchi_v3/label_changes_kimchi_v3.csv` · 박스별 판정 `reports/01_data/label_fixes_kimchi_v3/class5_review.csv`
 * 재현: `python scripts/04_import_label_fixes.py --apply` → `python scripts/03_build_split.py --version kimchi_v3 --copy-files`
-* Val 갈변이 8개뿐이라 개발 중 갈변 성능을 잴 수 없었습니다 → `kimchi_v4` 로 해결. Frozen Test 는 최종 모델 확정 후 한 번만, Bridge 는 교과 14 에서 씁니다 (개발 중 판단에 쓰지 않음).
+* Val 갈변이 8개뿐이라 개발 중 갈변 성능을 잴 수 없었습니다 → `kimchi_v4` 로 해결. Frozen Test 는 최종 모델 확정 후 한 번만, Bridge 는 서비스 단계에서 씁니다 (개발 중 판단에 쓰지 않음).
 
 ### 7.2 `kimchi_v4` (2026-10-14) — v3 라벨 + G09 마지막 배치 Val
 
@@ -290,6 +290,6 @@ G09 시간순 75장
 | 이물 없는 박스 3개 삭제 (모두 G12 = Bridge) | 육안 확인 | `reports/01_data/label_fixes_kimchi_v5/label_changes_kimchi_v5.csv` |
 
 * 최종: Train **558** · Val **104** · Frozen Test **82** · Bridge Holdout **156** = 900 (`reports/01_data/dataset_summary.csv`).
-* **Bridge Holdout 의 역할**: 교과 8의 학습·튜닝·모델 선택·Frozen Test에 사용하지 않았고 `configs/dataset.yaml`에도 넣지 않은 156장입니다. 후속 활용을 위해 보존하지만, 교과 14의 대상·모델·첫 평가 절차는 미정입니다.
+* **Bridge Holdout 의 역할**: 모델 학습 단계의 학습·튜닝·모델 선택·Frozen Test에 사용하지 않았고 `configs/dataset.yaml`에도 넣지 않은 156장입니다. 후속 활용을 위해 보존하지만, 서비스 단계의 대상·모델·첫 평가 절차는 미정입니다.
 * Bridge의 합격 점수와 활용 기준은 정하지 않았습니다. 후속 작업이 이 김치 모델·데이터를 유지할 때 참고할 수 있으며, 다른 검출 모델·데이터를 선택하면 요구사항과 평가 기준도 별도로 정해야 합니다. [기존 모델·데이터 참고](handoff/subject14_handoff.md)
 * v4 와 v5 는 Val 구성이 달라 Validation 점수를 직접 비교하지 않습니다.

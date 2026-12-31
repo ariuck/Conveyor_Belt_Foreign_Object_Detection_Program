@@ -1,4 +1,4 @@
-"""올인원 준비 (교과 7·8 전용) — 어느 PC 든 이것 하나로 교과 7 복원 → 데이터 점검 → kimchi_v4·v5 학습 폴더까지 만든다.
+"""올인원 준비 (라벨링·모델 학습 단계 전용) — 어느 PC 든 이것 하나로 라벨링 단계 복원 → 데이터 점검 → kimchi_v4·v5 학습 폴더까지 만든다.
 
     python3 scripts/00_setup.py             # 처음 PC 든 이미 준비된 PC 든 같은 명령
     python3 scripts/00_setup.py --rebuild   # 학습 폴더가 맞아도 지우고 다시 복사
@@ -6,8 +6,8 @@
 먼저 할 일 (각 PC 에서 한 번): 회사 원본 폴더를 그대로 subject7/data/raw/ 에 넣는다
     subject7/data/raw/이물검출_학습데이터1/images/train/*.jpg …, 이물검출_학습데이터2/…
 
-가상환경은 교과마다 그 폴더 안에 따로 둔다: subject8/.venv (torch 등) · subject7/.venv (라벨링 도구)
-교과 7·8 은 이어진 프로젝트라 둘만 준비한다. 다른 교과(subject9 …)는 이 스크립트와 상관없이 자기 폴더에서 준비한다
+가상환경은 단계마다 그 폴더 안에 따로 둔다: subject8/.venv (torch 등) · subject7/.venv (라벨링 도구)
+라벨링·모델 학습 단계는 이어진 프로젝트라 둘만 준비한다. 다른 단계(subject9 …)는 이 스크립트와 상관없이 자기 폴더에서 준비한다
 
 단계 (이미 된 것은 건너뛴다 — 여러 번 실행해도 결과가 같다)
   1. Python 3.14 인지 확인. subject8/.venv 가 없거나 설치가 끝나지 않았으면 subject8/requirements.txt 설치,
@@ -30,7 +30,7 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SUBJECT7 = PROJECT_ROOT.parent / "subject7"
-INSTALL_MARKER = ".requirements_installed"   # <교과>/.venv 안의 설치 성공 표시 (requirements.txt 해시)
+INSTALL_MARKER = ".requirements_installed"   # <단계>/.venv 안의 설치 성공 표시 (requirements.txt 해시)
 REQUIRED_PYTHON = (3, 14)
 VERSIONS = ["kimchi_v4", "kimchi_v5"]
 EXPECTED_IMAGES = 900
@@ -71,7 +71,7 @@ def install_done(subject):
 
 
 def prepare_venv(subject):
-    """<교과>/.venv 를 만들고 그 교과의 requirements.txt 설치 (이미 설치됐으면 건너뜀). 그 Python 경로를 돌려준다"""
+    """<단계>/.venv 를 만들고 그 단계의 requirements.txt 설치 (이미 설치됐으면 건너뜀). 그 Python 경로를 돌려준다"""
     py, name = venv_python(subject), f"{subject.name}/.venv"
     if not py.exists():
         print(f"   {name} 없음 → 만들고 requirements.txt 설치 (처음 한 번, 몇 분 걸릴 수 있음)")
@@ -144,14 +144,14 @@ def dataset_matches(version):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="올인원 준비: 교과 7 복원 → 점검 → kimchi_v4·v5 학습 폴더")
+    ap = argparse.ArgumentParser(description="올인원 준비: 라벨링 단계 복원 → 점검 → kimchi_v4·v5 학습 폴더")
     ap.add_argument("--rebuild", action="store_true", help="학습 폴더가 맞아도 지우고 다시 복사")
     args = ap.parse_args()
     ensure_venv()
     py = sys.executable
     check_raw()
 
-    step(3, "교과 7 가상환경 subject7/.venv · 복원 (work · 검수표 · final 사진)")
+    step(3, "라벨링 단계 가상환경 subject7/.venv · 복원 (work · 검수표 · final 사진)")
     py7 = prepare_venv(SUBJECT7)
     run([py7, "tools/restore_from_final.py", "--apply"], cwd=SUBJECT7)
 
@@ -174,7 +174,7 @@ def main():
     if out:
         print("   ⚠ Git 에 있는 것과 다른 파일:\n" + "\n".join("     " + x for x in out.splitlines()))
         sys.exit(1)
-    print("   manifest · 점검 보고서 · 교과 7 최종본이 Git 과 같음 → 같은 데이터 · 같은 분할 ✓")
+    print("   manifest · 점검 보고서 · 라벨링 단계 최종본이 Git 과 같음 → 같은 데이터 · 같은 분할 ✓")
     print("\n준비 끝. 학습: python scripts/11_train_v5.py --run <실험> (공식 kimchi_v5) · 모델 목록: models/README.md")
 
 

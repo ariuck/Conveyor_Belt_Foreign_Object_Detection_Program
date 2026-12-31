@@ -1,6 +1,6 @@
 # `tools/check_docs.py`
 
-> 코드와 문서가 1:1로 대응하는지 점검한다. 문서가 빠진 `.py` 와, 코드가 사라졌는데 남은 `.md` 를 찾는다. 교과 8 폴더도 같은 규칙으로 점검할 수 있다.
+> 코드와 문서가 1:1로 대응하는지 점검한다. 문서가 빠진 `.py` 와, 코드가 사라졌는데 남은 `.md` 를 찾는다. 모델 학습 단계 폴더도 같은 규칙으로 점검할 수 있다.
 
 [← 코드 문서 목차](../README.md) · [코드 보기](../../tools/check_docs.py)
 
@@ -21,7 +21,7 @@ python tools/check_docs.py ../subject8   # subject8
 
 - `<경로>/<이름>.py` → `docs/<경로>/<이름>.md` (과목 폴더 기준, 코드와 같은 경로)
 - 내용이 없는 `__init__.py` 는 문서를 만들지 않는다.
-- `docs/project/`에는 기준서·설계·팀 운영 문서도 함께 있다. 그래서 "코드 없는 문서"는 **코드가 있는 폴더와 같은 이름의 docs 하위 폴더**(`docs/src/`, `docs/tools/`, `docs/tests/`, 교과 8 은 `docs/scripts/`) 안에서만 찾는다.
+- `docs/project/`에는 기준서·설계·팀 운영 문서도 함께 있다. 그래서 "코드 없는 문서"는 **코드가 있는 폴더와 같은 이름의 docs 하위 폴더**(`docs/src/`, `docs/tools/`, `docs/tests/`, 모델 학습 단계는 `docs/scripts/`) 안에서만 찾는다.
 - 설정 파일 설명서(예: `configs/dataset.yaml` → `docs/configs/dataset.md`)를 두더라도, 같은 이름의 원본 파일이 있으면 정상으로 본다.
 
 ## 주요 구성요소

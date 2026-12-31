@@ -1,4 +1,4 @@
-"""라벨링 프로그램에서 고친 TXT 를 kimchi_v3 라벨 수정본으로 가져온다 (교과 7 최종본은 그대로 둔다).
+"""라벨링 프로그램에서 고친 TXT 를 kimchi_v3 라벨 수정본으로 가져온다 (라벨링 단계 최종본은 그대로 둔다).
 
     python scripts/04_import_label_fixes.py            # 확인만 (무엇이 바뀌는지 출력)
     python scripts/04_import_label_fixes.py --apply    # data/label_fixes/kimchi_v3/ 로 복사 + 변경 기록
@@ -88,7 +88,7 @@ def main():
                      "Class 5 외 변경 BBox": other})
 
     print(f" 고친 TXT 폴더: {src}")
-    print(f" 바뀐 사진 {len(plan)}장 · 그대로 {unchanged}장 · 교과 7 최종본에 없는 이름 {len(unknown)}개")
+    print(f" 바뀐 사진 {len(plan)}장 · 그대로 {unchanged}장 · 라벨링 단계 최종본에 없는 이름 {len(unknown)}개")
     if unknown:
         print("   (건너뜀) " + ", ".join(unknown[:10]) + (" …" if len(unknown) > 10 else ""))
     total = Counter()

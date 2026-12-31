@@ -6,9 +6,9 @@
 
 ## 역할
 
-- 가이드 17.2 "재사용 가능한 학습 함수" 구현.
-- 가이드 17.4 학습 중 확인 항목(중단 없음, NaN 없음, 매 epoch Validation, best.pt·results.csv 생성)을 자동 점검.
-- 가이드 17.1 학습 조건 기록 항목(Model, Dataset Version, Manifest, Epoch, Batch, Image Size, Seed, Optimizer, LR, GPU, Ultralytics 버전, 시작·종료 시간)을 Markdown 으로 남김.
+- "재사용 가능한 학습 함수" 구현.
+- 학습 중 확인 항목(중단 없음, NaN 없음, 매 epoch Validation, best.pt·results.csv 생성)을 자동 점검.
+- 학습 조건 기록 항목(Model, Dataset Version, Manifest, Epoch, Batch, Image Size, Seed, Optimizer, LR, GPU, Ultralytics 버전, 시작·종료 시간)을 Markdown 으로 남김.
 
 ## 주요 구성요소
 

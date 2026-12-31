@@ -44,7 +44,7 @@ python scripts/08_predict_images.py --source data/yolo/images/val/250424_1337467
 ## 의존성
 
 - **사용하는 것**: [`src/registry`](../src/registry.md), [`src/inference`](../src/inference.md), [`src/tiling`](../src/tiling.md), [`src/split_builder`](../src/split_builder.md), [`src/train_detector`](../src/train_detector.md) (`rel`), `ultralytics.YOLO`
-- **사용하는 곳**: 직접 실행 (교과 8 5·6일차, 개선 모델 비교, 발표용 비교 사진)
+- **사용하는 곳**: 직접 실행 (모델 학습 단계 5·6일차, 개선 모델 비교, 발표용 비교 사진)
 
 ## 주의사항
 
