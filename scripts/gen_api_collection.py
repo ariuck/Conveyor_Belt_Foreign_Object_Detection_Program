@@ -273,7 +273,7 @@ security_items = [
     req("토큰 없이 내 정보 → 401", "GET", "/api/v1/auth/me/", auth=False, tests=status_test(401),
         desc="`permission_classes = [IsAuthenticated]` 확인 — Bearer 토큰이 없으면 `401` 이 정상."),
     req("GET 전용 API 에 POST → 405", "POST", "/api/v1/lines/", tests=status_test(405),
-        desc="메서드가 틀리면 DRF 는 `405 Method Not Allowed` (403 아님). 각 주소의 GET/POST 는 README 8장 표."),
+        desc="메서드가 틀리면 DRF 는 `405 Method Not Allowed` (403 아님). 각 주소의 GET/POST 는 docs/04_API명세서.md 1장 표."),
     req("POST 전용 API 에 GET → 405", "GET", "/api/v1/marts/refresh/", tests=status_test(405),
         desc="D-01 Mart 갱신은 POST 만 받는다."),
     req("Django 화면 주소에 POST → 403 CSRF", "POST", "/login/", auth=False, tests=status_test(403),
