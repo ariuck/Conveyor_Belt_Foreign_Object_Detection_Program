@@ -66,7 +66,7 @@
 
 ### 2-1. 라인 제어 및 검사 실행 (`L-01~03`, `I-01~08`)
 - **`L-01` `POST /api/v1/lines/{id}/start/`**: 담당 라인 확인 후 `is_running = TRUE` 전환.
-  - 오류: 담당 라인 아님 → `403` (`NOT_ASSIGNED_LINE`), 사용 중지 라인 → `403` (`LINE_DISABLED`), 이미 운전 중 → `200`/`409` (`LINE_ALREADY_RUNNING`).
+  - 오류: 담당 라인 아님 → `403` (`NOT_ASSIGNED_LINE`), 사용 중지 라인 → `403` (`LINE_DISABLED`), 이미 운전 중 → `409` (`LINE_ALREADY_RUNNING`).
 - **`L-02` `POST /api/v1/lines/{id}/stop/`**: `is_running = FALSE` 전환 (이미 생성된 Job은 끝까지 처리).
 - **`I-01` `POST /api/v1/inspections/`** *(비동기)*: 입력 · 권한 확인 → 이미지 저장 → `InspectionJob(status='PENDING')` 저장(커밋) → Redis 큐에 `job_id` 등록 → **`202 Accepted`** `{ "job_id", "request_id", "status": "PENDING", "status_url": "/api/v1/jobs/{job_id}/" }`. FastAPI 추론 · 판정 · `InferenceEvent` + `DetectionResult`(`>= 0.25`) 저장은 Celery Worker(`kimchi/tasks.py` `run_inspection_job` → `services.execute_inspection()`)가 한다. 결과는 `I-05` 로 상태를 조회한 뒤 `SUCCESS` 면 `event_id` 로 `I-02` 를 조회한다.
   - **큐 등록 실패(Redis 중지 등) → `503 QUEUE_UNAVAILABLE`** `{ "code", "message", "job_id" }`, Job 은 `FAILED`(`QUEUE_ERROR`). 접수 성공(`202`)으로 응답하지 않는다.
@@ -106,7 +106,7 @@
 ### 2-3. 판정 검토 (`R-01~03` — 관리자 전용)
 - **`R-01` `GET /api/v1/review/?type=unknown|failed`**: 미확정 `UNKNOWN` Event 또는 `FAILED` Job 목록을 오래된 순으로 반환 (`200 OK`).
 - **`R-02` `POST /api/v1/events/{id}/review/`**: 요청 `{ "final_decision": "OK" | "NG", "review_reason": "필수 사유" }` → 확정 저장 (`review_reason` 누락 시 `400`). 이미 검토한 결과는 `409` (`ALREADY_REVIEWED`) — 두 관리자가 동시에 보내도 먼저 온 1건만 저장, 정정은 Admin 에서. AI 판정이 판정보류(`UNKNOWN`)가 아닌 결과(`OK` · `NG`)는 `400` (`NOT_UNKNOWN_EVENT`) — AI 판정 정정은 Admin 에서(변경 이력이 남음).
-- **`R-03` `POST /api/v1/jobs/{id}/retry/`**: 원래 `FAILED` Job은 유지하고 동일 `input_ref`로 새 Job(`retry_of`) 생성·재요청 (`201`/`202`). 이미 재시도한 Job 을 다시 재시도하면 `409` (`ALREADY_RETRIED`, 중복 재시도 방지)
+- **`R-03` `POST /api/v1/jobs/{id}/retry/`**: 원래 `FAILED` Job은 유지하고 동일 `input_ref`로 새 Job(`retry_of`) 생성·재요청 (`202 Accepted`). 이미 재시도한 Job 을 다시 재시도하면 `409` (`ALREADY_RETRIED`, 중복 재시도 방지)
   - 새 Job(`PENDING`)을 검사 버튼과 같은 큐 · Task 로 실행한다 (`202`, 응답 `status` 는 접수 시점 값). 큐 등록 실패 시 `503 QUEUE_UNAVAILABLE`. `MEDIA_ROOT` 에 저장된 같은 이미지를 FastAPI 로 다시 보내며, 이미지가 없으면 새 Job 도 `FAILED`(`IMAGE_NOT_FOUND`)로 남긴다.
   - **동시 재시도 · 멈춘 작업**: 원래 Job 행을 잠그고 확인하므로 동시에 여러 번 요청해도 새 Job 은 1개다 (나머지 `409`). `RUNNING` 에 멈춘 Job 은 `python manage.py fail_stuck_jobs` 로 `FAILED`(`STUCK_JOB`)로 바꾼 뒤 재시도한다 (`--dry-run` 으로 대상 먼저 확인, 기본 30분 초과만).
 
@@ -114,8 +114,8 @@
 
 ## 3. 관리자 통계 API (`D-01` ~ `D-08`)
 
-- **`D-01` `POST /api/v1/marts/refresh/`**: 운영 DB → Bronze → Silver → Gold Mart 4종 생성 → 정합성 검증 통과 시 `MartSnapshot` 기록 (`200`/`201`). 같은 집계를 Celery Beat 가 자동으로도 실행하므로, 기다리지 않고 바로 반영할 때 쓴다.
-- **`D-02` `GET /api/v1/marts/latest/`**: 가장 최근 `MartSnapshot`의 `generated_at`, `source_count`, `summary` 반환. 대시보드가 10초마다 조회해 `id` 가 바뀌면 화면을 다시 그린다.
+- **`D-01` `POST /api/v1/marts/refresh/`**: 운영 DB → Bronze → Silver → Gold Mart 4종 생성 → 정합성 검증 통과 시 `MartSnapshot` 기록 (`201 Created`). 같은 집계를 Celery Beat 가 자동으로도 실행하므로, 기다리지 않고 바로 반영할 때 쓴다.
+- **`D-02` `GET /api/v1/marts/latest/`**: 가장 최근 `MartSnapshot`의 `id`, `generated_at`, `source_count`, `output_dir`, `range`, `rows` 반환. 대시보드가 10초마다 조회해 `id` 가 바뀌면 화면을 다시 그린다.
 - **`D-03` ~ `D-08` `GET /api/v1/dashboard/.../?from=YYYY-MM-DD&to=YYYY-MM-DD`**:
   - 기간은 KST 날짜이고, 생략하면 전체 기간이다. 기간 길이 제한은 없다.
   - 공통 검증: `from > to` → `400 INVALID_RANGE`, 날짜 형식 오류 → `400 INVALID_DATE`.
@@ -194,7 +194,7 @@
     "classes": {"0": "leaf_paper", "1": "plastic_stone_metal", "2": "branch", "3": "insect", "4": "rubber_glove_unused", "5": "disease_browning", "6": "green_onion_pepper"}
   }
   ```
-- **`runtime`**: 추론 실행기. `pytorch`(PC · EC2) / `onnx`(Jetson) / `ensemble`(`AI_ENSEMBLE_CONFIG` 를 켠 조합 모델)
+- **`runtime`**: 추론 실행기. `pytorch`(PC · EC2) / `tensorrt`(Jetson GPU, `AI_ENGINE_PATH`) / `onnx`(Jetson CPU 폴백) / `ensemble`(`AI_ENSEMBLE_CONFIG` 를 켠 조합 모델)
 - **모델 미준비 시**: `503 Service Unavailable` (`model_ready: false`)
 
 ### `F-01` 배추 이미지 이물검출 추론 (`POST http://127.0.0.1:8001/predict`)
@@ -227,7 +227,8 @@
   - `blur_score`: **가로 1280 으로 줄인 흑백 이미지**의 Laplacian 분산. 원본(4848×2704)에서 계산하면 선명한 사진도 24 ~ 29 로 낮게 나와 판정 기준에 모두 걸리므로, 해상도와 무관하게 같은 기준을 쓰도록 축소 후 계산한다 (Validation 104장: 선명 125 ~ 167, 인공 흐림 3.6 ~ 34.5).
 - **오류 기준**:
   - `400 Bad Request`: 이미지 파일 누락·손상·지원하지 않는 형식 (Django는 `FAILED` 또는 오류 안내 처리, 절대 `OK`로 저장하지 않음)
-  - `413 Content Too Large`: 20MB 초과
+  - `403 Forbidden`: `AI_ALLOW_EXPERIMENT_OPTIONS=0` 상태에서 실험 헤더(`X-Experiment-Delay-Ms` · `X-Experiment-Force-Error`) 전달
+  - `413 Content Too Large`: 20MB 또는 해상도 제한 초과
   - `422 Unprocessable Entity`: multipart `file` 필드 누락
   - `503 Service Unavailable`: 모델 미로딩 상태
   - `500 Internal Server Error` / 타임아웃: 추론 실패 (Django `InspectionJob.status = 'FAILED'`, `error_message` 기록)
@@ -1307,4 +1308,173 @@
     "6": "green_onion_pepper"
   }
 }
+```
+
+#### `C-01` `POST` `/api/v1/captures/`
+
+- 요구사항 FR-04 · 기능 `F-003` · 뷰 drf/kimchi/api_captures.py · CaptureCreateView · 코드 기준 명세 (`202 Accepted`)
+
+요청:
+
+```json
+{
+  "device_id": "LINE1-CAM01"
+}
+```
+
+응답 (`202 Accepted`):
+
+```json
+{
+  "capture_id": "a1b2c3d4-0000-4000-8000-000000000001",
+  "status": "WAITING",
+  "job_id": null,
+  "error_message": null
+}
+```
+
+#### `C-02` `GET` `/api/v1/captures/{capture_id}/`
+
+- 요구사항 FR-04 · 기능 `F-003` · 뷰 drf/kimchi/api_captures.py · CaptureDetailView · 코드 기준 명세 (`200 OK`)
+
+요청:
+
+```
+(본문 없음)
+```
+
+응답 (`200 OK`):
+
+```json
+{
+  "capture_id": "a1b2c3d4-0000-4000-8000-000000000001",
+  "status": "DONE",
+  "job_id": "fdd60f22-0000-4000-8000-000000000001",
+  "error_message": null
+}
+```
+
+#### `C-03` `POST` `/api/v1/captures/take/`
+
+- 요구사항 FR-04 · 기능 `F-003` · 뷰 drf/kimchi/api_captures.py · CaptureTakeView · 코드 기준 명세 (`200 OK` / 대기 없음 `204 No Content`)
+
+요청:
+
+```json
+{
+  "device_id": "LINE1-CAM01"
+}
+```
+
+응답 (`200 OK` — 대기 요청이 없으면 `204 No Content`):
+
+```json
+{
+  "capture_id": "a1b2c3d4-0000-4000-8000-000000000001",
+  "status": "SHOOTING",
+  "job_id": null,
+  "error_message": null
+}
+```
+
+#### `C-04` `POST` `/api/v1/captures/{capture_id}/photo/`
+
+- 요구사항 FR-04 · 기능 `F-003` · 뷰 drf/kimchi/api_captures.py · CapturePhotoView · 코드 기준 명세 (`202 Accepted` / 카메라 오류 보고 `200 OK`)
+
+요청 (`multipart/form-data`):
+
+```
+file=@photo.jpg   (카메라 촬영 실패 시 JSON: {"error": "촬영 실패 사유"})
+```
+
+응답 (`202 Accepted`):
+
+```json
+{
+  "capture_id": "a1b2c3d4-0000-4000-8000-000000000001",
+  "status": "DONE",
+  "job_id": "fdd60f22-0000-4000-8000-000000000001",
+  "error_message": null
+}
+```
+
+#### `U-01` `GET` `/api/v1/users/`
+
+- 요구사항 FR-08 · 기능 `F-005` · 뷰 drf/kimchi/api_users.py · UserListView · 코드 기준 명세 (`200 OK`, 관리자 전용)
+
+요청:
+
+```
+(본문 없음)
+```
+
+응답 (`200 OK`):
+
+```json
+{
+  "lines": [
+    {
+      "id": 1,
+      "device_id": "LINE1-CAM01",
+      "name": "라인 1 카메라",
+      "line_name": "LINE1"
+    }
+  ],
+  "users": [
+    {
+      "id": 3,
+      "username": "worker01",
+      "approval_status": "PENDING",
+      "is_active": false,
+      "is_staff": false,
+      "line_ids": [],
+      "date_joined": "2026-12-30T06:00:00Z",
+      "last_login": null
+    }
+  ]
+}
+```
+
+#### `U-02` `PATCH` `/api/v1/users/{id}/`
+
+- 요구사항 FR-08 · 기능 `F-005` · 뷰 drf/kimchi/api_users.py · UserDetailView.patch · 코드 기준 명세 (`200 OK`, 관리자 전용)
+
+요청:
+
+```json
+{
+  "approval_status": "APPROVED",
+  "line_ids": [1]
+}
+```
+
+응답 (`200 OK`):
+
+```json
+{
+  "id": 3,
+  "username": "worker01",
+  "approval_status": "APPROVED",
+  "is_active": true,
+  "is_staff": false,
+  "line_ids": ["LINE1-CAM01"],
+  "date_joined": "2026-12-30T06:00:00Z",
+  "last_login": null
+}
+```
+
+#### `U-03` `DELETE` `/api/v1/users/{id}/`
+
+- 요구사항 FR-08 · 기능 `F-005` · 뷰 drf/kimchi/api_users.py · UserDetailView.delete · 코드 기준 명세 (`204 No Content`, 관리자 전용)
+
+요청:
+
+```
+(본문 없음)
+```
+
+응답 (`204 No Content`):
+
+```
+(본문 없음)
 ```

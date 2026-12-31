@@ -1,7 +1,7 @@
 # 11. Edge AI 및 장비 연동 보고서
 
 > **프로젝트명:** 배추 이물검출 AI 서빙 및 품질 분석 시스템 (3조 김치워리어)  
-> **현재 상태:** Jetson 배포 이미지 · 웹 신호등 · 카메라 촬영 프로그램 구현, PC 검증 완료 / 실물 Jetson 과 Raspberry Pi 4 를 함께 연결해 실제 배추 사진으로 확인 완료 (2026-12-30) / 다흥 카메라로 인쇄한 배추 사진 10장 검사 완료 (2026-12-30) / 실제 배추와 움직이는 컨베이어 벨트는 **`⏳ 예정`**  
+> **현재 상태:** Jetson 배포 이미지 · 웹 신호등 · 카메라 촬영 프로그램 구현, PC 검증 완료 / 실물 Jetson(TensorRT GPU) 과 Raspberry Pi 4 를 함께 연결해 실제 배추 사진으로 확인 완료 (2026-12-30) / 다흥 카메라로 인쇄한 배추 사진 10장 검사 완료 (2026-12-30) / 검사 결과 → Lakehouse → 대시보드 자동 반영 검증 완료 (2026-12-31) / 실제 배추와 움직이는 컨베이어 벨트는 **`⏳ 예정`**  
 > **다루는 범위:** 두 가지 버전 중 **공장 버전**(Jetson)입니다. 서버 버전(EC2)은 [12](12_서비스배포및운영보고서.md) 2-5, 두 버전의 차이는 [README](../README.md) "두 가지 버전"에 있습니다.  
 > **작성 원칙 ([07_공통개발규약.md](07_공통개발규약.md)):** 실제 실행·측정하지 않은 항목은 완료로 표기하지 않고 `⏳ 예정`으로 구분합니다.
 
@@ -16,7 +16,7 @@ flowchart LR
     CAM["다흥 USB 카메라"] -->|"사진 한 장"| WIN["카메라 PC (Windows)<br/>edge/win_camera.py"]
     WIN -->|"촬영 요청 조회 · JPEG 업로드"| DJ["PC · Django<br/>접수 · 판정 · 화면"]
     DJ -->|"Redis"| WK["PC · Celery Worker"]
-    WK -->|"POST /predict"| JET["Jetson<br/>ai-server (ONNX)"]
+    WK -->|"POST /predict"| JET["Jetson<br/>ai-server (TensorRT / ONNX)"]
     JET -->|"검출 JSON"| WK
     WK -->|"OK / NG / UNKNOWN 저장"| DB[("PostgreSQL")]
     DB --- DJ
@@ -32,10 +32,10 @@ flowchart LR
 | **카메라 PC (Windows)** | 촬영 요청을 받아 사진을 찍어 올림 (2-5) | USB → HTTP | ✅ 다흥 카메라 실물 확인 (2026-12-30, 4-3) |
 | **컨베이어 벨트** | 배추 이송 및 연속 촬영 | — | 세운 채 촬영 확인 (2026-12-30) / 움직이며 촬영 ⏳ 예정 |
 
-![실물 하드웨어 구성 — 다흥 USB 카메라 · 조명 후드 · 컨베이어 벨트](images/edge/hardware_conveyor_camera.jpg)
+![실물 하드웨어 구성 — 다흥 USB 카메라 · 조명 후드 · 컨베이어 벨트](images/edge/hardware_conveyor_camera.png)
 
 - **전체 검사 화면 녹화 시연 영상 (2분 31초):** [camera_inspection_demo.mp4](images/edge/camera_inspection_demo.mp4) (`4.9MB`, 다흥 카메라 촬영 → Jetson 추론 → 판정 · 신호등)
-- **실물 컨베이어 · 다흥 카메라 동작 영상 (10초):** [conveyor_camera_demo.mp4](images/edge/conveyor_camera_demo.mp4) (`4.3MB`, 컨베이어 위 배추 샘플 이송 및 상단 다흥 카메라 구성)
+- **실물 컨베이어 · 다흥 카메라 동작 영상 (10초, 연결 확인용):** [conveyor_camera_demo.mp4](images/edge/conveyor_camera_demo.mp4) (`4.3MB`, 컨베이어 위 인쇄 배추 샘플 이송 및 상단 다흥 카메라 구성)
 
 작업자 이상 동작으로 컨베이어를 멈추는 릴레이 제어는 [13](13_스마트팩토리확장계획서.md) 계획이며 이 구성에 들어 있지 않습니다.
 
@@ -49,9 +49,9 @@ Jetson 은 PC 와 CPU 종류가 달라(ARM64) PC 이미지를 그대로 쓸 수 
 
 | 항목 | PC · EC2 | Jetson | 이렇게 정한 이유 |
 | :--- | :--- | :--- | :--- |
-| 모델 파일 | PC `final_best.pt` (`exp050`) · EC2 `service_single.pt` (`exp268`) | `service_single.pt` (`exp268`) 를 변환한 `best.onnx` | PyTorch 없이 실행할 수 있다 |
-| 추론 실행기 | PyTorch | TensorRT (GPU), 없으면 ONNX Runtime (CPU) | Jetson 의 남은 디스크가 적어 작은 이미지가 필요하다. TensorRT 는 Jetson 에 설치된 것을 연결해 쓴다 (2-6) |
-| 이미지 크기 (압축 전) | 약 1.8GB | **약 0.48GB** | — |
+| 모델 파일 | PC `final_best.pt` (`exp050`) · EC2 `service_single.pt` (`exp268`) | `exp268` 변환 `best.onnx` + TensorRT `best.engine` (25.3MB) | PyTorch 없이 GPU(TensorRT) · CPU(ONNX) 모두 실행 가능 |
+| 추론 실행기 | PyTorch (`Python 3.14`) | TensorRT (GPU 기본, `USE_GPU=1`), 없으면 ONNX Runtime (CPU, `Python 3.10`) | Jetson 의 남은 디스크가 적어 작은 이미지가 필요하다. TensorRT 는 Jetson 에 설치된 것을 연결해 쓴다 (2-6) |
+| 이미지 크기 (압축 전) | 약 1.8GB | **약 0.50GB** (압축 약 0.20GB / ONNX 단독 0.48GB · 압축 0.17GB) | — |
 | 요청 · 응답 형식 | `F-01` · `F-02` | 같음 | Django 를 고치지 않고 주소만 바꾼다 |
 
 **남은 저장공간에 들어가는가** (배포 전 여유 4.4GB)
@@ -64,7 +64,7 @@ Jetson 은 PC 와 CPU 종류가 달라(ARM64) PC 이미지를 그대로 쓸 수 
 
 이미지 크기로 계산한 값입니다. Docker 설정에 따라 압축본을 함께 보관해 이미지 1개가 약 0.8GB 가 될 수 있고, 그때는 가장 많을 때 약 2.5GB 입니다. 어느 쪽이든 4.4GB 안에 들어갑니다. PyTorch 와 TensorRT 는 이미지에 넣지 않습니다. 실제 여유는 Jetson 에서 `df -h /` 와 `docker system df` 로 확인합니다.
 
-`AI_WEIGHT_PATH` 가 `.onnx` 로 끝나면 ONNX 로 추론합니다([`onnx_detector.py`](../ai-server/onnx_detector.py)). 지금 무엇으로 추론하는지는 `/health` 의 `runtime` 으로 확인합니다 (`onnx` 는 CPU, `tensorrt` 는 GPU).
+`AI_WEIGHT_PATH` 가 `.onnx` 로 끝나면 [`onnx_detector.py`](../ai-server/onnx_detector.py) 로 분기하며, `AI_ENGINE_PATH`(`best.engine`)와 `USE_GPU=1` 이 함께 설정되면 TensorRT GPU([`trt_session.py`](../ai-server/trt_session.py))로 추론하고 실패 시 ONNX Runtime CPU로 폴백합니다. 지금 무엇으로 추론하는지는 `/health` 의 `runtime` 으로 확인합니다 (`tensorrt` 는 GPU, `onnx` 는 CPU).
 
 ### 2-2. 변환 전후 비교 (2026-12-29, PC)
 
@@ -439,13 +439,13 @@ PC 한 대에서 모의 카메라 → Django → Redis → Worker → Jetson 용
 
 ### 4-4. 검사 결과 → 레이크하우스 → 대시보드 자동 반영 검증 (2026-12-31)
 
-Jetson 검사 1건이 완료되면 수동 갱신 없이 `Celery Beat`(30초 주기)가 `Bronze(JSONL) → Silver(Parquet) → Gold(Data Mart)`를 갱신하고, 관리자 대시보드(`SCR-06`)가 10초 주기로 새 집계를 반영하는 전체 흐름을 확인했습니다.
+Jetson 검사 1건이 완료되면 수동 갱신 없이 `Celery Beat`(30초 주기, `MART_REFRESH_SECONDS=30`)가 `Bronze(JSONL) → Silver(Parquet) → Gold(Data Mart)`를 갱신하고, 관리자 대시보드(`SCR-06`, `POLL_MS=10000`)가 10초 주기로 새 집계를 반영하는 전체 흐름을 확인했습니다.
 
 | 단계 | 확인 내용 | 증빙 |
 | :--- | :--- | :--- |
-| **① 검사 전 대시보드** | 전체 검사량 **71건** | ![검사 전 대시보드 71건](images/edge/dashboard_auto_before.png) |
-| **② Jetson 신규 검사 완료** | 실물 Jetson 추론 후 DB 저장 | ![Jetson 검사 결과](images/edge/dashboard_auto_result.png) |
-| **③ 검사 후 대시보드 자동 반영** | 수동 버튼 없이 **72건 (+1건)** 자동 갱신 확인 | ![검사 후 대시보드 72건](images/edge/dashboard_auto_after.png) |
+| **① 검사 전 대시보드** (`12/31 11:08` 집계) | 전체 검사량 **71건** (`OK 10 · NG 52 · 판정보류 9`, 불량률 **83.9%**) | ![검사 전 대시보드 71건](images/edge/dashboard_auto_before.png) |
+| **② Jetson 신규 검사 완료** (`12/31 11:13:03`) | 결과 ID `LINE1-CAM01-20261231-111303-5b67d6` · 작업 ID `fdd60f22` · 판정 **`NG`** (이물 4건 검출: 나뭇잎·종이류 2, 나뭇가지류 2) | ![Jetson 검사 결과](images/edge/dashboard_auto_result.png) |
+| **③ 검사 후 대시보드 자동 반영** (`12/31 11:13` 집계) | 상단 **`새 검사 결과 1건 반영`** 알림과 함께 전체 **72건 (+1건)** (`NG 52 → 53건`, 불량률 **83.9% → 84.1%**) 자동 갱신 | ![검사 후 대시보드 72건](images/edge/dashboard_auto_after.png) |
 
 ---
 
