@@ -1,152 +1,23 @@
 /* SCR-03 메인 검사 (L-01~03, I-01~03, I-05~07, C-01~02) */
 let devices = [];
 let currentEvent = null;
+let previewing = false;   // 검사하려고 고른 사진을 미리 보는 중
+let photoView = null;   // 검사 사진 칸 (photo.js). 화면이 준비되면 만든다
 
-/* ── 검사 사진 + BBox 캔버스 ──
- * 사진은 I-07 로 받아 그린다 (JWT 헤더가 필요해 <img src> 로는 못 부른다). bbox 는 0~1 비율이라
- * 캔버스를 사진 비율로 맞추면 그대로 곱해 쓸 수 있다. */
-const CANVAS_WIDTH = 2080;            // 크게 보기에서도 작은 이물이 흐리지 않게 화면 표시 폭보다 크게 그린다
-const CANVAS_EMPTY_HEIGHT = 1040;
-const CANVAS_FONT = `600 52px ${getComputedStyle(document.body).fontFamily}`;
-let canvasSeq = 0;                    // 사진을 받는 동안 다른 검사를 누르면 늦게 온 사진을 버린다
-let lastImage = { eventId: null, img: null };   // 같은 검사를 다시 그릴 때(NG 조치 등) 사진을 또 받지 않는다
-
-function loadImage(blob) {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(blob);
-    const img = new Image();
-    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("사진을 표시할 수 없는 형식")); };
-    img.src = url;
-  });
+function selectedDevice() {
+  const sel = document.getElementById("device-select");
+  return devices.find((d) => String(d.id) === sel.value);
 }
 
-// 사진(없으면 어두운 배경)을 깔고 캔버스 크기를 사진 비율에 맞춘다
-function drawBackground(canvas, img) {
-  canvas.width = CANVAS_WIDTH;
-  canvas.height = img ? Math.round((CANVAS_WIDTH * img.naturalHeight) / img.naturalWidth) : CANVAS_EMPTY_HEIGHT;
-  const ctx = canvas.getContext("2d");
-  ctx.font = CANVAS_FONT;
-  if (img) {
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-  } else {
-    ctx.fillStyle = "#1b2a26";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-  }
-  return ctx;
-}
-
-// 글자표 크기와 위치. 캔버스 밖으로 나가지 않게 안쪽으로 맞춘다
-const LABEL_HEIGHT = 72;
-function labelRect(ctx, text, x, y) {
-  const w = ctx.measureText(text).width + 32;
-  return {
-    x: Math.max(0, Math.min(x, ctx.canvas.width - w)),
-    y: Math.max(0, Math.min(y, ctx.canvas.height - LABEL_HEIGHT)),
-    w,
-    h: LABEL_HEIGHT,
-  };
-}
-
-// 사진 위에서도 읽히게 글자 뒤에 바탕을 깐다
-function drawLabel(ctx, text, x, y, background) {
-  const r = labelRect(ctx, text, x, y);
-  ctx.fillStyle = background;
-  ctx.fillRect(r.x, r.y, r.w, r.h);
-  ctx.fillStyle = "#ffffff";
-  ctx.fillText(text, r.x + 16, r.y + 54);
-}
-
-function overlaps(a, b) {
-  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-}
-
-function drawDetections(ctx, detections) {
-  const { width, height } = ctx.canvas;
-  const items = detections.filter((d) => d.bbox).map((d) => {
-    const [x1, y1, x2, y2] = d.bbox;
-    return {
-      isNg: d.display_status === "NG",
-      text: `${d.class_label_ko} ${(d.confidence * 100).toFixed(0)}%`,
-      box: { x: x1 * width, y: y1 * height, w: Math.max((x2 - x1) * width, 20), h: Math.max((y2 - y1) * height, 20) },
-    };
-  });
-
-  // 글자표가 다른 이물 상자나 앞서 놓은 글자표를 가리지 않게 위 → 아래 → 오른쪽 → 왼쪽 순서로 빈자리를 찾는다
-  const taken = items.map((it) => it.box);
-  items.forEach(({ text, box, isNg }) => {
-    const w = ctx.measureText(text).width + 32;
-    const spots = [
-      [box.x, box.y - LABEL_HEIGHT - 8],
-      [box.x, box.y + box.h + 8],
-      [box.x + box.w + 8, box.y],
-      [box.x - w - 8, box.y],
-    ].map(([x, y]) => labelRect(ctx, text, x, y));
-    const spot = spots.find((r) => !taken.some((t) => overlaps(r, t))) || spots[0];
-    taken.push(spot);
-    drawLabel(ctx, text, spot.x, spot.y, isNg ? "#bf281d" : "#714600");
-  });
-
-  // 상자는 마지막에 그려서 빈자리가 없을 때도 글자표에 가려지지 않게 한다
-  items.forEach(({ box, isNg }) => {
-    ctx.save();
-    ctx.strokeStyle = isNg ? "#e23a2c" : "#f0b400";
-    ctx.lineWidth = 8;
-    if (!isNg) ctx.setLineDash([24, 16]);
-    ctx.strokeRect(box.x, box.y, box.w, box.h);
-    ctx.restore();
-  });
-}
-
-// 사진 위 안내. 캔버스에 그리면 좁은 화면에서 글자가 함께 줄어들어 읽을 수 없다
-function setPhotoNote(text) {
-  document.getElementById("photo-note").textContent = text;
-}
-
-async function renderCanvas(ev) {
-  const canvas = document.getElementById("inspection-canvas");
-  if (!canvas) return;
-  const seq = ++canvasSeq;
-  if (!ev) {
-    drawBackground(canvas, null);
-    setPhotoNote("검사 대기");
-    return;
-  }
-
-  let img = lastImage.eventId === ev.event_id ? lastImage.img : null;
-  let notice = "";
-  if (!img) {
-    drawBackground(canvas, null);
-    setPhotoNote("검사 사진 불러오는 중...");
-    try {
-      const blob = await apiFetch(`/api/v1/events/${encodeURIComponent(ev.event_id)}/image/`, { asBlob: true });
-      img = await loadImage(blob);
-    } catch (err) {
-      notice = err.message;             // 사진이 없어도(데모 데이터 등) 검출 위치는 보여 준다
-    }
-    if (seq !== canvasSeq) return;      // 그사이 다른 검사 · 사진을 골랐다
-    if (img) lastImage = { eventId: ev.event_id, img };
-  }
-  const ctx = drawBackground(canvas, img);
-  drawDetections(ctx, ev.detections || []);
-  setPhotoNote(notice);
+function filePicked() {
+  return document.getElementById("inspection-file").files.length > 0;
 }
 
 // 파일을 고르면 검사 전에 사진을 먼저 보여 준다. 이전 검사 결과가 새 사진의 결과로 보이지 않게 함께 비운다
-async function previewSelectedFile(file) {
+function previewSelectedFile(file) {
   renderEventDetail(null);
-  const canvas = document.getElementById("inspection-canvas");
-  const seq = ++canvasSeq;
-  let img = null;
-  let text = "검사 전 미리보기";
-  try {
-    img = await loadImage(file);
-  } catch (err) {
-    text = err.message;
-  }
-  if (seq !== canvasSeq) return;
-  drawBackground(canvas, img);
-  setPhotoNote(text);
+  previewing = true;
+  photoView.showFile(file);
 }
 
 /* ── 판정 띠 ──
@@ -211,6 +82,7 @@ function jobIdValue(jobId) {
 
 function renderEventDetail(ev) {
   currentEvent = ev;
+  previewing = false;
   const card = document.getElementById("result-card");
   const list = document.getElementById("detection-list");
   const ngBar = document.getElementById("ng-action-bar");
@@ -229,7 +101,7 @@ function renderEventDetail(ev) {
     li.textContent = "검출 내역 없음";
     list.appendChild(li);
     ngBar.style.display = "none";
-    renderCanvas(null);
+    photoView.clear("검사 대기");
     return;
   }
 
@@ -256,12 +128,12 @@ function renderEventDetail(ev) {
   } else {
     list.append(...dets.map(foundItem));
   }
-  renderCanvas(ev);
+  photoView.showEvent(ev);
 }
 
 let newestEventId = null;   // 목록에서 가장 최근 검사. 다른 곳에서 한 검사가 새로 들어왔는지 견준다
 
-function renderRecent(events) {
+function renderRecent(events, emptyText = "이 라인의 검사 기록 없음") {
   newestEventId = events.length ? events[0].event_id : null;
   const tbody = document.getElementById("recent-events-body");
   tbody.textContent = "";
@@ -285,7 +157,7 @@ function renderRecent(events) {
     const td = document.createElement("td");
     td.colSpan = 6;
     td.className = "muted";
-    td.textContent = "최근 검사 기록 없음";
+    td.textContent = emptyText;
     tr.appendChild(td);
     tbody.appendChild(tr);
     return;
@@ -293,7 +165,6 @@ function renderRecent(events) {
 
   events.slice(0, 8).forEach((ev) => {
     const tr = document.createElement("tr");
-    tr.className = "clickable";
     const dec = ev.effective_decision || ev.decision;
     const cols = [
       formatKst(ev.captured_at),
@@ -316,7 +187,7 @@ function renderRecent(events) {
       }
       tr.appendChild(td);
     });
-    tr.addEventListener("click", () => renderEventDetail(ev));
+    clickableRow(tr, () => renderEventDetail(ev));
     tbody.appendChild(tr);
   });
 }
@@ -394,9 +265,33 @@ async function captureAndGetJobId(dev) {
 
 async function inspectWithCamera(dev, msg) {
   const finished = await showJobResult(await captureAndGetJobId(dev), msg);
-  const evRes = await apiFetch("/api/v1/events/");
-  renderRecent(evRes.results || []);
+  await reloadRecent();
   return finished;
+}
+
+/* 최근 검사는 고른 라인(장치)의 것만 보여 준다. 여러 라인을 맡아도 다른 라인의 판정이 이 라인의 결과로 보이지 않는다.
+ * 받는 동안 라인을 바꿨으면 늦게 온 앞 라인의 목록은 버린다(null). */
+async function fetchRecent() {
+  const device = selectedDevice()?.device_id;
+  if (!device) return [];
+  const res = await apiFetch(`/api/v1/events/?device=${encodeURIComponent(device)}`);
+  return selectedDevice()?.device_id === device ? res.results || [] : null;
+}
+
+async function reloadRecent() {
+  const items = await fetchRecent();
+  if (items) renderRecent(items);
+}
+
+// 고른 라인의 결과로 화면을 바꾼다. 검사하려고 고른 사진을 보는 중이면 그 사진은 그대로 둔다
+async function showSelectedLine() {
+  updateDeviceStatusBar();
+  if (!previewing) renderEventDetail(null);
+  renderRecent([], "불러오는 중...");   // 받는 동안 앞 라인의 결과가 남아 있지 않게 먼저 비운다
+  const items = await fetchRecent();
+  if (!items) return;
+  renderRecent(items);
+  if (items.length && !currentEvent && !previewing) renderEventDetail(items[0]);
 }
 
 /* 최근 검사 목록 자동 갱신: 다른 PC 에서 한 검사도 새로고침 없이 보이게 한다.
@@ -404,15 +299,22 @@ async function inspectWithCamera(dev, msg) {
 const RECENT_POLL_INTERVAL_MS = 5000;
 let busy = false;   // 이 화면에서 검사하는 동안에는 검사 쪽이 화면을 바꾼다
 
+// 검사하는 동안에는 라인을 바꿀 수 없게 한다 (끝난 뒤 결과가 다른 라인 화면에 나오지 않게)
+function setBusy(on) {
+  busy = on;
+  document.getElementById("device-select").disabled = on || Boolean(autoRun);
+}
+
 async function refreshRecent() {
   if (busy || autoRun || document.hidden) return;
-  const watching = currentEvent && currentEvent.event_id === newestEventId;
   const before = newestEventId;
   try {
-    const items = (await apiFetch("/api/v1/events/")).results || [];
-    if (busy || autoRun || !items.length || items[0].event_id === before) return;
+    const items = await fetchRecent();
+    if (!items || !items.length || busy || autoRun || newestEventId !== before || items[0].event_id === before) return;
+    // 기록이 없던 라인에 첫 검사가 들어오면 비어 있던 결과 칸에 바로 보여 준다
+    const watching = before ? currentEvent?.event_id === before : !currentEvent && !previewing;
     renderRecent(items);
-    if (watching && currentEvent && currentEvent.event_id === before) renderEventDetail(items[0]);
+    if (watching) renderEventDetail(items[0]);
   } catch (_) {
     // 잠깐 끊긴 것이면 다음 조회에서 이어진다
   }
@@ -500,9 +402,8 @@ async function startAutoRun(dev, msg) {
 }
 
 function updateDeviceStatusBar() {
-  const sel = document.getElementById("device-select");
   const bar = document.getElementById("line-status-bar");
-  const dev = devices.find((d) => String(d.id) === sel.value);
+  const dev = selectedDevice();
   const active = Boolean(dev && dev.is_active);
   const running = active && dev.is_running;
   bar.classList.toggle("running", Boolean(running));
@@ -510,6 +411,7 @@ function updateDeviceStatusBar() {
   if (!dev) bar.textContent = "담당 라인 없음";
   else if (!active) bar.textContent = "사용 중지된 라인";
   else bar.textContent = running ? "라인 작동 중" : "라인 멈춤";
+  document.getElementById("recent-line").textContent = dev ? dev.device_id : "";
   // 지금 할 수 있는 버튼만 누를 수 있게 한다
   document.getElementById("line-start-btn").disabled = !active || running;
   document.getElementById("line-stop-btn").disabled = !running;
@@ -517,7 +419,7 @@ function updateDeviceStatusBar() {
 
 // 사진을 골라야 단건 검사를 누를 수 있다. 고른 뒤에는 그 버튼이 다음에 누를 버튼이 된다
 function updateRunButton() {
-  const picked = document.getElementById("inspection-file").files.length > 0;
+  const picked = filePicked();
   const run = document.getElementById("run-once-btn");
   run.disabled = !picked || Boolean(autoRun);
   run.title = picked ? "" : "검사할 사진 먼저 선택";
@@ -538,12 +440,7 @@ async function loadInitial() {
       sel.appendChild(opt);
     });
     restoreChoice("device-select");
-    updateDeviceStatusBar();
-
-    const evRes = await apiFetch("/api/v1/events/");
-    const items = evRes.results || [];
-    renderRecent(items);
-    if (items.length) renderEventDetail(items[0]);
+    await showSelectedLine();
   } catch (err) {
     setMsg(msg, err.message);
   }
@@ -553,7 +450,11 @@ document.addEventListener("DOMContentLoaded", () => {
   const msg = document.getElementById("inspection-message");
   const sel = document.getElementById("device-select");
   const autoBtn = document.getElementById("auto-run-btn");
-  sel.addEventListener("change", updateDeviceStatusBar);
+  photoView = createPhotoView(document.getElementById("inspection-canvas"), document.getElementById("photo-note"));
+  sel.addEventListener("change", () => {
+    setMsg(msg, "");   // 앞 라인의 검사 안내가 새 라인의 안내로 보이지 않게 지운다
+    showSelectedLine().catch((err) => setMsg(msg, err.message));
+  });
   restoreChoice("auto-interval");
   Object.entries(SAVED_CHOICES).forEach(([id, key]) =>
     document.getElementById(id).addEventListener("change", (e) => localStorage.setItem(key, e.currentTarget.value)));
@@ -575,11 +476,16 @@ document.addEventListener("DOMContentLoaded", () => {
     fileField.dispatchEvent(new Event("change"));
   });
 
-  // 크게 보기: 자동 검사 중에도 새 결과가 큰 사진으로 이어진다. 사진을 누르거나 Esc 로 닫는다
-  const setZoom = (on) => photoBox.classList.toggle("zoom", on);
-  document.getElementById("photo-zoom-btn").addEventListener("click", () => setZoom(true));
-  photoBox.addEventListener("click", () => setZoom(false));
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") setZoom(false); });
+  setupZoom(photoBox, document.getElementById("photo-zoom-btn"));   // 자동 검사 중에도 새 결과가 큰 사진으로 이어진다
+
+  // 휴대폰: 판정이 첫 화면에 보이게 자주 쓰지 않는 버튼은 접어 둔다 (넓은 화면에서는 항상 보인다)
+  const moreBtn = document.getElementById("more-tools-btn");
+  const closedText = moreBtn.textContent;
+  moreBtn.addEventListener("click", () => {
+    const open = document.getElementById("inspection-tools").classList.toggle("open");
+    moreBtn.setAttribute("aria-expanded", String(open));
+    moreBtn.textContent = open ? "접기" : closedText;
+  });
 
   // 자동 검사는 이 화면이 돌린다. 실수로 닫거나 다른 메뉴로 넘어가 멈추지 않게 한 번 묻는다
   window.addEventListener("beforeunload", (e) => { if (autoRun) e.preventDefault(); });
@@ -627,7 +533,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("run-once-btn").addEventListener("click", async (e) => {
     const btn = e.currentTarget;
-    const dev = devices.find((d) => String(d.id) === sel.value);
+    const dev = selectedDevice();
     if (!dev) {
       setMsg(msg, "검사할 라인 선택 필요");
       return;
@@ -640,7 +546,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
     btn.disabled = true;   // 결과가 나올 때까지 같은 요청을 다시 보내지 않게 한다
-    busy = true;
+    setBusy(true);
     setMsg(msg, "검사 요청 접수 중...", "info");
     try {
       const fd = new FormData();
@@ -658,26 +564,25 @@ document.addEventListener("DOMContentLoaded", () => {
         // 비동기: 202 접수 → 작업 상태 반복 조회 → 완료되면 결과 조회
         await showJobResult(res.job_id, msg);
       }
-      const evRes = await apiFetch("/api/v1/events/");
-      renderRecent(evRes.results || []);
+      await reloadRecent();
     } catch (err) {
       setMsg(msg, err.message);
     } finally {
-      busy = false;
+      setBusy(false);
       updateRunButton();
     }
   });
 
   document.getElementById("camera-run-btn").addEventListener("click", async (e) => {
     const btn = e.currentTarget;
-    const dev = devices.find((d) => String(d.id) === sel.value);
+    const dev = selectedDevice();
     if (!dev) {
       setMsg(msg, "검사할 라인 선택 필요");
       return;
     }
     btn.disabled = true;
     autoBtn.disabled = true;
-    busy = true;
+    setBusy(true);
     renderEventDetail(null);   // 이전 검사 결과가 새로 찍은 사진의 결과로 보이지 않게 비운다
     setMsg(msg, "카메라 촬영 중...", "info");
     try {
@@ -685,7 +590,7 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch (err) {
       setMsg(msg, err.message);
     } finally {
-      busy = false;
+      setBusy(false);
       btn.disabled = false;
       autoBtn.disabled = false;
     }
@@ -696,7 +601,7 @@ document.addEventListener("DOMContentLoaded", () => {
       stopAutoRun();
       return;
     }
-    const dev = devices.find((d) => String(d.id) === sel.value);
+    const dev = selectedDevice();
     if (dev) startAutoRun(dev, msg);
     else setMsg(msg, "검사할 라인 선택 필요");
   });
@@ -714,8 +619,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (currentEvent && currentEvent.id === updated.id) renderEventDetail(updated);
       const actionLabel = actionType === "REMOVED" ? "제거" : "재투입";
       setMsg(msg, `NG 조치(${actionLabel}) 기록 완료`, true);
-      const evRes = await apiFetch("/api/v1/events/");
-      renderRecent(evRes.results || []);
+      await reloadRecent();
     } catch (err) {
       setMsg(msg, err.message);
     } finally {

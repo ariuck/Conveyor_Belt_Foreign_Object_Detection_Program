@@ -2,6 +2,7 @@
 
 import logging
 import math
+import re
 import time
 import uuid
 from datetime import date
@@ -58,8 +59,14 @@ from .serializers import (
     UserMeSerializer,
 )
 from .pipeline_log import log_event, ms_since
-from .services import build_handover_report, execute_inspection, read_inspection_image, save_inspection_image
-from .shifts import filter_by_shift, shift_of
+from .services import (
+    build_handover_report,
+    execute_inspection,
+    make_small_image,
+    read_inspection_image,
+    save_inspection_image,
+)
+from .shifts import TEST_DEVICE_PREFIX, day_range, filter_by_shift, shift_of
 from .tasks import enqueue_inspection_job
 
 logger = logging.getLogger("kimchi.views")
@@ -422,14 +429,44 @@ class EventListView(APIView):
         if line:
             qs = qs.filter(job__device__line_name=line)
 
+        # basis=dashboard: 대시보드 그래프를 눌러 온 조회. Data Mart 와 같은 기준(관리자가 바꾸기 전 AI 판정,
+        # 시험용 장치 제외)으로 걸러야 그래프의 건수와 목록의 건수가 같다
+        by_dashboard = request.query_params.get("basis") == "dashboard"
+        if by_dashboard:
+            qs = qs.exclude(job__device__device_id__startswith=TEST_DEVICE_PREFIX)
+
+        device = request.query_params.get("device")
+        if device:
+            qs = qs.filter(job__device__device_id=device)
+
         decision = request.query_params.get("decision")
         if decision:
-            qs = qs.filter(eff_decision=decision)
+            qs = qs.filter(**{"decision" if by_dashboard else "eff_decision": decision})
+
+        # 확정 이물(NG 기준 이상)로 이 클래스가 나온 검사 — 대시보드 이물 유형(D-05)과 같은 조건
+        class_id = request.query_params.get("class_id")
+        if class_id:
+            if not re.fullmatch(r"[0-9]{1,4}", class_id):   # 너무 큰 숫자는 DB 가 받지 못한다
+                qs = qs.none()
+            else:
+                qs = qs.filter(Exists(DetectionResult.objects.filter(
+                    inference_event=OuterRef("pk"),
+                    detection_class_id=int(class_id),
+                    detection_class__is_defect=True,
+                    detection_class__is_enabled=True,
+                    confidence__gte=OuterRef("decision_rule__ng_threshold"),
+                )))
 
         # 날짜·교대는 KST 시각 범위로 바꿔 DB 에서 거른다 (전체 이력을 Python 으로 읽지 않음)
         target_date = _parse_iso_date(request.query_params.get("date"))
         target_shift = request.query_params.get("shift") or None
         qs = filter_by_shift(qs, "captured_at", target_date, target_shift)
+        date_from = _parse_iso_date(request.query_params.get("from"))
+        date_to = _parse_iso_date(request.query_params.get("to"))
+        if date_from:
+            qs = qs.filter(captured_at__gte=day_range(date_from)[0])
+        if date_to:
+            qs = qs.filter(captured_at__lt=day_range(date_to)[1])
 
         paginator = StandardPagination()
         page = paginator.paginate_queryset(qs, request, view=self)
@@ -451,6 +488,7 @@ class EventImageView(APIView):
 
     /media/ 를 그대로 열면 주소만 알아도 누구나 볼 수 있으므로, 권한을 확인하는 API 로만 제공한다.
     <img src> 는 JWT 헤더를 못 붙이므로 화면은 apiFetch(asBlob) 로 받아 캔버스에 그린다.
+    ?size=small 이면 목록에 쓰는 작은 사진(JPEG)을 준다.
     """
 
     permission_classes = [IsAuthenticated]
@@ -466,7 +504,17 @@ class EventImageView(APIView):
                 "저장된 검사 사진 없음",
                 status.HTTP_404_NOT_FOUND,
             )
-        content_type = IMAGE_CONTENT_TYPES.get(Path(ev.job.input_ref).suffix.lower(), "application/octet-stream")
+        if request.query_params.get("size") == "small":
+            image_bytes = make_small_image(image_bytes)
+            if image_bytes is None:
+                return error_response(
+                    "IMAGE_NOT_FOUND",
+                    "작은 사진을 만들 수 없는 형식",
+                    status.HTTP_404_NOT_FOUND,
+                )
+            content_type = "image/jpeg"
+        else:
+            content_type = IMAGE_CONTENT_TYPES.get(Path(ev.job.input_ref).suffix.lower(), "application/octet-stream")
         response = HttpResponse(image_bytes, content_type=content_type)
         response["X-Content-Type-Options"] = "nosniff"
         response["Cache-Control"] = "private, no-store"   # 공용 PC 에서 로그아웃 뒤에 남지 않게

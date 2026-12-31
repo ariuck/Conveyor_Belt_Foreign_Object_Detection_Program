@@ -21,10 +21,10 @@
 | `L-03` | `F-003` | SCR-03, SCR-05 | 라인 | `GET` | `/api/v1/lines/` | 로그인 | 담당(또는 전체) 라인·장치·모델·기준 상태 조회 |
 | `I-01` | `F-003` | SCR-03 | 검사 | `POST` | `/api/v1/inspections/` | 로그인(담당 라인) | 이미지 검사 접수 (`202` + `job_id`, Worker 가 FastAPI 호출 → 판정·저장) |
 | `I-02` | `F-004` | SCR-04 | 검사 | `GET` | `/api/v1/events/{event_id}/` | 로그인 | 특정 검사 결과 상세(BBox·검출 객체·근거) 조회 |
-| `I-03` | `F-004` | SCR-03, SCR-04 | 검사 | `GET` | `/api/v1/events/` | 로그인 | 검사 이력 목록 조회 (날짜·교대·라인·판정 필터) |
+| `I-03` | `F-004` | SCR-03, SCR-04 | 검사 | `GET` | `/api/v1/events/` | 로그인 | 검사 이력 목록 조회 (기간·교대·라인·장치·판정·이물 필터) |
 | `I-05` | `F-003` | SCR-03 | 검사 | `GET` | `/api/v1/jobs/{job_id}/` | 로그인(담당) | 검사 작업 상태(`PENDING`/`RUNNING`/`SUCCESS`/`FAILED`) 조회 — 화면 상태 조회(Polling) |
 | `I-06` | `F-003` | SCR-03 | 검사 | `POST` | `/api/v1/events/{id}/action/` | 작업자 | NG 판정 건 작업자 조치(`REMOVED`/`REINSERTED`) 기록 |
-| `I-07` | `F-003` | SCR-03 | 검사 | `GET` | `/api/v1/events/{event_id}/image/` | 로그인(담당) | 검사에 쓴 사진 원본 조회 (캔버스에 BBox 와 함께 표시) |
+| `I-07` | `F-003` | SCR-03, SCR-04, SCR-08 | 검사 | `GET` | `/api/v1/events/{event_id}/image/` | 로그인(담당) | 검사에 쓴 사진 원본 조회 (캔버스에 BBox 와 함께 표시). `?size=small` 은 목록용 작은 사진 |
 | `I-08` | `F-003` | — (Raspberry Pi) | 검사 | `GET` | `/api/v1/jobs/latest/?device_id=` | 로그인(담당 라인) | 장치의 가장 최근 검사 작업과 판정 조회 (없으면 `204`) — 웹 신호등 |
 | `C-01` | `F-003` | SCR-03 | 촬영 | `POST` | `/api/v1/captures/` | 로그인(담당 라인) | 카메라 촬영 검사 요청 (`202` + `capture_id`) |
 | `C-02` | `F-003` | SCR-03 | 촬영 | `GET` | `/api/v1/captures/{capture_id}/` | 로그인(담당) | 촬영 상태 조회 — 사진이 도착하면 `job_id` 가 생긴다 |
@@ -77,10 +77,15 @@
   - **실험 옵션**: 헤더 `X-Experiment-Delay-Ms`(0~5000) · `X-Experiment-Force-Error`(0/1)는 모니터링 실험 전용이다. `AI_ALLOW_EXPERIMENT_OPTIONS=1` 일 때만 받고, 기본값(운영)에서는 `400 EXPERIMENT_DISABLED`, 범위를 벗어나면 `400 INVALID_EXPERIMENT`.
   - **시뮬레이터 입력**: 요청 본문의 `detections`·`details`·`ai_http_ms`·`simulate_error` 는 판정 규칙 테스트 전용이다. `AI_ALLOW_MANUAL_DETECTIONS=1` 일 때만 받고, 기본값(운영)에서는 `400 MANUAL_INPUT_DISABLED`. `detections` 의 각 항목은 `class_id`·`confidence`·`bbox`(`[x1, y1, x2, y2]`, 0~1 비율)가 모두 필수이며, `bbox` 가 없으면 `400` (Job 미생성) — 서버가 좌표를 채워 넣지 않는다.
   - **FAILED `error_message`**: `IMAGE_NOT_FOUND` · `AI_SERVER_UNAVAILABLE`(연결 실패 · 끊김) · `AI_TIMEOUT`(로컬 기본 10초, Compose 기본 30초 초과; `AI_SERVER_TIMEOUT`으로 조정) · `AI_INVALID_IMAGE`(FastAPI 400·413·422) · `AI_MODEL_NOT_READY`(503) · `AI_SERVER_ERROR`(그 밖의 오류) · `AI_BAD_RESPONSE`(응답이 6장 `F-01` 형식이 아님 — Class 0~6, confidence·bbox 0~1 확인). 비동기 검사에서 `AI_SERVER_UNAVAILABLE` · `AI_MODEL_NOT_READY` 는 바로 실패하지 않고 `PENDING` 으로 되돌아가 약 3분 동안 자동으로 다시 시도하며, 모두 실패했을 때만 `FAILED` 가 된다.
-- **`I-03` `GET /api/v1/events/?date=&shift=&line=&decision=`**: 날짜·교대·라인·판정 필터 조회 (`200 OK`).
+- **`I-03` `GET /api/v1/events/?from=&to=&date=&shift=&line=&device=&decision=&class_id=&basis=`**: 조건에 맞는 검사 이력을 최근 순으로 조회 (`200 OK`). 조건은 모두 생략할 수 있다.
+  - `from` · `to`: KST 날짜 범위(양 끝 날 포함). `date`: 하루. 읽을 수 없는 날짜는 무시한다.
+  - `line`: 라인 이름, `device`: 장치 ID. 검사 화면은 고른 라인의 결과만 보이게 `device` 로 조회한다.
+  - `class_id`: 이 클래스가 확정 이물(확신도가 NG 기준 이상)로 나온 검사. 대시보드 이물 유형(`D-05`)과 같은 조건이다.
+  - `decision`: 관리자가 확정한 판정이 있으면 그 판정으로 거른다. `basis=dashboard` 를 붙이면 대시보드와 같은 기준, 곧 **관리자가 바꾸기 전 AI 판정**으로 거르고 시험용 장치(`TEST-CAM*`)를 뺀다. 대시보드 그래프를 눌러 연 이력의 건수가 그래프와 같게 하려고 둔 값이다.
 - **`I-02` `GET /api/v1/events/{event_id}/`**: 해당 `event_id`의 BBox·검출 객체 목록·판정 근거 상세 반환 (`200 OK`, 미존재 시 `404`). 각 검출 객체에는 검사 당시 저장된 `DecisionRule`과 `DetectionClass`를 기준으로 계산한 `display_status`(`NG` / `REVIEW` / `INFO`)가 포함된다. 화면은 임계값을 다시 계산하지 않고 이 값을 표시한다.
 - **`I-06` `POST /api/v1/events/{id}/action/`**: 요청 `{ "action_type": "REMOVED" | "REINSERTED" }` → `action_type`·`action_by`·`action_at` 기록 (`200 OK`). 담당 라인 아님 `403 NOT_ASSIGNED_LINE`, NG가 아닌 결과 `400 NOT_NG_EVENT`.
 - **`I-07` `GET /api/v1/events/{event_id}/image/`**: `Job.input_ref` 에 저장된 검사 사진 원본을 바이트로 반환 (`200 OK`, `image/jpeg` · `png` · `webp` · `bmp`). 담당 라인 아님 `403 NOT_ASSIGNED_LINE`, 사진 파일 없음 `404 IMAGE_NOT_FOUND`(데모 데이터 등).
+  - `?size=small`: 이력 · 판정 검토 목록에 쓰는 작은 사진(최대 240×240, JPEG). 저장해 두지 않고 요청 때 원본을 줄여 만든다. 권한과 오류는 원본과 같고, 사진으로 읽을 수 없는 파일은 `404 IMAGE_NOT_FOUND`.
   - `/media/` 주소로 직접 열지 않고 권한을 확인하는 이 API 로만 제공한다. 사진이 아닌 확장자로 저장된 파일은 `application/octet-stream` 으로 보낸다.
   - `<img src>` 는 JWT 헤더를 붙이지 못하므로 화면은 `apiFetch(url, { asBlob: true })` 로 받아 캔버스에 그린다.
 - **`I-08` `GET /api/v1/jobs/latest/?device_id=LINE1-CAM01`**: 이 장치에서 가장 최근에 접수한 검사 작업 1건 (`200 OK`). 아직 검사가 없으면 `204`. 검사 중이거나 작업 실패면 `decision` 은 `null` 이다.
@@ -256,7 +261,7 @@
 | `I-03` | `F-004` | SCR-03, SCR-04 | FR-05, FR-06 | drf/kimchi/api_views.py · EventListView | static/kimchi/js/inspection.js, history.js | 200 OK · 2026-12-10 로컬 호출 |
 | `I-05` | `F-003` | SCR-03 | FR-04 | drf/kimchi/api_views.py · JobDetailView | static/kimchi/js/inspection.js (`pollJob()`) | 200 OK · 2026-12-10 로컬 호출 (`PENDING` → `RUNNING` → `SUCCESS`) |
 | `I-06` | `F-003` | SCR-03 | FR-05 | drf/kimchi/api_views.py · EventActionView | static/kimchi/js/inspection.js | 200 OK · 2026-12-10 로컬 호출 |
-| `I-07` | `F-003` | SCR-03 | FR-05 | drf/kimchi/api_views.py · EventImageView | static/kimchi/js/inspection.js (`renderCanvas()`) | 200 OK · 2026-12-11 테스트 DB + 실제 FastAPI, 브라우저 확인 |
+| `I-07` | `F-003` | SCR-03, SCR-04, SCR-08 | FR-05, FR-06, FR-12 | drf/kimchi/api_views.py · EventImageView | static/kimchi/js/photo.js (`showEvent()`, `smallPhoto()`) | 200 OK · 2026-12-31 테스트 DB + 실제 FastAPI, 브라우저 확인 |
 | `I-08` | `F-003` | 없음 (Raspberry Pi) | FR-05 | drf/kimchi/api_views.py · LatestJobView | edge/signal_light.py · watch() | 200 OK / 204 No Content · 2026-12-29 로컬 호출 |
 | `C-01` | `F-003` | SCR-03 | FR-04 | drf/kimchi/api_captures.py · CaptureCreateView | static/kimchi/js/inspection.js (`captureAndGetJobId()`) | 202 Accepted · 2026-12-29 로컬 호출 (모의 카메라) |
 | `C-02` | `F-003` | SCR-03 | FR-04 | drf/kimchi/api_captures.py · CaptureDetailView | static/kimchi/js/inspection.js (`captureAndGetJobId()`) | 200 OK · 2026-12-29 로컬 호출 (모의 카메라) |
@@ -700,7 +705,7 @@
 
 #### `I-07` `GET` `/api/v1/events/{event_id}/image/`
 
-- 요구사항 FR-05 · 기능 `F-003` · 뷰 drf/kimchi/api_views.py · EventImageView · 자동 테스트 `tests_event_image.py` 6개 (2026-12-11)
+- 요구사항 FR-05 · 기능 `F-003` · 뷰 drf/kimchi/api_views.py · EventImageView · 자동 테스트 `tests_event_image.py` 9개 (2026-12-31)
 
 요청:
 

@@ -11,8 +11,6 @@
   <button id="tab-failed" type="button">작업 실패 대기</button>
   <span class="muted">관리자 전용 · 오래된 순 정렬</span>
 </div>
-<p id="review-message" class="msg" role="status" aria-live="polite"></p>
-
 <div class="split queue">
   <section class="panel">
     <h2>검토 대기 목록</h2>
@@ -21,28 +19,32 @@
     </ul>
   </section>
 
-  <section class="panel sticky">
-    <h2>선택한 항목 상세 및 처리</h2>
-    <div id="review-detail-panel"><p class="muted">목록에서 항목 선택</p></div>
+  <section id="review-detail" class="panel sticky">
+    <div class="panel-head"><h2>선택한 항목 상세 및 처리</h2><button id="back-to-list-btn" type="button" class="small stacked-only">목록으로</button></div>
+    <div id="review-detail-panel"><p class="muted">불러오는 중...</p></div>
+    <!-- 휴대폰에서도 보이게 안내를 버튼 가까이에 둔다 -->
+    <p id="review-message" class="msg section" role="status" aria-live="polite"></p>
 
     <div id="review-unknown-actions" class="section" style="display:none;">
       <div class="field">
         <label for="review-reason-input">정정 사유 (필수)</label>
-        <input id="review-reason-input" type="text" placeholder="예: 확대 확인 결과 배추 잎 그림자">
-      </div>
-      <div class="row">
-        <button id="confirm-ok-btn" type="button" class="ok-btn">OK로 확정</button>
-        <button id="confirm-ng-btn" type="button" class="danger">NG로 확정</button>
+        <div class="row">
+          <input id="review-reason-input" type="text" placeholder="예: 확대 확인 결과 배추 잎 그림자">
+          <button id="confirm-ok-btn" type="button" class="ok-btn">OK로 확정</button>
+          <button id="confirm-ng-btn" type="button" class="danger">NG로 확정</button>
+        </div>
       </div>
     </div>
 
     <div id="review-failed-actions" class="section" style="display:none;">
       <button id="retry-job-btn" type="button" class="primary">실패 작업 재시도</button>
     </div>
+    <div id="review-detail-facts"></div>
   </section>
 </div>
 {% endblock %}
 
 {% block extra_js %}
+<script src="{% static 'kimchi/js/photo.js' %}"></script>
 <script src="{% static 'kimchi/js/review.js' %}"></script>
 {% endblock %}

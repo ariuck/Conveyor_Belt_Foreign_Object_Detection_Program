@@ -113,13 +113,17 @@ main { max-width: 1440px; margin: 0 auto; padding: 24px 28px 64px; }
 
 /* 자동 검사 진행 상황: 검사마다 바뀌는 안내 문구와 따로 두어 중간에 사라지지 않게 한다 */
 .auto-status { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 0 0 16px; padding: 10px 14px; border-radius: var(--radius); background: var(--shell); color: var(--shell-text); font-variant-numeric: tabular-nums; }
-.auto-status[hidden] { display: none; }
+.auto-status[hidden], .linked-filter[hidden] { display: none; }
 .auto-status #auto-next { margin-left: auto; }
+
+/* 대시보드 그래프에서 넘어온 조건 안내 */
+.linked-filter { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; margin: 0 0 16px; padding: 8px 14px; border-radius: var(--radius); background: var(--failed-bg); color: #36424c; }
 
 .split { display: grid; gap: 16px; align-items: start; grid-template-columns: minmax(0, 1.65fr) minmax(320px, 1fr); }
 .split.fill { align-items: stretch; }
 .split.queue { grid-template-columns: minmax(300px, 1fr) minmax(0, 1.4fr); }
-.sticky { position: sticky; top: 16px; }
+.sticky { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; }   /* 상세가 길어도 확정 버튼까지 볼 수 있다 */
+.stacked-only, .more { display: none; }   /* 좁은 화면에서만 쓰는 버튼 */
 
 /* ── 입력 · 버튼 ─────────────────────────────────── */
 input, select, textarea, button, .link-btn {
@@ -158,6 +162,8 @@ button.small { min-height: 32px; padding: 0 12px; font-size: 14px; }
 .field > label { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 600; }
 .field > input { width: 100%; }
 .toolbar .field > input, .toolbar .field > select { width: auto; }
+.date-pair { flex-wrap: nowrap; }
+.date-pair input { min-width: 0; }
 
 /* 안내 문구: 빈 줄로 자리를 차지하지 않는다 */
 .msg { margin: 0 0 16px; padding: 10px 14px; border-radius: var(--radius); background: var(--ng-bg); color: #8c1a11; font-weight: 500; }
@@ -241,9 +247,10 @@ tr.handled td:not(:last-child) { color: var(--text-secondary); }
 .queue-list li { border-top: 1px solid var(--border); }
 .queue-list li:first-child { border-top: 0; }
 .queue-list li.muted { padding: 12px 0; }
-.queue-list button { display: block; width: 100%; min-height: 0; padding: 12px; border: 0; border-radius: 0; background: none; text-align: left; white-space: normal; font-weight: 400; }
+.queue-list button { display: flex; justify-content: flex-start; gap: 14px; width: 100%; min-height: 0; padding: 12px; border: 0; border-radius: 0; background: none; text-align: left; white-space: normal; font-weight: 400; }
 .queue-list button:hover { background: var(--surface-2); }
-.queue-list button strong { display: block; font-weight: 600; }
+.queue-list button strong, .queue-list button .muted { display: block; }
+.queue-list button strong { font-weight: 600; }
 .queue-list li.selected button { background: var(--surface-0); }
 
 /* 사용자 관리: 한 사람이 한 줄. 좁은 화면에서는 줄이 접혀 버튼이 화면 밖으로 나가지 않는다 */
@@ -257,8 +264,14 @@ tr.handled td:not(:last-child) { color: var(--text-secondary); }
 .line-picks input:not([type="file"]) { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: var(--action); }
 .user-list .row { flex: 0 0 auto; min-width: 190px; justify-content: flex-end; }
 
+/* 목록의 작은 사진: 사진 없는 줄도 같은 자리를 차지해 줄 높이가 흔들리지 않는다 */
+.thumb { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 84px; height: 48px; border-radius: 2px; overflow: hidden; background: var(--surface-0); color: var(--text-secondary); font-size: 12px; vertical-align: middle; }
+.thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
 .photo { display: block; width: 100%; height: auto; border-radius: 2px; background: #1b2a26; }
 .photo-box { position: relative; }
+#review-reason-input { flex: 1 1 220px; min-width: 0; }
+#review-detail .photo-box:not(.zoom) .photo { max-height: 38vh; object-fit: contain; }   /* 사진 아래 확정 버튼까지 한 화면에 보이게 한다 */
 .photo-box.drop { outline: 3px solid var(--action); outline-offset: 3px; }
 .photo-box.zoom { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: #111b18; cursor: zoom-out; }
 .photo-box.zoom .photo { width: auto; max-width: 100vw; max-height: 100vh; }
@@ -295,7 +308,8 @@ body[data-auth="public"] main { max-width: none; padding: 0; }
 @media (max-width: 1080px) {
   .split, .split.queue { grid-template-columns: minmax(0, 1fr); gap: 0; }   /* 면마다 아래 간격이 이미 있다 */
   .split.fill > :last-child { order: -1; }   /* 한 줄로 쌓이면 사진보다 판정이 먼저 보이게 한다 */
-  .sticky { position: static; }
+  .sticky { position: static; max-height: none; overflow: visible; }
+  .stacked-only { display: inline-flex; }
   .toolbar .push { margin-left: 0; }
 }
 @media (max-width: 900px) {
@@ -319,6 +333,13 @@ body[data-auth="public"] main { max-width: none; padding: 0; }
   .figures > div, .figures > div:first-child { padding: 0; border: 0; }
   .toolbar > *, .toolbar .field > input, .toolbar .field > select, .toolbar input[type="file"] { width: 100%; }
   .toolbar .row > button { flex: 1; }
+  /* 검사 화면: 라인 고르기와 촬영 버튼만 남겨 판정이 첫 화면에 보이게 한다. 나머지는 [더 보기]로 편다 */
+  #inspection-tools { gap: 10px 12px; padding: 12px 16px; }
+  #inspection-tools > .line-pick { flex: 1 1 0; width: auto; min-width: 0; order: -2; }
+  #inspection-tools > .run-state { width: auto; order: -1; }
+  #inspection-tools .tool-break, #inspection-tools:not(.open) .extra { display: none; }
+  #inspection-tools > .more { display: inline-flex; border: 0; background: none; color: var(--text-secondary); font-weight: 500; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+  #inspection-tools .row > button { padding: 0 8px; }
   .strip { gap: 2px; }
   .user-list .row { justify-content: flex-start; }
 }

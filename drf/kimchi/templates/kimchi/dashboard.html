@@ -48,6 +48,7 @@
       <div class="rate-value" id="dashboard-ng-rate">-</div>
       <div class="muted" id="dashboard-total">검사 -건</div>
     </div>
+    <p id="dashboard-compare" class="compare"></p>   <!-- 지난 기간과 비교 (dashboard.js renderCompare) -->
     <div class="mix" id="dashboard-mix" role="img" aria-label="판정 비율"></div>
     <ul class="mix-legend" id="dashboard-mix-legend"></ul>
     <p class="hint">불량률 = NG ÷ (OK + NG) · 판정보류는 계산에서 제외</p>
@@ -55,22 +56,22 @@
   <div class="measures">
     <article class="measure">
       <h2>판정보류율</h2>
-      <div class="measure-value" id="dashboard-unknown-rate">-</div>
+      <div class="measure-line"><div class="measure-value" id="dashboard-unknown-rate">-</div><span class="change" id="dashboard-unknown-rate-change"></span></div>
       <p id="dashboard-unknown-sub">-</p>
     </article>
     <article class="measure">
       <h2>작업 실패율</h2>
-      <div class="measure-value" id="dashboard-fail-rate">-</div>
+      <div class="measure-line"><div class="measure-value" id="dashboard-fail-rate">-</div><span class="change" id="dashboard-fail-rate-change"></span></div>
       <p id="dashboard-fail-sub">-</p>
     </article>
     <article class="measure">
       <h2>AI 평균 응답</h2>
-      <div class="measure-value" id="dashboard-ai-ms">-</div>
+      <div class="measure-line"><div class="measure-value" id="dashboard-ai-ms">-</div><span class="change" id="dashboard-ai-ms-change"></span></div>
       <p id="dashboard-ai-sub">Django → AI 서버 왕복</p>
     </article>
     <article class="measure">
       <h2>NG 조치율</h2>
-      <div class="measure-value" id="dashboard-action-rate">-</div>
+      <div class="measure-line"><div class="measure-value" id="dashboard-action-rate">-</div><span class="change" id="dashboard-action-rate-change"></span></div>
       <p id="dashboard-action-sub">NG 중 제거 · 재투입을 기록한 비율</p>
     </article>
   </div>
@@ -81,6 +82,7 @@
 
 <!-- 3. 어디서 생겼나 (D-04 ~ D-07). 데이터가 없으면 패널 안에 안내만.
      날짜별 추이는 한 줄 전체, 나머지는 2열. 보이는 패널 수가 홀수면 마지막 패널이 한 줄을 다 쓴다(빈 칸 없음). -->
+<p class="muted">막대나 표의 숫자를 누르면 그 검사 이력으로 이동</p>
 <section class="dash-grid" id="dashboard-grid">
   <article class="panel wide" id="dashboard-trend-panel" hidden>   <!-- 검사한 날이 이틀 이상일 때만 -->
     <h2>날짜별 추이</h2>
