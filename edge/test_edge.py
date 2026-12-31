@@ -16,7 +16,7 @@ import live_view
 import signal_light
 import start_camera
 import win_camera
-from django_api import Server, ServerError
+from django_api import Server, ServerError, check_address
 from line_rules import Line
 from signal_light import Screen, SignalLight
 from signal_rules import classify
@@ -233,6 +233,22 @@ class ServerTest(unittest.TestCase):
             with self.assertRaises(ServerError) as raised:
                 Server("http://x", "u", "p").login()
         self.assertEqual(raised.exception.code, "NOT_JSON")
+
+
+class AddressTest(unittest.TestCase):
+    def test_password_is_not_sent_in_plain_text_over_internet(self):
+        server = Server("http://kimchi.example.com", "u", "p")
+        with patch("django_api.urllib.request.urlopen") as sent, self.assertRaisesRegex(OSError, "https://kimchi.example.com"):
+            server.login()
+        sent.assert_not_called()
+
+    def test_address_needs_scheme(self):
+        with self.assertRaisesRegex(OSError, "https://"):
+            check_address("kimchi.example.com")
+
+    def test_ec2_and_factory_addresses_are_accepted(self):
+        for base in ("https://kimchi.example.com", "http://127.0.0.1:8000", "http://192.168.0.10:8000", "http://localhost:8000"):
+            check_address(base)
 
 
 class CameraTest(QuietTest):
@@ -487,6 +503,18 @@ class StartCameraTest(QuietTest):
         self.assertEqual(settings["KIMCHI_PASSWORD"], "a=b#c")
         self.assertEqual(start_camera.camera_args(settings), [
             "--server", "http://127.0.0.1:8000", "--device", "L1", "--user", "u", "--auto", "5", "--live", "--roi", "1", "2", "3", "4"])
+
+    def test_local_docker_is_used_only_for_this_pc(self):
+        folder = {"COMPOSE_DIR": "~/group_3"}
+        self.assertEqual(start_camera.compose_folder(folder), "~/group_3")
+        self.assertIsNone(start_camera.compose_folder({**folder, "SERVER": "https://kimchi.example.com"}))
+
+    def test_remote_site_is_only_checked(self):
+        with patch.object(start_camera, "alive", side_effect=[False, True]), \
+                patch.object(start_camera, "docker_ready") as docker, patch.object(start_camera, "compose") as compose:
+            self.assertTrue(start_camera.start_site("https://x", None))
+        docker.assert_not_called()
+        compose.assert_not_called()
 
     def test_home_folder_is_left_for_wsl(self):
         self.assertEqual(start_camera.compose_script("~/my app", "up -d"), "cd ~/'my app' && docker compose up -d")

@@ -91,7 +91,7 @@ def watch(server, light, line, device):
                 wait = LOGIN_RETRY_SECONDS
         except (OSError, HTTPException) as exc:
             print(f"연결 오류: {exc}", flush=True)
-            light.on_error("Django 연결 실패, SSH 연결과 서버 확인 필요")
+            light.on_error("Django 연결 실패, 네트워크(SSH · 인터넷)와 서버 확인 필요")
         except (ValueError, KeyError, TypeError) as exc:
             light.on_error(f"응답 형식 오류: {type(exc).__name__}")
         line.update(light.read())      # 화면을 아무도 보지 않아도 불량이 나오면 멈춘다
