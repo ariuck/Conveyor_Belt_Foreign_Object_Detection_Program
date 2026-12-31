@@ -231,6 +231,8 @@ flowchart TD
 ```
 
 - 저장 위치: `drf/lakehouse/<KST 실행 시각>/` (Git 제외). 코드: `drf/kimchi/lakehouse.py` `refresh_marts()`.
+- 실행 시점: Celery Beat 가 30초마다 확인해 마지막 집계 뒤 끝난 검사 · 판정 검토 · NG 조치가 있을 때만 실행한다(`tasks.py` `refresh_marts_auto()`). 관리자는 `D-01` 로 바로 실행할 수 있다.
+- 보관: 집계마다 전체 기록을 새 폴더에 쓴다. 자동 집계는 최근 20개만 남기고, 직접 실행한 집계는 지우지 않는다.
 - 교대 인수인계 보고서(`H-01`)는 Mart가 아니라 운영 DB를 직접 집계한다 (`services.py` `build_handover_report()`).
 
 ---

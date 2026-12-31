@@ -1,5 +1,6 @@
 """ONNX 형식 모델로 이물을 찾는다. PyTorch · Ultralytics 가 필요 없어 저장공간이 작은 Jetson 에서 쓴다.
 
+GPU 용 모델 파일(.engine)을 함께 주면 Jetson GPU 로 추론한다.
 사진 크기 맞추기와 겹친 상자 정리(NMS)는 Ultralytics 의 predict 와 같은 순서 · 같은 값으로 맞췄다.
 모델 파일은 deploy/export_onnx.py 가 service_single.pt 로 만든다.
 """
@@ -13,6 +14,7 @@ STRIDE = 32            # 모델 입력의 가로 · 세로는 32의 배수여야
 PADDING_COLOR = 114
 NMS_IOU = 0.7          # 같은 Class 상자가 이보다 많이 겹치면 확신도가 높은 것만 남긴다
 MAX_DETECTIONS = 300
+MAX_ENGINE_ERROR = 0.05   # 시험 그림에서 GPU 와 CPU 의 확신도가 이보다 다르면 다른 모델로 본다
 
 
 def fit_to_input(img, imgsz):
@@ -45,19 +47,40 @@ def remove_overlaps(boxes, scores):
 
 
 class OnnxDetector:
-    def __init__(self, path, imgsz, conf):
+    def __init__(self, path, imgsz, conf, engine=None):
         self.imgsz, self.conf = imgsz, conf
         self.session = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
         self.input_name = self.session.get_inputs()[0].name
         # 변환할 때 모델 파일에 함께 저장된 Class 이름표
         self.names = ast.literal_eval(self.session.get_modelmeta().custom_metadata_map["names"])
+        self.gpu = None
+        if engine:
+            from trt_session import TrtSession   # TensorRT 는 Jetson 에만 있다
+
+            self.gpu = TrtSession(engine)
+            self.check_same_model()
+
+    def check_same_model(self):
+        """GPU 용 파일이 이 ONNX 모델로 만든 것인지 시험 그림의 확신도로 확인한다"""
+        img = np.full((2704, 4848, 3), 200, np.uint8)
+        cv2.circle(img, (2424, 1352), 180, (90, 90, 90), -1)
+        data = self.to_input(img)[0]
+        cpu, gpu = (s.run(None, {self.input_name: data})[0][0, 4:].max(1) for s in (self.session, self.gpu))
+        if np.abs(cpu - gpu).max() > MAX_ENGINE_ERROR:
+            raise ValueError("GPU 용 모델 파일이 ONNX 모델과 다름. deploy/make_engine.sh 로 다시 만들어야 함")
+
+    def to_input(self, img):
+        fitted, scale, left, top = fit_to_input(img, self.imgsz)
+        rgb = fitted[:, :, ::-1].transpose(2, 0, 1)[None]
+        return np.ascontiguousarray(rgb, dtype=np.float32) / 255, scale, left, top
 
     def predict(self, img):
         """BGR 사진 → [(Class 번호, 신뢰도, 0~1 비율 [x1, y1, x2, y2])]. 신뢰도 높은 순"""
         h, w = img.shape[:2]
-        fitted, scale, left, top = fit_to_input(img, self.imgsz)
-        rgb = fitted[:, :, ::-1].transpose(2, 0, 1)[None]
-        output = self.session.run(None, {self.input_name: np.ascontiguousarray(rgb, dtype=np.float32) / 255})[0][0]
+        data, scale, left, top = self.to_input(img)
+        # GPU 용 파일은 정해 둔 크기만 받는다. 범위를 벗어난 사진은 느리더라도 CPU 로 처리한다.
+        session = self.gpu if self.gpu and self.gpu.accepts(data.shape) else self.session
+        output = session.run(None, {self.input_name: data})[0][0]
 
         # output: 한 열이 후보 1개 = 중심 x, 중심 y, 너비, 높이, Class 별 확신도
         class_ids, scores = output[4:].argmax(0), output[4:].max(0)
