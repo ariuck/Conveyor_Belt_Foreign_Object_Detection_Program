@@ -2,6 +2,8 @@
 
 배추를 찍으면 이물을 찾아 정상 · 불량을 판정하고, 결과를 신호등과 대시보드에 보여 준다. 6인 팀 프로젝트.
 
+학습 데이터는 실제 산업 데이터와 비슷한 분포로 가상 생성한 교육용 배추 사진 900장이다. 사진은 공개하지 않아 화면에서도 가렸다.
+
 [바로 실행](#바로-실행) · [이렇게 정한 이유](#이렇게-정한-이유) · [문제 해결 과정](docs/17_문제해결과정.md) · [팀 역할](#팀) · [설계 문서](docs/README.md) · [Figma](https://www.figma.com/design/l6y6xXDBbAqLZx05B7PQYF)
 
 ## 결과
@@ -86,8 +88,6 @@ flowchart LR
 
 ![실물 하드웨어 구성 — 다흥 USB 카메라 · 조명 후드 · 컨베이어 벨트](docs/images/edge/hardware_conveyor_camera.png)
 
-- **전체 검사 시연 영상 (2분 31초 — 다흥 카메라 · Jetson · 신호등):** [docs/images/edge/camera_inspection_demo.mp4](docs/images/edge/camera_inspection_demo.mp4)
-- **실물 컨베이어 · 다흥 카메라 동작 영상 (10초, 인쇄 샘플 이송 · 연결 확인용):** [docs/images/edge/conveyor_camera_demo.mp4](docs/images/edge/conveyor_camera_demo.mp4)
 - **실물 검사 결과 · 웹 신호등 · 대시보드 자동 반영(`71건 → 72건`):** [docs/11 EdgeAI및장비연동보고서](docs/11_EdgeAI및장비연동보고서.md)
 
 ## 바로 실행
