@@ -320,6 +320,49 @@ class MartBuildTests(TestCase):
         r = c.get(reverse("api-dashboard-devices"), {"shift": "EVENING"})
         self.assertEqual((r.status_code, r.json()["code"]), (400, "INVALID_SHIFT"))
 
+    def test_every_chart_bar_opens_a_history_list_with_the_same_count(self):
+        """그래프 막대를 누르면(dashboard.js historyUrl) 그 숫자와 같은 건수의 검사 이력이 나온다."""
+        # 관리자가 판정을 바꾼 검사와 시험용 장치의 검사가 있어도 어긋나지 않아야 한다
+        InferenceEvent.objects.filter(event_id="T-3").update(final_decision="OK", reviewed_at=kst(2026, 12, 5, 9))
+        test_dev = Device.objects.create(device_id="TEST-CAM01", name="시험", line_name="LINE1")
+        self.make_event(kst(2026, 12, 3, 9), test_dev, boxes([(3, 0.9)]), 100)
+        refresh_marts()
+        self.admin_client()
+
+        def history(**params):
+            r = self.client.get("/api/v1/events/", {**params, "basis": "dashboard"})
+            self.assertEqual(r.status_code, 200)
+            return r.json()["count"]
+
+        def chart(name, **params):
+            return self.client.get(f"/api/v1/dashboard/{name}/", params).json()
+
+        verdicts = [("ok", "OK"), ("ng", "NG"), ("unknown", "UNKNOWN")]
+        checked = 0
+        for period in ({}, {"from": "2026-12-03", "to": "2026-12-03"}, {"from": "2026-12-04"}, {"shift": "DAY"}):
+            shifts = chart("shifts", **period)
+            for row in shifts["by_shift"]:
+                for key, decision in verdicts:
+                    params = {**period, "shift": row["shift"], "decision": decision}
+                    if period.get("shift") in (None, row["shift"]):
+                        self.assertEqual(history(**params), row[key], params)
+                        checked += row[key]
+            for row in shifts["rows"]:
+                params = {"from": row["date"], "to": row["date"], "shift": row["shift"]}
+                self.assertEqual(history(**params), row["total"], params)
+            for item in chart("devices", **period)["items"]:
+                params = {**period, "device": item["device_id"]}
+                self.assertEqual(history(**params), item["total"], params)
+                self.assertEqual(history(**params, decision="NG"), item["ng"], params)
+            for item in chart("defect-types", **period)["items"]:
+                # 이물은 개수, 이력은 검사 건수다. 이 자료에는 한 사진에 같은 이물이 하나씩만 있어 둘이 같다
+                params = {**period, "class_id": item["class_id"]}
+                self.assertEqual(history(**params), item["count"], params)
+        self.assertGreater(checked, 10)
+        self.assertEqual(history(decision="UNKNOWN"), 2)            # AI 판정 기준: 확정한 검사도 들어간다
+        r = self.client.get("/api/v1/events/", {"decision": "UNKNOWN"})
+        self.assertEqual(r.json()["count"], 1)                       # 이력 기준: 확정한 판정(OK)으로 센다
+
     def test_api_failures_open_count_excludes_retried(self):
         c = self.admin_client()
         f = c.get(reverse("api-dashboard-failures")).json()

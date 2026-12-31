@@ -140,7 +140,7 @@ group_3/
 │       ├── authentication.py, permissions.py, metrics.py, pipeline_metrics.py
 │       ├── management/commands/         # seed_demo, refresh_marts, fail_stuck_jobs, cleanup_inspection_images
 │       ├── templates/kimchi/            # base, login, signup, inspection, history_detail, handover, review, dashboard, users
-│       └── static/kimchi/               # css/common.css · dashboard.css, js/api.js · auth.js · inspection.js · history.js · handover.js · review.js · dashboard.js · users.js
+│       └── static/kimchi/               # css/common.css · dashboard.css, js/api.js · auth.js · photo.js · inspection.js · history.js · handover.js · review.js · dashboard.js · users.js
 ├── ai-server/                           # FastAPI AI 추론 서버 (:8001)
 │   ├── main.py                          # GET /health, POST /predict (YOLO11s exp050 · imgsz 2240 · conf 0.25, GPU: ens_soup3 · 선택: 최종 모델 ens_v11_2 + OpenCV)
 │   ├── image_validation.py, metrics.py, Dockerfile, requirements.txt, test_*.py

@@ -8,10 +8,12 @@ function renderDetail(item) {
   const panel = document.getElementById("review-detail-panel");
   const unkBox = document.getElementById("review-unknown-actions");
   const failBox = document.getElementById("review-failed-actions");
+  const facts = document.getElementById("review-detail-facts");
   panel.textContent = "";
+  facts.textContent = "";
 
   if (!item) {
-    panel.appendChild(mutedText("목록에서 항목 선택"));
+    panel.appendChild(mutedText("선택한 항목 없음"));
     unkBox.style.display = "none";
     failBox.style.display = "none";
     return;
@@ -20,9 +22,12 @@ function renderDetail(item) {
   if (activeTab === "unknown") {
     unkBox.style.display = "block";
     failBox.style.display = "none";
+    // 사유와 사진을 보고 바로 정할 수 있게 확정 버튼을 사진 바로 아래에 두고, 나머지 정보는 그 뒤에 둔다
     panel.append(verdictBlock(item.decision), factList([
-      ["확신도", item.confidence != null ? item.confidence.toFixed(2) : "-"],
       ["사유", (item.reasons || []).join(", ") || "-"],
+    ]), eventPhoto(item));
+    facts.appendChild(factList([
+      ["확신도", item.confidence != null ? item.confidence.toFixed(2) : "-"],
       ["촬영시각", formatKst(item.captured_at)],
       ["장치 / 라인", `${item.device_id} (${item.line_name})`],
       ["결과 ID", item.event_id],
@@ -67,7 +72,7 @@ async function loadQueue(type, preserveMsg = false) {
       return;
     }
 
-    queueItems.forEach((item) => {
+    queueItems.forEach((item, index) => {
       const li = document.createElement("li");
       const btn = document.createElement("button");
       const reason = document.createElement("strong");
@@ -78,14 +83,21 @@ async function loadQueue(type, preserveMsg = false) {
         ? (item.reasons || []).join(", ") || "사유 없음"
         : item.error_message || "FAILED";
       where.textContent = `${item.device_id} · ${formatKst(type === "unknown" ? item.captured_at : item.created_at)}`;
-      btn.append(reason, where);
+      const text = document.createElement("span");
+      text.append(reason, where);
+      if (type === "unknown") btn.appendChild(smallPhoto(item));   // 실패 작업은 검사 결과가 없어 사진 조회(I-07)를 할 수 없다
+      btn.appendChild(text);
       li.appendChild(btn);
-      btn.addEventListener("click", () => {
-        list.querySelectorAll("li").forEach((el) => el.classList.remove("selected"));
-        li.classList.add("selected");
+      const open = () => {
+        list.querySelectorAll("li").forEach((el) => el.classList.toggle("selected", el === li));
         renderDetail(item);
+      };
+      btn.addEventListener("click", () => {
+        open();
+        showDetailPanel(document.getElementById("review-detail"));
       });
       list.appendChild(li);
+      if (index === 0) open();   // 가장 오래된 항목부터 바로 처리할 수 있게 연다
     });
   } catch (err) {
     setMsg(msg, err.message);
@@ -142,6 +154,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
+  setupBackToList(document.getElementById("back-to-list-btn"), document.getElementById("review-queue-list"));
   const initialTab = new URLSearchParams(window.location.search).get("tab") === "failed" ? "failed" : "unknown";
   loadQueue(initialTab);
 });

@@ -69,13 +69,14 @@ class WebPagesTest(TestCase):
     def test_admin_only_elements_start_hidden(self):
         r_insp = self.client.get("/inspection/")
         self.assertContains(r_insp, 'id="line-start-btn"')
-        for element_id in ("auto-run-btn", "auto-status", "photo-box", "photo-zoom-btn"):
+        for element_id in ("auto-run-btn", "auto-status", "photo-box", "photo-zoom-btn", "more-tools-btn", "recent-line"):
             self.assertContains(r_insp, f'id="{element_id}"')
         for nav_id in ("nav-review", "nav-dashboard", "nav-users", "nav-admin"):
             self.assertRegex(r_insp.content.decode(), rf'id="{nav_id}"[^>]*class="[^"]*staff-only[^"]*"[^>]*hidden')
 
         r_hist = self.client.get("/history/")
-        self.assertContains(r_hist, 'id="history-search-btn"')
+        for element_id in ("history-search-btn", "filter-from", "filter-to", "linked-filter", "back-to-list-btn"):
+            self.assertContains(r_hist, f'id="{element_id}"')
 
         r_hand = self.client.get("/handover/")
         self.assertContains(r_hand, 'id="handover-save-btn"')
@@ -86,6 +87,7 @@ class WebPagesTest(TestCase):
         self.assertEqual(r_rev.status_code, 200)
         self.assertContains(r_rev, 'id="confirm-ok-btn"')
         self.assertContains(r_rev, 'id="retry-job-btn"')
+        self.assertContains(r_rev, 'id="review-detail-facts"')
 
         r_hand = self.client.get("/handover/")
         self.assertEqual(r_hand.status_code, 200)
@@ -95,6 +97,13 @@ class WebPagesTest(TestCase):
         self.assertEqual(r_dash.status_code, 200)
         self.assertContains(r_dash, 'href="/inspection/"')
         self.assertContains(r_dash, 'href="/review/"')
+        self.assertContains(r_dash, 'id="dashboard-compare"')
+
+    def test_photo_pages_load_shared_photo_script_first(self):
+        # inspection · history · review.js 는 photo.js 의 함수를 쓴다
+        for url, script in [("/inspection/", "inspection.js"), ("/history/", "history.js"), ("/review/", "review.js")]:
+            html = self.client.get(url).content.decode()
+            self.assertLess(html.index("kimchi/js/photo.js"), html.index(f"kimchi/js/{script}"), url)
 
     def test_inspection_js_uses_valid_ng_action_types(self):
         js_path = Path(__file__).resolve().parent / "static" / "kimchi" / "js" / "inspection.js"

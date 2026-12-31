@@ -211,6 +211,27 @@ function foundItem(d) {
   return li;
 }
 
+// 표의 한 줄 전체를 버튼처럼 쓴다 (마우스 · 터치 · 키보드 Enter · 스페이스)
+function clickableRow(tr, onOpen) {
+  tr.classList.add("clickable");
+  tr.tabIndex = 0;
+  tr.addEventListener("click", onOpen);
+  tr.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();   // 스페이스가 화면을 내리지 않게
+    onOpen();
+  });
+}
+
+// 좁은 화면에서는 상세가 목록 아래에 있어, 목록에서 고르면 상세로 내려가고 [목록으로]를 누르면 고른 줄로 돌아온다
+function showDetailPanel(panel) {
+  if (window.matchMedia("(max-width: 1080px)").matches) panel.scrollIntoView({ block: "start" });
+}
+
+function setupBackToList(button, list) {
+  button.addEventListener("click", () => (list.querySelector(".selected") || list).scrollIntoView({ block: "center" }));
+}
+
 function mutedText(text) {
   const p = document.createElement("p");
   p.className = "muted";
