@@ -2087,7 +2087,7 @@
                 ""
               ]
             },
-            "description": "메서드가 틀리면 DRF 는 `405 Method Not Allowed` (403 아님). 각 주소의 GET/POST 는 README 8장 표.",
+            "description": "메서드가 틀리면 DRF 는 `405 Method Not Allowed` (403 아님). 각 주소의 GET/POST 는 docs/04_API명세서.md 1장 표.",
             "auth": {
               "type": "bearer",
               "bearer": [

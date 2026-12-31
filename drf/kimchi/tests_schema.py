@@ -1,4 +1,4 @@
-"""STEP 06-1 테이블 명세서와 실제 DB 가 같은지 확인 — 컬럼 이름 · DB DEFAULT · ON DELETE.
+"""테이블 명세서와 실제 DB 가 같은지 확인 — 컬럼 이름 · DB DEFAULT · ON DELETE.
 
 실행: python manage.py test kimchi
 (CHECK · UNIQUE 제약은 tests.py ConstraintTest)

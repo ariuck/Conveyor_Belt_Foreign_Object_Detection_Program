@@ -34,8 +34,7 @@ flowchart LR
 
 ![실물 하드웨어 구성 — 다흥 USB 카메라 · 조명 후드 · 컨베이어 벨트](images/edge/hardware_conveyor_camera.png)
 
-- **전체 검사 화면 녹화 시연 영상 (2분 31초):** [camera_inspection_demo.mp4](images/edge/camera_inspection_demo.mp4) (`4.9MB`, 다흥 카메라 촬영 → Jetson 추론 → 판정 · 신호등)
-- **실물 컨베이어 · 다흥 카메라 동작 영상 (10초, 연결 확인용):** [conveyor_camera_demo.mp4](images/edge/conveyor_camera_demo.mp4) (`4.3MB`, 컨베이어 위 인쇄 배추 샘플 이송 및 상단 다흥 카메라 구성)
+배추 사진은 공개하지 않아 이 문서의 그림에서도 가렸습니다.
 
 작업자 이상 동작으로 컨베이어를 멈추는 릴레이 제어는 [13](13_스마트팩토리확장계획서.md) 계획이며 이 구성에 들어 있지 않습니다.
 

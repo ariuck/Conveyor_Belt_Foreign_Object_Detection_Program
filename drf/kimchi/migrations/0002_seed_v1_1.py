@@ -1,4 +1,4 @@
-"""STEP 08 초기 데이터 (v1.1): 검출 클래스 7행 + 라인 카메라 2대 + AI 모델 exp050 + 판정 규칙 v1.0.
+"""초기 데이터 (v1.1): 검출 클래스 7행 + 라인 카메라 2대 + AI 모델 exp050 + 판정 규칙 v1.0.
 
 - 확정 이물 = is_defect AND is_enabled AND confidence >= decision_rule.ng_threshold -> Class 0~3, 5, 6
 - 4 고무장갑: 학습 데이터 0장이라 is_enabled = FALSE (검출되면 판정보류 UNKNOWN)

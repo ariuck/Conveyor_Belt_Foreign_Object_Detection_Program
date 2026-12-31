@@ -101,7 +101,7 @@ flowchart LR
 ## 직접 해 보기
 
 ```bash
-# 저장소 맨 위에서 실행. .env 준비는 README 7장 ④ 참고
+# 저장소 맨 위에서 실행. .env 준비는 docs/18_설치와실행.md ④ 참고
 docker compose up --build -d
 
 # 라인 3개 상황 재현 (S3)
@@ -114,7 +114,7 @@ python3 scripts/load_test_monitoring.py --username <관리자> --password <비�
 | 수집 상태 | http://127.0.0.1:9090/targets |
 | 대시보드 | http://127.0.0.1:3000/d/kimchi-ai-pipeline |
 
-GPU로 실행하는 방법과 Discord 알림 설정은 [README 7장](../README.md)에 있습니다. 비밀번호와 웹훅 주소는 `.env`에만 넣고 커밋하지 않습니다.
+GPU로 실행하는 방법과 Discord 알림 설정은 [docs/18](../docs/18_설치와실행.md)에 있습니다. 비밀번호와 웹훅 주소는 `.env`에만 넣고 커밋하지 않습니다.
 
 ## 한계
 

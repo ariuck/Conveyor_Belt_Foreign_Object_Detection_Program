@@ -28,6 +28,7 @@ data/smoke/
 #   마지막 검수 화면 (scripts/108) — HTML 안에 회사 사진이 들어 있다
 data/review*/
 data/normal_crops/
+data/group_cv/
 #   예전 사본 폴더 (지금은 쓰지 않음 — 남아 있는 PC 의 사진·엑셀이 올라가지 않게)
 data/subject7_final/
 #   Ultralytics 라벨 캐시

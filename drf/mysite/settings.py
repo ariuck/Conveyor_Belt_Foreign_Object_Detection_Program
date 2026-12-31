@@ -108,13 +108,13 @@ if os.environ.get('POSTGRES_DB'):
         'CONN_HEALTH_CHECKS': True,
     }
 
-# STEP 08: 사용자 모델 (DB 설계 v1.1 accounts_user 테이블). 첫 migrate 전에 지정해야 한다.
+# 사용자 모델 (DB 설계 v1.1 accounts_user 테이블). 첫 migrate 전에 지정해야 한다.
 AUTH_USER_MODEL = 'kimchi.User'
 
 # SCR-02 로그인 화면으로 리다이렉트
 LOGIN_URL = '/login/'
 
-# STEP 09 Lakehouse · Data Mart 파일 폴더 (Bronze · Silver · Gold). Git 제외
+# Lakehouse · Data Mart 파일 폴더 (Bronze · Silver · Gold). Git 제외
 LAKEHOUSE_DIR = BASE_DIR / 'lakehouse'
 
 # FastAPI AI 추론 서버 (내부 HTTP 동기 호출)

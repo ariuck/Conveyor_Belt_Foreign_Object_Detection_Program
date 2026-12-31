@@ -1,4 +1,4 @@
-"""시연·집계 검증용 검사 데이터 만들기 (STEP 09).
+"""시연·집계 검증용 검사 데이터 만들기.
 
 컨베이어 라인이 하루 24시간(세 교대) 돌았다고 가정하고 Job · Event · DetectionResult 를 만든다.
 판정은 kimchi.services.evaluate_detections() 로 계산하므로 실제 검사(I-01)와 같은 규칙이다.

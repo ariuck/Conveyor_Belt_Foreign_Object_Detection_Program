@@ -3,6 +3,7 @@
     .venv/bin/python scripts/109_reviewed_labels_v11.py               → manifests/kimchi_v11/browning_reviewed.csv · reports/06_browning/reviewed_score.csv
     .venv/bin/python scripts/109_reviewed_labels_v11.py sample        → data/review_v11_150/index.html (회사 사진이 들어 있어 Git 에 올리지 않는다)
     .venv/bin/python scripts/109_reviewed_labels_v11.py check 받은파일.csv
+    .venv/bin/python scripts/109_reviewed_labels_v11.py source        → 최종 모델이 찾은 갈변을 라벨을 단 쪽 · 크기별로 나눔. reports/06_browning/reviewed_by_source.csv (CPU 로 됨)
 검수 결과(scripts/108): AI 가 "애매"로 뺀 15곳 중 13곳, AI 만 갈변이라고 한 15곳 중 13곳이 갈변이었다. 그래서
   ① 사람이 단 라벨(5명 다수결 + 원래 라벨)은 갈변  ② AI 의 "갈변"과 "애매"도 갈변  ③ 5명 중 3명 이상이나 검수에서 "아님"이라고 한 곳은 뺀다.
 무작위 150곳 검수: 141곳이 갈변(94%, 95% 구간 90 ~ 98%)이라 더 늘리지 않았다. 아니라고 한 9곳은 ③ 으로 뺀다.
@@ -135,5 +136,39 @@ def check(f):
         print(k, dict(c), f"갈변 비율 {p:.0%} (약 {max(0, p - e):.0%} ~ {min(1, p + e):.0%})")
 
 
+
+def by_source(thr=0.2):
+    """최종 모델(갈변 전담 6개, 확신도 0.2)이 찾은 곳을 라벨을 단 쪽과 크기로 나눈다. 모델을 고르는 데 쓰지 않는다"""
+    m, out = load("m101", "101_score_faint_v11.py"), []
+    names = [f"exp{361 + i}_v11_relabel_from{n[3:6]}_{n.split('_')[-1]}" for i, n in enumerate(m.CLEAN)]
+    lab = list(csv.DictReader(open(OUT, encoding="utf-8-sig")))
+    for sp in ("val", "test"):
+        stems, P = m.predict(sp)
+        rec = []
+        for k, (p, c) in zip(stems, m.b.fuse([P[n] for n in names], 0.70)):
+            g = [r for r in lab if r["split"] == sp and r["stem"] == k]
+            box, c = np.asarray(p, float).reshape(-1, 4), np.asarray(c)
+            o, used, best = np.argsort(-c), set(), np.zeros(len(g))
+            xy = np.array([m.xy(r) for r in g], float).reshape(-1, 4)
+            for i in o:                                  # 확신도 높은 표시부터 정답 하나에 하나씩 (IoU 0.5)
+                lt, rb = np.maximum(box[i, :2], xy[:, :2]), np.minimum(box[i, 2:], xy[:, 2:])
+                s = np.clip(rb - lt, 0, None).prod(1)
+                v = s / ((box[i, 2:] - box[i, :2]).prod() + (xy[:, 2:] - xy[:, :2]).prod(1) - s + 1e-9)
+                j = [(v[n], n) for n in range(len(g)) if n not in used and v[n] >= 0.5]
+                if j:
+                    used.add(max(j)[1])
+                    best[max(j)[1]] = c[i]
+            rec += [(r["source"] if r["source"].startswith("AI") else "사람", (b[2:] - b[:2]).max(), s) for r, b, s in zip(g, xy, best)]
+        for who in ("사람", "AI 갈변", "AI 애매"):
+            for lo, hi in ((0, 1e9), (0, 15), (15, 30), (30, 1e9)):
+                s = np.array([x[2] for x in rec if x[0] == who and lo <= x[1] < hi])
+                size = "전체" if (lo, hi) == (0, 1e9) else f"{lo}px 이상" if hi == 1e9 else f"{lo} ~ {hi}px"
+                out.append({"나눔": sp, "라벨을 단 쪽": who, "긴 변": size, "갈변": len(s), "찾음": int((s >= thr).sum()),
+                            "확신도 낮음": int(((s > 0) & (s < thr)).sum()), "표시 없음": int((s == 0).sum())})
+    for r in out:
+        print(*r.values(), sep=" | ")
+    save(ROOT / "reports/06_browning/reviewed_by_source.csv", out)
+
+
 if __name__ == "__main__":
-    {"sample": lambda: sample(*map(int, argv[2:])), "check": lambda: check(argv[2])}.get(argv[1] if argv[1:] else "", main)()
+    {"sample": lambda: sample(*map(int, argv[2:])), "check": lambda: check(argv[2]), "source": by_source}.get(argv[1] if argv[1:] else "", main)()
