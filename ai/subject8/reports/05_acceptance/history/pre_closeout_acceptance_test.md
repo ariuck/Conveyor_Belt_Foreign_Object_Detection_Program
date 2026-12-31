@@ -1,8 +1,8 @@
 > **과거 기록 보존**: 2026-10-21 종료 정리 직전 문서입니다. 시험 기준일은 2026-10-20이며, 이후의 문서 경로 수정도 포함합니다. 현재 상태는 [현행 보고서](../acceptance_test.md)를 따릅니다.
 
-# Acceptance Test (교과 8) — Final Model · Frozen Test 반영판
+# Acceptance Test (모델 학습 단계) — Final Model · Frozen Test 반영판
 
-> 산출물 7 · 가이드 22.7. 담당: 5번(QA·시연 검증).
+> 산출물 7. 담당: 5번(QA·시연 검증).
 > **현재 상태**: Final Model(`exp050`)과 Frozen Test 까지 확인했다. 남은 것은 **Auto Label(8일차 구현)과 그 시연 백업자료**이며 (v5 실패 원인 가설 문서는 `03_failure_analysis/failure_hypothesis.md` 로 작성됨) `TODO` 로 표시했다. 사람이 해야 하는 `MANUAL` 중 이 PC 에서 가능한 것은 직접 확인해 아래에 기록했다.
 
 | | |
@@ -32,7 +32,7 @@
 
 | 항목 | 결과 | 근거 |
 |---|:---:|---|
-| 교과 7 FINAL 출처를 추적할 수 있다 (`source_dataset · original_split · scene_type`) | PASS | split_manifest 900장 모두 기록 |
+| 라벨링 단계 FINAL 출처를 추적할 수 있다 (`source_dataset · original_split · scene_type`) | PASS | split_manifest 900장 모두 기록 |
 | Dataset Version 을 확인할 수 있다 | PASS | manifest · dataset_summary 모두 `kimchi_v5` |
 | 네 역할 Manifest 가 있고 합이 900장 | PASS | Train 558 · Val 104 · Test 82 · Bridge 156 = 900 |
 | `dataset_summary.csv` 가 Manifest 와 같다 | PASS | 네 역할 수량 일치 |
@@ -42,7 +42,7 @@
 | Class ID 0~6 을 그대로 쓴다 | PASS | `configs/dataset.yaml` |
 | Bridge Holdout 이 `dataset.yaml` 에 없다 | PASS | |
 | Frozen Test 가 Final Model 선택 전에 사용되지 않았다 | **PASS (예외 1건 기록)** | `runs/` 에 test·final 이름의 실행 없음 · `runs/*/args.yaml` 에 `split: test` 0개 · `evaluate_detector.py` 의 `allow_test` 보호. **그러나 팀 기록(`04_improvement/baseline_vs_improved.md` 3장)에 "2026-10-16 Final 확정 전에 Test 점수를 한 번 본 적이 있다 (결과·스크립트는 지움)"고 적혀 있다.** 그 점수로 모델·조건을 고르지 않았다고 하나, 자동 점검은 남은 기록만 보므로 이 열람을 잡지 못한다. 가이드 Gate("Frozen Test 를 보고 Fine-tuning 하지 않는다")와의 관계는 **발표에서 사실대로 설명**해야 한다 |
-| Bridge Holdout 을 교과 8 에서 사용하지 않았다 | PASS (휴리스틱) | `runs/` · `runs/eval` · `reports/06_subject14` 에 Bridge 사용 흔적 없음 · `configs/dataset.yaml` 에 Bridge 없음 · Bridge 평가 스크립트(`17_evaluate_bridge.py`)는 `--subject14` 없이는 멈추고 교과 8 에서 실행하지 않았다. 한계: 남은 기록만 보는 점검 |
+| Bridge Holdout 을 모델 학습 단계에서 사용하지 않았다 | PASS (휴리스틱) | `runs/` · `runs/eval` · `reports/06_subject14` 에 Bridge 사용 흔적 없음 · `configs/dataset.yaml` 에 Bridge 없음 · Bridge 평가 스크립트(`17_evaluate_bridge.py`)는 `--subject14` 없이는 멈추고 모델 학습 단계에서 실행하지 않았다. 한계: 남은 기록만 보는 점검 |
 | 학습에 쓴 Train/Val Manifest 가 지금과 같다 | PASS | 해시 일치 |
 
 ## 2. Model
@@ -83,7 +83,7 @@
 |---|:---:|---|
 | 이미지 Detection 이 실행되고 BBox·Class·Confidence 가 표시된다 | PASS (사람이 확인) | `python scripts/08_predict_images.py --model final --name final_val_all` → **Val 104장 전체** · 예측 538 · 정답 541 · TP 506 · Class 틀림 1 · FP 31 · FN 34 (2026-10-20). `runs/predict/final_val_all/compare/*.jpg` 에서 Class 별 대표 사진을 눈으로 확인함: 나뭇잎·종이(5/5, conf 0.74~0.98) · 플라스틱 · 나뭇가지(0.86) · 벌레(0.87) · 파·고추(0.90~0.93) · 갈변(작은 반점 1개는 0.61 로 찾고 1개는 놓침). 왼쪽 정답 · 오른쪽 예측에 BBox · Class 이름 · Confidence 가 모두 표시된다. 이전판(Val 앞 5장, 모두 Class 6)의 "다른 Class 는 보지 못했다"는 한계는 해소됨. **참고**: 처음 Val 전체를 돌렸을 때 GPU 메모리 초과(imgsz 2240, 사진이 한꺼번에 묶임)가 나서 `08_predict_images.py` · `src/failure_analyzer.py` 를 사진 한 장씩 예측하도록 고쳤다 |
 | 새 이미지에서 YOLO TXT 후보가 저장된다 | TODO | Auto Label 코드 아직 없음 (`src/auto_labeler.py`, `scripts/12_auto_label.py`) |
-| 후보 TXT 를 교과 7 라벨링 도구에서 열고 수정·삭제·추가·승인·저장할 수 있다 | MANUAL | Auto Label 구현 후 `cd ai/subject7 && python main.py` 로 후보 TXT 폴더를 열어 확인 |
+| 후보 TXT 를 라벨링 단계 라벨링 도구에서 열고 수정·삭제·추가·승인·저장할 수 있다 | MANUAL | Auto Label 구현 후 `cd ai/subject7 && python main.py` 로 후보 TXT 폴더를 열어 확인 |
 | 시연 백업자료: 예측 이미지 | TODO | `demo/prediction_images/` 비어 있음 (사진이라 Git 제외, 시연 PC 에 둔다) |
 | 시연 백업자료: Auto Label 후보 | TODO | `demo/auto_label/candidate_labels/` 비어 있음 |
 | 시연 백업자료: 검수 완료 라벨 | TODO | `demo/auto_label/reviewed_labels/` 비어 있음 |
@@ -97,7 +97,7 @@
 | `.pt` 는 `models/` 안의 것만 추적된다 | PASS | |
 | 학습·추론 패키지가 설치되어 있다 | PASS | ultralytics · torch · cv2 import 가능, CUDA available True (RTX 3060) |
 | 환경 점검 | PASS (사람이 확인) | `01_check_environment.py` — Python 3.14.4 · PyTorch 2.14.1+cu130 · Ultralytics 8.4.175 · GPU · `yolo11n.pt` Load 성공 |
-| 교과 14 Handoff 문서가 있다 (Final · Bridge · Version · 한계 포함) | PASS | [`docs/project/handoff/subject14_handoff.md`](../../../docs/project/handoff/subject14_handoff.md) |
+| 서비스 단계 Handoff 문서가 있다 (Final · Bridge · Version · 한계 포함) | PASS | [`docs/project/handoff/subject14_handoff.md`](../../../docs/project/handoff/subject14_handoff.md) |
 | 다른 팀원이 README 만 보고 처음부터 재실행할 수 있다 | MANUAL | 아래 재현 시험 표. 2026-10-21 README·실행 가이드·Final·Frozen Test·인계 링크 정리 완료. 다른 팀원의 독립 재현은 아직 확인하지 않았으므로 MANUAL 유지 |
 
 ## FAIL 기록과 재시험
@@ -121,7 +121,7 @@ Final · Frozen Test 가 생기면서 점검 기준과 실제 파일 위치가 �
 2. ~~Detection~~ — 2026-10-20 완료, 단 Class 6 사진 5장뿐 (위 4장). **Class 0~3 · 5 가 들어 있는 사진으로 한 번 더** 보면 좋다 (`--limit` 를 늘리거나 `--source` 로 지정)
 3. ~~Frozen Test 미사용 확인~~ — 2026-10-20 완료 (`args.yaml` 에 `split: test` 없음). 단 10-16 에 한 번 본 적이 있다는 팀 기록이 있어 "미사용"은 아니다 (위 1장)
 4. **재현**: 만든 사람이 아닌 팀원이 [`docs/project/handoff/subject14_handoff.md`](../../../docs/project/handoff/subject14_handoff.md) 7장 순서로 환경 → Dataset 경로 → 예측까지 실행. 막힌 곳은 아래에 적는다
-5. **Auto Label → 교과 7 도구**: Auto Label 구현 후 후보 TXT 를 열어 수정·삭제·추가·승인·저장이 되는지 확인
+5. **Auto Label → 라벨링 단계 도구**: Auto Label 구현 후 후보 TXT 를 열어 수정·삭제·추가·승인·저장이 되는지 확인
 
 | 시험자 | 일시 | 막힌 곳 · 문서와 실제가 다른 곳 | 수정 후 재시험 |
 |---|---|---|---|
@@ -129,7 +129,7 @@ Final · Frozen Test 가 생기면서 점검 기준과 실제 파일 위치가 �
 
 ## 남은 일 (이 문서를 최종으로 만들려면)
 
-- [ ] Auto Label 구현 → 후보 TXT → 교과 7 도구에서 열기·수정·승인 (4장 TODO 1 · MANUAL 1)
+- [ ] Auto Label 구현 → 후보 TXT → 라벨링 단계 도구에서 열기·수정·승인 (4장 TODO 1 · MANUAL 1)
 - [ ] `demo/` 백업자료 채우기 (사진은 Git 제외, 시연 PC 에 보관) (4장 TODO 3)
 - [x] `failure_hypothesis.md` · `improvement_experiment.md` v5 기준 작성 (2026-10-20)
 - [x] `experiment_log.csv` 빠진 행 39개 추가(13 → 52행), `baseline_vs_improved.md` Final 기준 갱신 (2026-10-20)

@@ -6,7 +6,7 @@
 
 ## 역할
 
-- 가이드 16.5 "Smoke Test 용 작은 Dataset" 구현. 성능이 아니라 학습 Pipeline 이 끝까지 도는지 보기 위한 데이터다.
+- "Smoke Test 용 작은 Dataset" 구현. 성능이 아니라 학습 Pipeline 이 끝까지 도는지 보기 위한 데이터다.
 - **Frozen Test 와 Bridge Holdout 은 쓰지 않는다** (train·val 에서만 뽑음).
 
 ## 주요 구성요소

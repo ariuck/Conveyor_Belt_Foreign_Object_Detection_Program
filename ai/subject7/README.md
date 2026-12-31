@@ -1,6 +1,6 @@
-# 교과 7 · 라벨링 도구
+# 라벨링 단계 · 라벨링 도구
 
-**2026-10-21 교과 7·8 종료 · 2026-10-22 발표 완료.** [종료 현황](../PROJECT_STATUS.md) · [발표자료](../subject8/presentation/README.md)
+**2026-10-21 라벨링·모델 학습 단계 종료 · 2026-10-22 발표 완료.** [종료 현황](../PROJECT_STATUS.md) · [발표자료](../subject8/presentation/README.md)
 
 **라벨을 고치고, 검수 이력을 남기고, 최종 데이터로 만듭니다.**
 
@@ -19,7 +19,7 @@
 
 ## 빠른 시작
 
-Linux / WSL의 **`subject7/` 폴더**에서 교과 7 전용 가상환경(`subject7/.venv`)을 만들어 실행합니다. 원본 사진·라벨은 `subject7/data/raw/`에 별도로 준비합니다.
+Linux / WSL의 **`subject7/` 폴더**에서 라벨링 단계 전용 가상환경(`subject7/.venv`)을 만들어 실행합니다. 원본 사진·라벨은 `subject7/data/raw/`에 별도로 준비합니다.
 
 ```bash
 cd ai/subject7
@@ -28,7 +28,7 @@ python3 -m venv .venv
 .venv/bin/python main.py
 ```
 
-교과 8의 올인원 준비(`subject8/scripts/00_setup.py`)를 실행했다면 `subject7/.venv`는 이미 만들어져 있습니다.
+모델 학습 단계의 올인원 준비(`subject8/scripts/00_setup.py`)를 실행했다면 `subject7/.venv`는 이미 만들어져 있습니다.
 
 Windows 실행·Tkinter 설치·기존 검수 작업 복원은 [상세 가이드](docs/project/guides/labeling.md)에 있습니다.
 
@@ -49,7 +49,7 @@ Windows 실행·Tkinter 설치·기존 검수 작업 복원은 [상세 가이드
 | 설치·조작·최종본 생성 | [상세 사용 가이드](docs/project/guides/labeling.md) |
 | Class·BBox·검수표 기준 | [프로젝트 문서](docs/project/README.md) |
 | 파일별 설명·테스트 실행 | [코드 문서 목차](docs/README.md) |
-| 모델 학습으로 이어가기 | [교과 8 인계](docs/project/handoff/subject08_handoff.md) |
+| 모델 학습으로 이어가기 | [모델 학습 단계 인계](docs/project/handoff/subject08_handoff.md) |
 
 <details>
 <summary>폴더 구조와 알아둘 점</summary>

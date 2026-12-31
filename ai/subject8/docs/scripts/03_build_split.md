@@ -1,6 +1,6 @@
 # `subject8/scripts/03_build_split.py`
 
-> 교과 8 학습용 데이터 분할(방안 B)을 만든다. 촬영 시각으로 18개 묶음을 정하고 묶음 단위로 train / val / test / bridge_holdout 을 배정한 뒤, Manifest CSV · `configs/dataset.yaml` · `reports/01_data/dataset_summary.csv` 를 만든다.
+> 모델 학습 단계 학습용 데이터 분할(방안 B)을 만든다. 촬영 시각으로 18개 묶음을 정하고 묶음 단위로 train / val / test / bridge_holdout 을 배정한 뒤, Manifest CSV · `configs/dataset.yaml` · `reports/01_data/dataset_summary.csv` 를 만든다.
 
 [← 코드 문서 목차](../README.md) · [코드 보기](../../scripts/03_build_split.py)
 

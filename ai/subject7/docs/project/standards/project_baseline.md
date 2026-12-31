@@ -1,8 +1,8 @@
 # Project Baseline
 
-> **종료 상태 (2026-10-21)**: 교과 7·8은 종료했으며 현재는 발표자료 보완 단계입니다. 아래는 교과 7의 기준·개발·제출 과정 기록이며, 당시의 대기 항목은 현재 개발 일정이 아닙니다. [프로젝트 종료 현황](../../../../PROJECT_STATUS.md)
+> **종료 상태 (2026-10-21)**: 라벨링·모델 학습 단계는 종료했으며 현재는 발표자료 보완 단계입니다. 아래는 라벨링 단계의 기준·개발·제출 과정 기록이며, 당시의 대기 항목은 현재 개발 일정이 아닙니다. [프로젝트 종료 현황](../../../../PROJECT_STATUS.md)
 
-> 우리 팀이 교과 7 프로젝트(조각김치 이물검출 라벨링)를 **어떤 기준으로 진행했고 어떤 결과를 냈는지** 한곳에 정리한 공통 기준 문서입니다.
+> 우리 팀이 라벨링 단계 프로젝트(조각김치 이물검출 라벨링)를 **어떤 기준으로 진행했고 어떤 결과를 냈는지** 한곳에 정리한 공통 기준 문서입니다.
 > 수치는 2026-10-08 기준 검수표(`manifests/dataset_manifest.csv`), 라벨, Git 기록(`main`)에서 읽은 값입니다.
 
 ---
@@ -11,14 +11,14 @@
 
 | 항목 | 내용 |
 |---|---|
-| 프로젝트 | 교과 7 — 조각김치 이물검출 라벨링 |
-| 목표 | 회사 제공 이미지 900장의 YOLO Detection 라벨을 검수·수정해, 교과 8(Object Detection 학습)에서 바로 쓸 수 있는 FINAL 데이터를 만든다 |
-| 만든 것 | ① 라벨링 프로그램(Python · Tkinter · Pillow) ② 검수 보조 도구(합치기·묶기·공유 서버·최종본·QA 보고서) ③ 기준서(Class · BBox · 검수표) ④ FINAL 데이터 900장 ⑤ QA·시험 보고서와 교과 8 Handoff |
-| 데이터 성격 | 본 프로젝트는 AI캠퍼스 교육을 위해 실제 산업데이터와 유사한 분포 구조로 100% 가상 생성된 조각김치 이물검출 학습데이터를 활용하여 수행하였습니다. 실제 생산라인에서 취득한 원본 데이터라고 표현하지 않는다 |
+| 프로젝트 | 라벨링 단계 — 조각김치 이물검출 라벨링 |
+| 목표 | 회사 제공 이미지 900장의 YOLO Detection 라벨을 검수·수정해, 모델 학습 단계(Object Detection 학습)에서 바로 쓸 수 있는 FINAL 데이터를 만든다 |
+| 만든 것 | ① 라벨링 프로그램(Python · Tkinter · Pillow) ② 검수 보조 도구(합치기·묶기·공유 서버·최종본·QA 보고서) ③ 기준서(Class · BBox · 검수표) ④ FINAL 데이터 900장 ⑤ QA·시험 보고서와 모델 학습 단계 Handoff |
+| 데이터 성격 | 본 프로젝트는 실제 산업데이터와 유사한 분포 구조로 100% 가상 생성된 조각김치 이물검출 학습데이터를 활용하여 수행하였습니다. 실제 생산라인에서 취득한 원본 데이터라고 표현하지 않는다 |
 | 기간 | 2026-10-06 ~ 2026-10-08 (Git 기록 기준) |
 | 결과 | 900장 모두 검수 완료. 미처리 REVIEW 0 · Validation 오류 0 · 최종 FAIL 0 ([QA Summary](../../../reports/qa_summary.md)) |
 
-### 교과 7 산출물 11개와 우선순위
+### 라벨링 단계 산출물 11개와 우선순위
 
 11개 모두 제출 대상이고, 일정이 빠듯할 때 **P1 → P2 → P3 순서로 완성**합니다. (배점은 권장 배점)
 
@@ -30,7 +30,7 @@
 | 4 | QA Summary | P1 | 13 | [reports/qa_summary.md](../../../reports/qa_summary.md) |
 | 5 | 라벨링 프로그램 | P2 | 12 | `main.py` · `src/` |
 | 6 | BBox 기준서 | P2 | 7 | [bbox_guide.md](bbox_guide.md) |
-| 7 | 교과 8 Handoff | P2 | 6 | [subject08_handoff.md](../handoff/subject08_handoff.md) |
+| 7 | 모델 학습 단계 Handoff | P2 | 6 | [subject08_handoff.md](../handoff/subject08_handoff.md) |
 | 8 | 소스코드 | P3 | 7 | `src/` · `tools/` · `tests/` · `requirements.txt` · `configs/classes.yaml` |
 | 9 | Test Report | P3 | 4 | [reports/test_report.md](../../../reports/test_report.md) |
 | 10 | README | P3 | 2 | [README.md](../../../README.md) |
@@ -46,7 +46,7 @@
 
 | 역할 | 책임 | 담당 |
 |---|---|---|
-| ① PM / 문서 | 기준선·일정, Git 병합(`main`), 문서·README, 교과 8 인계, 검수 도구와 결과 취합 | 강동연 |
+| ① PM / 문서 | 기준선·일정, Git 병합(`main`), 문서·README, 모델 학습 단계 인계, 검수 도구와 결과 취합 | 강동연 |
 | ② GUI / 이미지 | 화면, 이미지 표시, 이전/다음 이동, 진행률 | 이후영 |
 | ③ BBox / 좌표 | BBox 추가·수정·삭제, 화면↔원본 좌표, Zoom/Pan, Undo | 김석범 |
 | ④ 라벨 저장 / 데이터 | Class, TXT Load/Save, 검수표(Manifest), RAW/WORK 관리, 검수 기록 입력칸 | 김동훈 |
@@ -55,7 +55,7 @@
 
 ### 제출 산출물 마무리 담당
 
-산출물 순위는 [산출물 우선순위](#교과-7-산출물-11개와-우선순위) 표의 번호입니다.
+산출물 순위는 [산출물 우선순위](#라벨링-단계-산출물-11개와-우선순위) 표의 번호입니다.
 
 | 산출물 (순위) | 마무리 담당 | 하는 일 |
 |---|---|---|
@@ -92,7 +92,7 @@
 - Label Format: YOLO Detection TXT (`class_id x_center y_center width height`, 0~1 비율값)
 - Class: 0~6 (회사 제공 번호 그대로, 재번호 금지) — 설정 파일 `configs/classes.yaml`
 - Class 4(고무장갑): 사용하지 않음 (발견 시 삭제하지 않고 REVIEW). 실제로 한 개도 없다
-- 기존 `train / validation` 구분과 데이터셋 출처는 **기록으로 유지**한다 (검수표의 `출처 데이터셋`·`원래 split` 칸). 검수는 합치지 않고 데이터셋별로 했고, `train / validation` 을 다시 나누는 것은 교과 8 에서 한다
+- 기존 `train / validation` 구분과 데이터셋 출처는 **기록으로 유지**한다 (검수표의 `출처 데이터셋`·`원래 split` 칸). 검수는 합치지 않고 데이터셋별로 했고, `train / validation` 을 다시 나누는 것은 모델 학습 단계에서 한다
 - RAW 데이터 수정 금지
 
 | Class | 이름 | 원본 BBox | 최종 BBox |
@@ -194,7 +194,7 @@ Git 기록은 2026-10-06 ~ 10-08 에 걸쳐 있고, 날짜별 커밋 수는 10-0
 
 - **FINAL 데이터**: 조건(검수 상태·검수자·짝·Validation)을 채운 사진·라벨만 `data/final/images/{train,validation}`, `labels/{train,validation}` 로 정리(`build_final`). 원래 train / validation 구분을 폴더로 유지하고(720 / 180), 출처 데이터셋은 `검수표.csv` 에 남겼다.
 - **보고서**: QA Summary(`qa_summary`), FINAL 증빙(`final_evidence`), 제출용 엑셀(`export_manifest_xlsx`)을 도구로 만들어 숫자를 다시 만들 수 있게 했다.
-- **문서**: 교과 8 Handoff, Test Report(4일차 오류·Final Acceptance), README, 이 문서를 정리했다. 제출 안내 문서의 11개 산출물과 우선순위에 맞춰 파일 위치를 확인했다.
+- **문서**: 모델 학습 단계 Handoff, Test Report(4일차 오류·Final Acceptance), README, 이 문서를 정리했다. 제출 안내 문서의 11개 산출물과 우선순위에 맞춰 파일 위치를 확인했다.
 - **당시 제출·확인 항목**: 화면 캡처·시연 영상, 푸시. (§11의 과거 기록; 현재 상태는 프로젝트 종료 현황 참고)
 
 ---
@@ -308,7 +308,7 @@ docs: 검수 배정을 실제 분담으로 갱신
 | `docs/project/standards/` | 기준서: 이 문서, Class · BBox · 검수표 작성 |
 | `docs/project/design/` | 필수 기능, 화면 설계, 의사코드, End-to-End 계획 |
 | `docs/project/team/` | 역할 분담, Gate 체크리스트, 라벨 합치기, 결과 주고받기, 검수 배정 |
-| `docs/project/handoff/` | 교과 8 Handoff |
+| `docs/project/handoff/` | 모델 학습 단계 Handoff |
 | `docs/project/records/`, `docs/project/meetings/` | 과정 기록, 산출물 요약, 회의록(1~3일차) |
 | `reports/` | QA Summary, FINAL 증빙, Test Report |
 
@@ -323,7 +323,7 @@ docs: 검수 배정을 실제 분담으로 갱신
 | 이미지와 TXT Pair 확인 완료 | **달성** — 900 / 900 |
 | 900장 전체 검수 완료 | **달성** — 검수자 칸 900줄 모두 기록, 작성자와 검수자가 같은 줄 0 |
 | FINAL 데이터 정리 완료 | **달성** — `data/final/` 이미지 900장 + 라벨 900개 (`tools/build_final.py`) |
-| 교과 8 사용 가능 | **달성** — [QA Summary](../../../reports/qa_summary.md) 최종 판정, [Handoff](../handoff/subject08_handoff.md) 최소 확인 8항목 통과 |
+| 모델 학습 단계 사용 가능 | **달성** — [QA Summary](../../../reports/qa_summary.md) 최종 판정, [Handoff](../handoff/subject08_handoff.md) 최소 확인 8항목 통과 |
 
 > 숫자는 검수표와 `data/work` 를 읽어 센 값이다. 라벨을 더 고치면 `python tools/build_final.py --apply --overwrite` 로 최종본을, `python tools/qa_summary.py --apply` 로 QA Summary 를 다시 만든다.
 

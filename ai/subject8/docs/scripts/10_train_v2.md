@@ -1,6 +1,6 @@
 # `subject8/scripts/10_train_v2.py`
 
-> 지난 Version(v1~v4) 개선 실험 재현용 — [`06_train_baseline`](06_train_baseline.md) 의 Baseline 조건에서 변수 하나를 바꾼다 (가이드 20장 한 변수 실험). 실험별 바꾸는 값 `EXPERIMENTS` 는 공식 Version 실험([`11_train_v5`](11_train_v5.md))도 가져다 쓴다.
+> 지난 Version(v1~v4) 개선 실험 재현용 — [`06_train_baseline`](06_train_baseline.md) 의 Baseline 조건에서 변수 하나를 바꾼다. 실험별 바꾸는 값 `EXPERIMENTS` 는 공식 Version 실험([`11_train_v5`](11_train_v5.md))도 가져다 쓴다.
 
 [← 코드 문서 목차](../README.md) · [코드 보기](../../scripts/10_train_v2.py)
 
@@ -39,7 +39,7 @@ python scripts/10_train_v2.py --version kimchi_v2            # 이력 (exp001 �
 ## 핵심 동작
 
 - 06 파일을 모듈로 불러와 `BASELINE`·`precheck` 를 그대로 쓰고, `DATA_YAML`·`MANIFEST_DIR`·`YOLO_DIR` 만 그 Version 폴더로 바꾼다. 06 조건이 바뀌면 이 스크립트도 따라가므로 "바꾼 변수 하나" 가 유지된다.
-- 학습 점검(가이드 17.4)이 모두 통과해야 Weight 를 보관한다.
+- 학습 점검이 모두 통과해야 Weight 를 보관한다.
 - 근거는 6일차 H4(작은 이물 FN)와 예비 실험 `pilot_v1_imgsz1280` (kimchi_v1, mAP50-95 0.351 → 0.519).
 
 ## 의존성

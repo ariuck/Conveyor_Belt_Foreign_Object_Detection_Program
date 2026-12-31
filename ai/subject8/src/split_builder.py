@@ -31,7 +31,7 @@ class SplitBuilder:
         """공식 Version(DEFAULT_DATASET_VERSION, 생략 시)은 가이드 이름 폴더, 다른 Version 은 꼬리표 폴더
         (data/yolo_v4 · data/bridge_holdout_v4 · manifests/kimchi_v4/ · configs/dataset_v4.yaml · reports/history/kimchi_v4/dataset_summary.csv)"""
         self.project_root = Path(project_root)
-        # 교과 7 FINAL: 라벨·검수표는 subject7/data/final, 사진은 RAW 에서 파일명으로 찾는다 (하위 폴더 무관)
+        # 라벨링 단계 FINAL: 라벨·검수표는 subject7/data/final, 사진은 RAW 에서 파일명으로 찾는다 (하위 폴더 무관)
         self.data_final_dir = (self.project_root / SUBJECT7_FINAL_DIR).resolve()
         self.meta_csv = self.data_final_dir / "검수표.csv"
         self.images_dir = (self.project_root / SUBJECT7_RAW_DIR).resolve()
@@ -194,7 +194,7 @@ class SplitBuilder:
     def build_physical_dataset(self, df: pd.DataFrame, clean: bool = True):
         """
         data/yolo 및 data/bridge_holdout 폴더 구조화 및 파일 배치.
-        라벨 수정본(kimchi_v3~)이 있으면 교과 7 최종본 라벨 대신 쓰고, 소스 폴더는 1회 인덱싱해 빠르게 찾는다.
+        라벨 수정본(kimchi_v3~)이 있으면 라벨링 단계 최종본 라벨 대신 쓰고, 소스 폴더는 1회 인덱싱해 빠르게 찾는다.
         clean=True 시 기존 폴더를 지우고 다시 만든다 (재분할 때 이전 파일이 남아 누수되지 않게).
         """
         # 라벨 수정본 확인은 폴더를 지우기 전에 먼저

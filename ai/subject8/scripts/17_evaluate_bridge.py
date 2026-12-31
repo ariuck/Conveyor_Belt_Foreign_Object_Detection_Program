@@ -1,11 +1,11 @@
-"""교과 14 용 — Final Model 을 Bridge Holdout 156장에서 **처음** 평가한다 (교과 8 에서는 실행하지 않는다).
+"""서비스 단계용 — Final Model 을 Bridge Holdout 156장에서 **처음** 평가한다 (모델 학습 단계에서는 실행하지 않는다).
 
     python scripts/17_evaluate_bridge.py --dry-run                  # 파일 개수·Manifest 만 확인 (모델·사진 내용을 쓰지 않음)
-    python scripts/17_evaluate_bridge.py --subject14                # 교과 14 에서 처음 한 번 평가
+    python scripts/17_evaluate_bridge.py --subject14                # 서비스 단계에서 처음 한 번 평가
 
-Bridge Holdout 은 교과 8 학습·튜닝·모델 선택·Frozen Test 에 쓰지 않고 교과 14 를 위해 보존한 데이터다.
+Bridge Holdout 은 모델 학습 단계 학습·튜닝·모델 선택·Frozen Test 에 쓰지 않고 서비스 단계를 위해 보존한 데이터다.
 그래서 `--subject14` 없이는 평가하지 않고, 결과 파일이 이미 있으면 다시 평가하지 않는다 (Frozen Test 와 같은 규칙).
-이 점수를 보고 모델·조건을 다시 고르면 Bridge 가 Validation 이 된다 — 다시 고를 일이 있으면 교과 14 안의 새 Validation 으로 한다.
+이 점수를 보고 모델·조건을 다시 고르면 Bridge 가 Validation 이 된다 — 다시 고를 일이 있으면 서비스 단계 안의 새 Validation 으로 한다.
 
 결과 (reports/06_subject14/):
     bridge_metrics.csv · bridge_class_metrics.csv        Bridge 성능 (전체 · Class 별)
@@ -58,16 +58,16 @@ def check_folder(version: str):
 
 def write_eval_yaml():
     EVAL_YAML.write_text(
-        "# 교과 14 Bridge Holdout 평가 전용 (scripts/17_evaluate_bridge.py 가 만든다 · 학습에 쓰지 않는다)\n"
+        "# 서비스 단계 Bridge Holdout 평가 전용 (scripts/17_evaluate_bridge.py 가 만든다 · 학습에 쓰지 않는다)\n"
         f"path: {BRIDGE_DIR.relative_to(PROJECT_ROOT).as_posix()}\n"
         "train: images\nval: images\ntest: images\n\nnames:\n"
         + "".join(f"  {k}: {v}\n" for k, v in CLASS_NAMES.items()), encoding="utf-8")
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Final Model Bridge Holdout 평가 (교과 14, 처음 한 번)")
+    ap = argparse.ArgumentParser(description="Final Model Bridge Holdout 평가 (서비스 단계, 처음 한 번)")
     ap.add_argument("--model", default="final", help="기본: final (models/final/final_best.pt)")
-    ap.add_argument("--subject14", action="store_true", help="교과 14 에서 Bridge 를 처음 평가한다는 확인 (없으면 평가하지 않음)")
+    ap.add_argument("--subject14", action="store_true", help="서비스 단계에서 Bridge 를 처음 평가한다는 확인 (없으면 평가하지 않음)")
     ap.add_argument("--dry-run", action="store_true", help="Manifest · 폴더 개수만 확인")
     args = ap.parse_args()
 
@@ -79,13 +79,13 @@ def main():
     if args.dry_run:
         sys.exit(1 if problems else 0)
     if not args.subject14:
-        sys.exit("Bridge Holdout 은 교과 14 용으로 보존한 데이터입니다. 교과 14 에서 처음 평가할 때만 --subject14 를 붙여 실행하세요 "
-                 "(교과 8 에서는 실행하지 않습니다). 확인만 하려면 --dry-run.")
+        sys.exit("Bridge Holdout 은 서비스 단계용으로 보존한 데이터입니다. 서비스 단계에서 처음 평가할 때만 --subject14 를 붙여 실행하세요 "
+                 "(모델 학습 단계에서는 실행하지 않습니다). 확인만 하려면 --dry-run.")
     if problems:
         sys.exit("data/bridge_holdout 이 Manifest 와 다릅니다. python scripts/00_setup.py 로 다시 만든 뒤 실행하세요.")
     out_metrics = OUT_DIR / "bridge_metrics.csv"
     if out_metrics.is_file():
-        sys.exit(f"{rel(out_metrics)} 가 이미 있습니다. Bridge 는 처음 한 번만 평가합니다 (다시 평가하려면 교과 14 새 Validation 사용).")
+        sys.exit(f"{rel(out_metrics)} 가 이미 있습니다. Bridge 는 처음 한 번만 평가합니다 (다시 평가하려면 서비스 단계 새 Validation 사용).")
 
     from src.evaluate_detector import evaluate_detector  # 무거운 import 는 실제 평가 때만
 

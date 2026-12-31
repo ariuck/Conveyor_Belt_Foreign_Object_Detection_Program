@@ -4,7 +4,7 @@ Single Source of Truth (SSOT) for classes, scene types, capture groups, split ru
 """
 from typing import Dict, List, Tuple
 
-# 7 Classes definition (교과 7/8 공통 확정 기준) — Class 4 는 미사용이지만 번호 유지
+# 7 Classes definition (라벨링·모델 학습 단계 공통 확정 기준) — Class 4 는 미사용이지만 번호 유지
 CLASS_NAMES: Dict[int, str] = {
     0: 'leaf_paper',
     1: 'plastic_stone_metal',
@@ -15,7 +15,7 @@ CLASS_NAMES: Dict[int, str] = {
     6: 'green_onion_pepper'
 }
 
-# 교과 7 검수표 `이미지 유형` 값 → 교과 8 scene_type 이름
+# 라벨링 단계 검수표 `이미지 유형` 값 → 모델 학습 단계 scene_type 이름
 SCENE_TYPES: Dict[str, str] = {
     '김치+대상 객체': 'kimchi_with_target',
     '정상 김치': 'normal_kimchi',
@@ -24,7 +24,7 @@ SCENE_TYPES: Dict[str, str] = {
 }
 NORMAL_SCENE = '정상 김치'
 
-# 교과 7 결과물 위치 (subject8/ 기준). 라벨·검수표·classes.txt 는 subject7/data/final (Git),
+# 라벨링 단계 결과물 위치 (subject8/ 기준). 라벨·검수표·classes.txt 는 subject7/data/final (Git),
 # 사진은 subject7/data/raw (각 PC 에 회사 원본 그대로) — subject7/tools/restore_from_final.py 참고
 SUBJECT7_FINAL_DIR = "../subject7/data/final"
 SUBJECT7_RAW_DIR = "../subject7/data/raw"
@@ -99,7 +99,7 @@ BLOCK_RULES["kimchi_v5"] = {
             (25, 41, "train"), (41, 44, "val"), (44, 47, "test"), (47, 50, "bridge_holdout")],
 }
 
-# 교과 7 최종본 라벨 대신 쓸 수정본 폴더 (프로젝트 루트 기준). 같은 이름 TXT 가 있으면 그것을 쓴다
+# 라벨링 단계 최종본 라벨 대신 쓸 수정본 폴더 (프로젝트 루트 기준). 같은 이름 TXT 가 있으면 그것을 쓴다
 # kimchi_v5: v3 수정본 + 이물 없는 박스 3개 삭제 (G12 #508·#520·#541 — reports/01_data/label_fixes_kimchi_v5/)
 LABEL_FIX_DIRS: Dict[str, str] = {"kimchi_v3": "data/label_fixes/kimchi_v3", "kimchi_v4": "data/label_fixes/kimchi_v3",
                                   "kimchi_v5": "data/label_fixes/kimchi_v5"}

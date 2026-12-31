@@ -1,4 +1,4 @@
-"""5일차 이미지 Detection — Weight 로 사진을 예측하고 정답(GT)과 나란히 그려 비교한다 (가이드 18장, 6일차 실패분석 준비).
+"""5일차 이미지 Detection — Weight 로 사진을 예측하고 정답(GT)과 나란히 그려 비교한다.
 
     python scripts/08_predict_images.py                               # 공식 Baseline × 그 Version 의 Validation
     python scripts/08_predict_images.py --model exp002_v5_imgsz1920   # 다른 모델 (실행 이름 · final · .pt 경로)

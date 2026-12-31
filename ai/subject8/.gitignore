@@ -16,13 +16,13 @@ demo/**/*.png
 
 # ── data/: 사진은 막히고, 라벨 TXT·검수표만 올라간다 ──
 #   올라감: data/label_fixes/**/*.txt  (kimchi_v3~ 라벨 수정본)
-#   교과 7 FINAL 라벨·검수표는 subject7/data/final 에 (Git), 사진은 subject7/data/raw 에서 읽는다
+#   라벨링 단계 FINAL 라벨·검수표는 subject7/data/final 에 (Git), 사진은 subject7/data/raw 에서 읽는다
 #   다른 PC 는 회사 원본을 subject7/data/raw 에 넣으면 된다 → README "다른 PC 에서 시작하기"
 #   다시 만들 수 있는 폴더 (00_setup.py · 03_build_split.py --copy-files · 14 · 05):
 #   공식 Version data/yolo · data/bridge_holdout, 지난 Version data/yolo_v4 · data/bridge_holdout_v4 …, 타일 data/yolo_v5_tiles
 data/yolo*/
 data/bridge_holdout*/
-#   교과 14 Bridge 평가 때만 만드는 설정 (scripts/17_evaluate_bridge.py)
+#   서비스 단계 Bridge 평가 때만 만드는 설정 (scripts/17_evaluate_bridge.py)
 configs/dataset_bridge.yaml
 data/smoke/
 #   마지막 검수 화면 (scripts/108) — HTML 안에 회사 사진이 들어 있다

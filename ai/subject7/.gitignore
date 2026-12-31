@@ -1,4 +1,4 @@
-# 교과 7 라벨링 프로젝트 전용 규칙 (경로는 이 폴더 subject7/ 기준)
+# 라벨링 단계 라벨링 프로젝트 전용 규칙 (경로는 이 폴더 subject7/ 기준)
 # 공통 규칙(*.jpg, .venv, *.pt 등)은 저장소 맨 위 .gitignore 에 있다.
 
 # ── 회사 제공 데이터: 사진과 원본(raw)·작업본(work)은 Git 에 올리지 않는다 ──
@@ -36,5 +36,5 @@ reports/evidence/**/*.mkv
 reports/evidence/**/*.webm
 
 # 제출용 Manifest(영문 칸 이름) 사본
-manifests/dataset_manifest_교과8.xlsx
+manifests/dataset_manifest_모델 학습 단계.xlsx
 manifests/backup/

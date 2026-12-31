@@ -21,7 +21,7 @@ BOX_EDGE_TOLERANCE = 1e-6
 
 
 class DatasetAuditor:
-    """교과 7 FINAL 데이터셋의 무결성 및 통계를 전수 감사하는 클래스"""
+    """라벨링 단계 FINAL 데이터셋의 무결성 및 통계를 전수 감사하는 클래스"""
 
     def __init__(self, data_root: Path, report_dir: Path, images_dir: Optional[Path] = None):
         """data_root: labels/ · 검수표.csv 가 있는 폴더. images_dir 를 주면 사진은 거기서 찾는다 (기본 data_root/images)"""
@@ -159,7 +159,7 @@ class DatasetAuditor:
         if {'이미지 파일명', '이미지 유형'} <= set(df_meta.columns):
             scene_by_stem = {Path(str(n)).stem: str(s) for n, s in zip(df_meta['이미지 파일명'], df_meta['이미지 유형'])}
 
-            # 교과 7 검수표와 대조: 기록이 없는 사진, 정상 김치로 기록되지 않은 빈 TXT
+            # 라벨링 단계 검수표와 대조: 기록이 없는 사진, 정상 김치로 기록되지 않은 빈 TXT
             for stem in image_bbox_counts:
                 if stem not in scene_by_stem:
                     issues.append({'file': stem, 'line': 0, 'issue': 'NOT_IN_MANIFEST', 'detail': '검수표.csv 에 기록 없음'})
@@ -212,7 +212,7 @@ class DatasetAuditor:
         summary_csv_path = self.report_dir / 'audit_summary.csv'
         pd.DataFrame(summary_rows).to_csv(summary_csv_path, index=False, encoding='utf-8-sig')
 
-        # 3. Class × scene_type: 각 Class 가 들어 있는 사진 수를 장면 유형별로 (가이드 15.2)
+        # 3. Class × scene_type: 각 Class 가 들어 있는 사진 수를 장면 유형별로
         class_scene: Dict[int, Dict[str, int]] = {}
         class_scene_csv_path = self.report_dir / 'audit_class_scene.csv'
         scene_order = [s for s in SCENE_TYPES if s in scene_counts] + [s for s in scene_counts if s not in SCENE_TYPES]

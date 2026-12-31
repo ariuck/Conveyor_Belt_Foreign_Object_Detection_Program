@@ -1,4 +1,4 @@
-"""Acceptance Test 자동 점검 — 가이드 22.7 체크리스트 중 사진·GPU 없이 확인할 수 있는 항목.
+"""Acceptance Test 자동 점검 — 체크리스트 중 사진·GPU 없이 확인할 수 있는 항목.
 
     python scripts/qa_acceptance_check.py
 
@@ -73,10 +73,10 @@ def check_dataset():
     need = ["출처 데이터셋", "원래 split", "이미지 유형", "capture_group", "dataset_version"]
     empty = {c: sum(1 for r in sm if not (r.get(c) or "").strip()) for c in need}
     if all(c in sm[0] for c in need) and not any(empty.values()):
-        add(A, "교과 7 출처(source_dataset·original_split·scene_type)를 추적할 수 있다", "PASS",
+        add(A, "라벨링 단계 출처(source_dataset·original_split·scene_type)를 추적할 수 있다", "PASS",
             f"{len(sm)}장 모두 {', '.join(need[:3])} 기록")
     else:
-        add(A, "교과 7 출처(source_dataset·original_split·scene_type)를 추적할 수 있다", "FAIL", f"빈 칸: {empty}")
+        add(A, "라벨링 단계 출처(source_dataset·original_split·scene_type)를 추적할 수 있다", "FAIL", f"빈 칸: {empty}")
     versions = Counter(r["dataset_version"] for r in sm)
     summ = read_csv(R / "01_data" / "dataset_summary.csv")
     sv = {r["dataset_version"] for r in summ}
@@ -135,7 +135,7 @@ def check_dataset():
         f"allow_test 보호 {guard} · 관련 로그 {suspicious}. 자동 점검은 삭제된 기록·과거 열람을 증명하지 못함. "
         "2026-10-16 사전 열람 예외는 reports/04_improvement/baseline_vs_improved.md에 기록됨")
 
-    # Bridge Holdout 사용 흔적 (휴리스틱) — 교과 8 에서는 학습·평가·예측에 쓰지 않아야 한다
+    # Bridge Holdout 사용 흔적 (휴리스틱) — 모델 학습 단계에서는 학습·평가·예측에 쓰지 않아야 한다
     bridge_use = []
     for d in sorted((PROJECT_ROOT / "runs").glob("*")):
         a = d / "args.yaml"
@@ -144,9 +144,9 @@ def check_dataset():
     bridge_use += [p.name for p in (PROJECT_ROOT / "runs" / "eval").glob("bridge*")] if (PROJECT_ROOT / "runs" / "eval").is_dir() else []
     if (PROJECT_ROOT / "reports" / "06_subject14").is_dir():
         bridge_use.append("reports/06_subject14")
-    add(A, "Bridge Holdout 을 교과 8 에서 사용하지 않았다", "PASS" if not bridge_use else "MANUAL",
+    add(A, "Bridge Holdout 을 모델 학습 단계에서 사용하지 않았다", "PASS" if not bridge_use else "MANUAL",
         "runs/ · runs/eval · reports/06_subject14 에 Bridge 사용 흔적 없음 (휴리스틱 — 03 이 만든 data/bridge_holdout 폴더는 사진 보관용)"
-        if not bridge_use else f"Bridge 흔적 {bridge_use} — 교과 14 에서 평가한 결과라면 정상, 교과 8 안에서 만든 것이면 안 된다")
+        if not bridge_use else f"Bridge 흔적 {bridge_use} — 서비스 단계에서 평가한 결과라면 정상, 모델 학습 단계 안에서 만든 것이면 안 된다")
 
     # 학습에 쓴 Manifest 가 기록과 같은지 (공식 Baseline 학습 기록 기준 — 학습 당시 경로가 manifests/<Version>/ 일 수 있다)
     doc = (R / "02_baseline" / "baseline_training_condition.md").read_text(encoding="utf-8")
@@ -269,7 +269,7 @@ def check_use():
     add(A, "전용 Auto Label 배치 도구", "INFO" if batch else "NOT_DELIVERED",
         "배치 파일 존재·동작은 별도 확인" if batch else
         "12_auto_label.py·auto_labeler.py 없음. 종료 시점 제공 기능은 웹 GUI의 후보 TXT 저장; 배치 도구 완료로 표시하지 않음")
-    add(A, "후보 TXT → 교과 7 수정·승인 전체 흐름", "MANUAL",
+    add(A, "후보 TXT → 라벨링 단계 수정·승인 전체 흐름", "MANUAL",
         "도구별 구현과 별개로, 전체 흐름의 독립 시험 기록은 확인되지 않음. 종료 후 개발 예정으로 간주하지 않음")
 
     videos = PROJECT_ROOT / "presentation" / "private" / "videos"
@@ -316,9 +316,9 @@ def check_env():
         add(A, "Git 추적 파일 점검", "MANUAL", f"git 실행 실패: {e}")
 
     h = PROJECT_ROOT / "docs" / "project" / "handoff" / "subject14_handoff.md"
-    add(A, "후속 활용 참고 문서 (교과 14 방향 미정)", "INFO",
-        "기존 참고 문서 보존; 교과 7·8 종료의 합격 조건이 아님" if h.is_file() else
-        "참고 문서 없음; 교과 14의 모델·데이터·방향은 미정")
+    add(A, "후속 활용 참고 문서 (서비스 단계 방향 미정)", "INFO",
+        "기존 참고 문서 보존; 라벨링·모델 학습 단계 종료의 합격 조건이 아님" if h.is_file() else
+        "참고 문서 없음; 서비스 단계의 모델·데이터·방향은 미정")
 
     add(A, "다른 팀원이 README 만 보고 처음부터 재실행할 수 있다", "MANUAL",
         "종료 시점 다른 팀원의 독립 환경 재현 결과가 기록되어 있는지는 acceptance_test.md에 구분함")

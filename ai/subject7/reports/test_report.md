@@ -1,6 +1,6 @@
 # Labeling Tool Test Report
 
-교과 7 조각김치 이물검출 라벨링 프로그램이 900장 전체 작업에 쓰기에 적합한지 **단계별(Golden Test → Pilot Test → Final Acceptance Test)** 로 확인한 기록입니다.
+라벨링 단계 조각김치 이물검출 라벨링 프로그램이 900장 전체 작업에 쓰기에 적합한지 **단계별(Golden Test → Pilot Test → Final Acceptance Test)** 로 확인한 기록입니다.
 
 담당: 김석범 (사람이 직접 하는 시험과 Pilot Test 의 수행·기록, 최종 실측 확인)
 
@@ -122,7 +122,7 @@ RAW 는 읽기만 했고 저장은 임시 폴더에만 했습니다. 점검 전�
 
 ## 3. Final Acceptance Test (최종 인수 검증 기준)
 
-900장 검수가 **끝난 뒤** 교과 8 로 인계해도 되는지 확인하는 기준입니다.
+900장 검수가 **끝난 뒤** 모델 학습 단계로 인계해도 되는지 확인하는 기준입니다.
 
 검수를 마친 뒤 **최종본(`data/final/`) 자체를 읽어서** 확인했습니다. (2026-10-08, `tools/final_evidence.py` 와 `validate_dataset`, 검수표를 사용 — 숫자 근거는 [final_evidence.md](final_evidence.md))
 

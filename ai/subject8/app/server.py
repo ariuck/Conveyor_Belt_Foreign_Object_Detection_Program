@@ -12,7 +12,7 @@
     - 사진 끌어다 놓기로 새 사진 예측 (정답이 없으면 예측만), YOLO TXT 후보 내려받기 (Auto Label 후보 — 사람이 검수한 뒤에만 정답)
 
 지키는 것
-    - Frozen Test · Bridge Holdout 사진은 목록에 없고, 같은 이름의 사진을 올려도 거절한다 (교과 8 규칙)
+    - Frozen Test · Bridge Holdout 사진은 목록에 없고, 같은 이름의 사진을 올려도 거절한다 (모델 학습 단계 규칙)
     - 127.0.0.1 에만 열린다. 올린 사진은 메모리에만 두고 디스크에 저장하지 않는다 (회사 사진 · NDA)
     - subject8/presentation/ 이 있으면 /presentation/ 으로 같이 열어, 발표 ↔ 시연을 한 주소에서 오간다
 """
@@ -150,7 +150,7 @@ class Demo:
 
     def _val_path(self, name: str) -> Path:
         if name in self.blocked:
-            raise HTTPException(403, f"{name} 은 {self.blocked[name]} 사진이라 교과 8 에서 예측하지 않습니다")
+            raise HTTPException(403, f"{name} 은 {self.blocked[name]} 사진이라 모델 학습 단계에서 예측하지 않습니다")
         p = self.val_img / name
         if not re.fullmatch(r"[\w.\-]+\.jpe?g", name) or not p.is_file():
             raise HTTPException(404, f"Validation 사진이 아닙니다: {name}")
@@ -160,7 +160,7 @@ class Demo:
         base = Path(filename or "upload.jpg").name
         if base in self.blocked:
             raise HTTPException(403, f"'{base}' 은 {'Frozen Test' if self.blocked[base] == 'test' else 'Bridge Holdout'} 사진입니다. "
-                                     "교과 8 시연에서는 예측하지 않습니다.")
+                                     "모델 학습 단계 시연에서는 예측하지 않습니다.")
         if len(data) > MAX_UPLOAD:
             raise HTTPException(413, "사진이 너무 큽니다 (40MB 이하)")
         img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)

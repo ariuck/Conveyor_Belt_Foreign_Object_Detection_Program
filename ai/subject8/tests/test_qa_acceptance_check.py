@@ -44,7 +44,7 @@ class CheckUseTests(unittest.TestCase):
         qa.check_use()
         self.assertEqual(self.status("웹 GUI의 YOLO TXT 후보 저장 구현이 있다"), "PASS")
         self.assertEqual(self.status("전용 Auto Label 배치 도구"), "NOT_DELIVERED")
-        self.assertEqual(self.status("후보 TXT → 교과 7 수정·승인 전체 흐름"), "MANUAL")
+        self.assertEqual(self.status("후보 TXT → 라벨링 단계 수정·승인 전체 흐름"), "MANUAL")
 
     def test_absent_gui_is_a_failure_even_when_batch_file_exists(self):
         self.write("scripts/12_auto_label.py", "# only a fixture")

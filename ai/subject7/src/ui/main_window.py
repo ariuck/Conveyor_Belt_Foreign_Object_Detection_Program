@@ -61,7 +61,7 @@ from src.ui.navigator import ImageNavigator
 class Day1Labeler:
     def __init__(self, root):
         self.root = root
-        root.title("교과 7 · 이미지 라벨링 (RAW / WORK 구조)")
+        root.title("라벨링 단계 · 이미지 라벨링 (RAW / WORK 구조)")
         theme.setup(root)                                       # 색·글꼴·버튼 모양 (src/ui/theme.py)
         root.geometry(f"1520x{min(960, root.winfo_screenheight() - 80)}")      # 화면이 작으면 높이를 줄인다
         root.minsize(1280, 820)                                                 # 이보다 작으면 버튼·패널이 잘린다
@@ -1332,7 +1332,7 @@ class Day1Labeler:
     def update_title(self):
         self.dirty_label.config(text="● 저장 안 됨 (Ctrl+S)" if self.dirty and self.pil_image is not None else "")
         name = self.image_path.name if self.image_path else ""
-        self.root.title(f"교과 7 · 이미지 라벨링 — {name}{' *' if self.dirty else ''}")
+        self.root.title(f"라벨링 단계 · 이미지 라벨링 — {name}{' *' if self.dirty else ''}")
 
     STATUS_HOLD_SECONDS = 5.0      # 저장 결과·경고 같은 메시지를 마우스 좌표 안내가 덮지 못하게 지켜 주는 시간
 

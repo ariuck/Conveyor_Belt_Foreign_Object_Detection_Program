@@ -7,7 +7,7 @@
 
 ## 1. 왜 다시 하나
 
-외부 강사님이 갈변 라벨과 분할에 문제가 있어 보인다고 하셨고, 세어 보니 맞았다.
+외부 검토에서 갈변 라벨과 분할에 문제가 있어 보인다는 의견이 나왔고, 세어 보니 맞았다.
 
 | v10 갈변 라벨 | Train | Val | Test |
 |---|---:|---:|---:|
@@ -22,7 +22,7 @@
 
 ## 2. 갈변 기준
 
-교과 7 [class_guide](../../../subject7/docs/project/standards/class_guide.md) · [bbox_guide](../../../subject7/docs/project/standards/bbox_guide.md) 를 그대로 따르고, 빈 곳만 정한다.
+라벨링 단계 [class_guide](../../../subject7/docs/project/standards/class_guide.md) · [bbox_guide](../../../subject7/docs/project/standards/bbox_guide.md) 를 그대로 따르고, 빈 곳만 정한다.
 
 | 상황 | 기준 |
 |---|---|

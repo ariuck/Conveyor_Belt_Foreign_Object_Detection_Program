@@ -1,14 +1,14 @@
 # `subject8/src/dataset_audit.py`
 
-> 교과 7 최종본의 YOLO 라벨을 점검하는 `DatasetAuditor`. 짝·열 개수·Class 범위·Class 4·좌표 범위·사진 밖 BBox·이름 중복·검수표 대조를 검사하고, 요약·이슈·Class×장면 CSV 를 만든다.
+> 라벨링 단계 최종본의 YOLO 라벨을 점검하는 `DatasetAuditor`. 짝·열 개수·Class 범위·Class 4·좌표 범위·사진 밖 BBox·이름 중복·검수표 대조를 검사하고, 요약·이슈·Class×장면 CSV 를 만든다.
 
 [← 코드 문서 목차](../README.md) · [코드 보기](../../src/dataset_audit.py)
 
 ## 역할
 
-- 교과 8 에서 학습 전에 넘겨받은 데이터가 학습 가능한 상태인지 확인한다 (가이드 15.1).
-- Class 분포와 장면(scene_type) 분포를 함께 집계한다 (가이드 15.2).
-- 교과 7 의 [`validator`](../../../subject7/docs/src/validation/validator.md) 와 비슷한 검사를 교과 8 쪽에서 독립적으로 다시 한다 (영문 Class 이름 사용).
+- 모델 학습 단계에서 학습 전에 넘겨받은 데이터가 학습 가능한 상태인지 확인한다.
+- Class 분포와 장면(scene_type) 분포를 함께 집계한다.
+- 라벨링 단계의 [`validator`](../../../subject7/docs/src/validation/validator.md) 와 비슷한 검사를 모델 학습 단계 쪽에서 독립적으로 다시 한다 (영문 Class 이름 사용).
 
 ## 주요 구성요소
 
@@ -36,7 +36,7 @@
 | `SIZE_OUT_OF_RANGE` | w, h 가 (0, 1] 밖 |
 | `BOX_OUT_OF_IMAGE` | 중심·크기는 정상인데 박스 가장자리가 사진 밖 (`x ± w/2`, `y ± h/2` 가 0~1 밖) |
 | `NOT_IN_MANIFEST` | 사진이 `검수표.csv` 에 없음 |
-| `EMPTY_NOT_NORMAL` | 빈 TXT 인데 검수표 `이미지 유형` 이 `정상 김치` 가 아님 (가이드 15.1 "Empty TXT 는 FINAL 기록과 대조") |
+| `EMPTY_NOT_NORMAL` | 빈 TXT 인데 검수표 `이미지 유형` 이 `정상 김치` 가 아님 |
 
 ### 출력 파일
 
@@ -54,7 +54,7 @@
 ## 주의사항
 
 - 라벨은 `utf-8-sig` 로 읽는다. Windows 메모장으로 저장해 BOM 이 붙은 TXT 도 정상으로 읽힌다.
-- `.png` 도 이미지로 센다 (교과 7 은 JPG 만).
+- `.png` 도 이미지로 센다 (라벨링 단계는 JPG 만).
 - 같은 BBox 가 두 번 들어간 중복 BBox 는 검사하지 않는다.
 - Class 범위가 `0~6` 으로 코드에 고정되어 있다.
 - 검수표가 없거나 `이미지 파일명`·`이미지 유형` 칸이 없으면 `NOT_IN_MANIFEST`·`EMPTY_NOT_NORMAL` 대조와 Class×장면 표를 건너뛴다 (장면은 `unknown`).

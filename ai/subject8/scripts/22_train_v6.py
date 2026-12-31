@@ -483,7 +483,7 @@ def precheck():
 
 
 def normal_files(spec):
-    """정상 사진 (Train 에서만 만든다). 교과 7 라벨에 있던 작은 갈변을 지운 사진은 뺀다."""
+    """정상 사진 (Train 에서만 만든다). 라벨링 단계 라벨에 있던 작은 갈변을 지운 사진은 뺀다."""
     if not spec.get("normal"):
         return []
     return [str(p.resolve()) for p in build_normal(YOLO_DIR / "images" / "train", YOLO_DIR / "labels" / "train", v5.S7_FINAL_LABELS,

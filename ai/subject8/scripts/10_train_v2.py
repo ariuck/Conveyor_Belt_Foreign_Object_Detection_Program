@@ -1,4 +1,4 @@
-"""개선 실험 (지난 Version v1~v4 재현용) — 06 Baseline 조건에서 변수 하나씩 바꾼다 (가이드 20장 한 변수 실험).
+"""개선 실험 (지난 Version v1~v4 재현용) — 06 Baseline 조건에서 변수 하나씩 바꾼다.
 공식 Version(kimchi_v5)의 실험은 11_train_v5.py. 실험별 바꾸는 값(EXPERIMENTS)은 11 도 여기서 가져간다.
 
     python scripts/10_train_v2.py                                  # kimchi_v4 exp001: imgsz 640 → 1280

@@ -34,7 +34,7 @@ python scripts/05_smoke_train.py --overwrite  # runs/smoke_v1 을 지우고 다�
 ## 의존성
 
 - **사용하는 것**: [`src/smoke_dataset`](../src/smoke_dataset.md), [`src/train_detector`](../src/train_detector.md), `ultralytics.YOLO`
-- **사용하는 곳**: 직접 실행 (교과 8 3일차)
+- **사용하는 곳**: 직접 실행 (모델 학습 단계 3일차)
 
 ## 주의사항
 

@@ -31,10 +31,10 @@ def overlaps(a, b, margin=0):
 
 
 def removed_speck_stems(label_dir, old_label_dir):
-    """예전(교과 7) 라벨에는 작은 갈변이 있는데 지금 라벨에는 없는 사진"""
+    """예전(라벨링 단계) 라벨에는 작은 갈변이 있는데 지금 라벨에는 없는 사진"""
     old = {p.stem: p for p in Path(old_label_dir).rglob("*.txt") if p.name != "classes.txt"}
     if not old:
-        raise FileNotFoundError(f"교과 7 최종 라벨이 없습니다: {old_label_dir}")
+        raise FileNotFoundError(f"라벨링 단계 최종 라벨이 없습니다: {old_label_dir}")
     out = set()
     for p in Path(label_dir).glob("*.txt"):
         cur = read_boxes(p, "5")

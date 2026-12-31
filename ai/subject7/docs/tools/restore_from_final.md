@@ -30,10 +30,10 @@ python tools/restore_from_final.py --apply    # 실제로 만든다
 ## 의존성
 
 - **사용하는 것**: [`src/settings`](../src/settings.md), [`tools/build_final`](build_final.md) (`check`, `MANIFEST_NAME`)
-- **사용하는 곳**: 직접 실행 (다른 PC 처음 설정), 교과 8 README "다른 PC 에서 시작하기"
+- **사용하는 곳**: 직접 실행 (다른 PC 처음 설정), 모델 학습 단계 README "다른 PC 에서 시작하기"
 
 ## 주의사항
 
 - RAW 는 읽기만 한다. 이미 있는 파일은 내용이 같으면 건너뛰고, **다르면 덮어쓰지 않고** 목록만 보여 준다 (누군가 작업 중인 라벨·검수표 보호).
 - 사진은 하드 링크라 용량을 더 쓰지 않는다. RAW 와 다른 디스크면 복사한다.
-- `data/work/_RAW밖/` (RAW 밖 폴더를 열어 저장한 라벨) 은 되살리지 않는다. 교과 8 의 라벨 수정본은 `subject8/data/label_fixes/` 에 따로 있다.
+- `data/work/_RAW밖/` (RAW 밖 폴더를 열어 저장한 라벨) 은 되살리지 않는다. 모델 학습 단계의 라벨 수정본은 `subject8/data/label_fixes/` 에 따로 있다.

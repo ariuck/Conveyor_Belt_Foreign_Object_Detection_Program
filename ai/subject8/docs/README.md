@@ -1,6 +1,6 @@
-# 교과 8 · 문서 목차
+# 모델 학습 단계 · 문서 목차
 
-[교과 8 README](../README.md) · [프로젝트 문서](project/README.md) · [보고서](../reports/README.md) · [공통 작성 규칙](../../CONTRIBUTING.md)
+[모델 학습 단계 README](../README.md) · [프로젝트 문서](project/README.md) · [보고서](../reports/README.md) · [공통 작성 규칙](../../CONTRIBUTING.md)
 
 | 찾는 내용 | 위치 |
 |---|---|
@@ -23,9 +23,9 @@ Python 문서 대응 검사: `subject8/`에서 `python ../subject7/tools/check_d
 
 | 코드 | 한 줄 설명 |
 |---|---|
-| [`scripts/00_setup.py`](scripts/00_setup.md) | **올인원 준비 (교과 7·8 전용)** — 어느 PC 든 명령 하나로 교과별 .venv(교과 8·7) → 교과 7 복원 → 점검 → v4·v5 학습 폴더 (된 단계는 건너뜀) |
+| [`scripts/00_setup.py`](scripts/00_setup.md) | **올인원 준비 (라벨링·모델 학습 단계 전용)** — 어느 PC 든 명령 하나로 단계별 .venv(모델 학습·라벨링 단계) → 라벨링 단계 복원 → 점검 → v4·v5 학습 폴더 (된 단계는 건너뜀) |
 | [`scripts/01_check_environment.py`](scripts/01_check_environment.md) | PyTorch·CUDA·YOLO11n 환경 점검 |
-| [`scripts/02_audit_subject7_final.py`](scripts/02_audit_subject7_final.md) | 교과 7 최종본 900장 점검 + Data Leakage 확인 |
+| [`scripts/02_audit_subject7_final.py`](scripts/02_audit_subject7_final.md) | 라벨링 단계 최종본 900장 점검 + Data Leakage 확인 |
 | [`scripts/03_build_split.py`](scripts/03_build_split.md) | 방안 B 분할 + Manifest·`dataset.yaml` |
 | [`scripts/04_import_label_fixes.py`](scripts/04_import_label_fixes.md) | 라벨링 프로그램 수정본 → `kimchi_v3` 라벨 수정본 + 변경 기록 |
 | [`scripts/05_smoke_train.py`](scripts/05_smoke_train.md) | Smoke Test (Train 40 / Val 8, 3 epoch → Prediction) |
@@ -38,8 +38,8 @@ Python 문서 대응 검사: `subject8/`에서 `python ../subject7/tools/check_d
 | [`scripts/16_evaluate_final_test.py`](scripts/16_evaluate_final_test.md) | Final Model Frozen Test 평가 (한 번만, Final 확정·선택 기록 후) |
 | [`app/server.py`](app/server.md) | **시연 프로그램** (FastAPI + 브라우저 화면) — 예측·정답 비교·확신도 기준·Val 일괄 채점·후보 TXT; 라이브 시연은 부록 A13 |
 | [`app/report.py`](app/report.md) | 시연 **보고서** HTML (요약 · 기준별 그래프 · Class 별 · 본 사진 · 틀린 박스) — 미리보기 · 저장 · 인쇄(PDF) |
-| [`presentation/serve_deck.py`](presentation/serve_deck.md) | **발표 서버** (8765) — 교과 7·8 통합 발표자료를 LAN 에 열고 `/demo/` 를 시연 프로그램(8010)으로 전달 |
-| [`scripts/17_evaluate_bridge.py`](scripts/17_evaluate_bridge.md) | 보존 Bridge 156장 평가용 기존 도구 (`--subject14` 보호 플래그 · 교과 8에서는 미사용 · 후속 모델·방향 미정) |
+| [`presentation/serve_deck.py`](presentation/serve_deck.md) | **발표 서버** (8765) — 라벨링·모델 학습 단계 통합 발표자료를 LAN 에 열고 `/demo/` 를 시연 프로그램(8010)으로 전달 |
+| [`scripts/17_evaluate_bridge.py`](scripts/17_evaluate_bridge.md) | 보존 Bridge 156장 평가용 기존 도구 (`--subject14` 보호 플래그 · 모델 학습 단계에서는 미사용 · 후속 모델·방향 미정) |
 | [`scripts/29_fuse_models_v6.py`](scripts/29_fuse_models_v6.md) | 학습 없이 모델 합치기 (가중치 평균 · WBF 앙상블 · 네 방향 뒤집기) → `kimchi_v6` Validation 채점 |
 | [`scripts/30_predict_best_v6.py`](scripts/30_predict_best_v6.md) | 최종 모델(`configs/best_model_v11_2.yaml`)로 사진 검사 · Val 채점 · Test 최종 채점 · Class 별 판정 기준 확인 |
 | [`scripts/31_find_missing_labels_v6.py`](scripts/31_find_missing_labels_v6.md) | 라벨이 빠졌을 수 있는 이물 후보 찾기 → 확인한 것만 Train 라벨에 추가 |

@@ -29,7 +29,7 @@ data/final/
 | `flat` | `images/`, `labels/` 한 폴더 |
 | `nested` | `<데이터셋>/images/<split>/` — 원래 폴더 그대로 |
 
-어느 구조든 train/validation 을 **새로 나누거나 섞지 않는다** (교과 8 에서 결정).
+어느 구조든 train/validation 을 **새로 나누거나 섞지 않는다** (모델 학습 단계에서 결정).
 
 ### 만들기 전 조건 (`check`)
 

@@ -1,6 +1,6 @@
 # `subject8/presentation/serve_deck.py`
 
-> **발표 서버** — 교과 7·8 통합 발표자료(`index.html` · `발표대본.html` · `assets/` · `private/` 사진·영상)를 이 PC 의 LAN 에 8765 포트로 연다. `/demo/` 요청은 이 PC 의 시연 프로그램(`app/server.py`, 8010)으로 전달한다. 표준 라이브러리만 쓴다.
+> **발표 서버** — 라벨링·모델 학습 단계 통합 발표자료(`index.html` · `발표대본.html` · `assets/` · `private/` 사진·영상)를 이 PC 의 LAN 에 8765 포트로 연다. `/demo/` 요청은 이 PC 의 시연 프로그램(`app/server.py`, 8010)으로 전달한다. 표준 라이브러리만 쓴다.
 
 [← 코드 문서 목차](../README.md) · [코드 보기](../../presentation/serve_deck.py) · [발표자료 안내](../../presentation/README.md)
 

@@ -32,7 +32,7 @@ python scripts/09_collect_failures.py --model exp002_v5_imgsz1920    # 다른 �
 ## 의존성
 
 - **사용하는 것**: [`src/registry`](../src/registry.md), [`src/failure_analyzer`](../src/failure_analyzer.md), [`src/split_builder`](../src/split_builder.md) (그 Version 의 `yolo_dir`·`manifest_dir`), [`src/train_detector`](../src/train_detector.md) (`rel`)
-- **사용하는 곳**: 직접 실행 (교과 8 6일차, 개선 모델 비교)
+- **사용하는 곳**: 직접 실행 (모델 학습 단계 6일차, 개선 모델 비교)
 
 ## 주의사항
 

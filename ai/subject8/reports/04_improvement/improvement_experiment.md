@@ -1,6 +1,6 @@
 # 개선 실험 설계 · 기록 (`kimchi_v5`)
 
-> 산출물 4 · 가이드 20.3. 입력: Dataset `kimchi_v5` + [`failure_hypothesis.md`](../03_failure_analysis/failure_hypothesis.md) (v5 기준) · 지난 Version 분석은 `history/kimchi_v4/improvement_experiment.md`
+> 산출물 4. 입력: Dataset `kimchi_v5` + [`failure_hypothesis.md`](../03_failure_analysis/failure_hypothesis.md) (v5 기준) · 지난 Version 분석은 `history/kimchi_v4/improvement_experiment.md`
 > 숫자 근거: [`experiment_log.csv`](experiment_log.csv) · [`../runs_summary.csv`](../runs_summary.csv) · 실행별 `<실행>_training_condition.md` · Final 선택 [`../final_model_selection.md`](../final_model_selection.md) · 비교표 [`baseline_vs_improved.md`](baseline_vs_improved.md)
 
 > **작성 시점 메모 (2026-10-20)**: 이 문서는 실험이 끝난 **뒤에** 정리했다. 각 실험의 변경 변수와 이유는 실행 당시 `experiment_log.csv` 에 적은 것을 그대로 옮겼고, 결과를 보고 이유를 고쳐 쓰지 않았다. 5라운드는 exp063 하나만 학습했고 결과를 6장에 적었다 (10-20 오후 갱신).
@@ -25,13 +25,13 @@ Final = Val 근거로 선택 → Frozen Test 한 번
 | 기준 조건 | Baseline = YOLO11n · imgsz 640 · batch 16 · seed 42 · epoch 50 · AdamW · lr0 0.001 · Ultralytics 기본 증강. 실험마다 바꾼 것만 다르다 |
 | 채택 기준 | 비교 대상보다 mAP50-95 **+0.02 이상** (실험 사이 우연한 흔들림을 넘는 차이만 개선으로 본다) |
 | 기록 | 좋아지든 나빠지든 지우지 않았다. 기각·재현성 확인·중단도 남겼다 |
-| 사용하지 않은 데이터 | Frozen Test · Bridge Holdout (교과 14 용). **예외 1건**: 2026-10-16 Final 확정 전에 Test 점수를 한 번 본 적이 있다 (결과·스크립트는 지움, [`baseline_vs_improved.md`](baseline_vs_improved.md) 3장). 그 점수로 모델·조건을 고르지 않았고, 정식 Frozen Test 는 Final 확정 뒤 한 번 했다 |
+| 사용하지 않은 데이터 | Frozen Test · Bridge Holdout (서비스 단계 용). **예외 1건**: 2026-10-16 Final 확정 전에 Test 점수를 한 번 본 적이 있다 (결과·스크립트는 지움, [`baseline_vs_improved.md`](baseline_vs_improved.md) 3장). 그 점수로 모델·조건을 고르지 않았고, 정식 Frozen Test 는 Final 확정 뒤 한 번 했다 |
 
 ## 2. 1라운드 — 한 변수씩 (Baseline 에서 출발)
 
 | 실험 | 변경 변수 | 이유 (실행 당시 기록) | mAP50-95 | 판정 |
 |---|---|---|---:|---|
-| `baseline_v5` | — | v4 Val 누수 해소로 Dataset 이 바뀌어 같은 Version 에서 Baseline 재학습 (가이드 11.5·20.5) | 0.470 | 공식 Baseline |
+| `baseline_v5` | — | v4 Val 누수 해소로 Dataset 이 바뀌어 같은 Version 에서 Baseline 재학습 | 0.470 | 공식 Baseline |
 | `exp001_v5_imgsz1280` | imgsz 640 → **1280** | 작은 이물 FN 대응 (H1) | 0.646 | 채택 +0.177 |
 | `exp002_v5_imgsz1920` | imgsz 1280 → **1920** (batch 6 동반) | 1280 에서도 남은 작은 이물 FN | 0.704 | 채택 +0.058 |
 | `exp003_v5_imgsz1920_epoch100` | epochs 50 → **100** | exp002 학습량 부족 여부 | 0.701 | 기각 -0.003 · 학습 2배 |

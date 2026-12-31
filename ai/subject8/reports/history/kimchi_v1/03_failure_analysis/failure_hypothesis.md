@@ -1,6 +1,6 @@
 # Baseline 실패 원인 가설 (`baseline_v1` × Validation 84장)
 
-> **이후 진행 (2026-10-14)**: 이 분석(H1·H2)으로 Dataset 을 `kimchi_v2`(분할) → `v3`(Class 5 라벨 개정) → `v4`(G09 분할) 로 고쳤고, 가이드 11.5·20.5 에 따라 **같은 Version 에서 Baseline 을 다시 학습**했다 — 공식 Baseline `baseline_v4` (kimchi_v4 · YOLO11n · 640), 개선 실험 exp001 = H4 대응 `imgsz` 640 → 1280. 이 문서의 `baseline_v1` 결과는 이력이며, 파일 이름은 `models/history/kimchi_v1/baseline_v1.pt`, `reports/history/kimchi_v1/baseline_v1_*` 로 바뀌었다. 5장 "바꾸지 않을 것: 모델 크기·Epoch" 는 exp001 에서도 그대로 지켰다.
+> **이후 진행 (2026-10-14)**: 이 분석(H1·H2)으로 Dataset 을 `kimchi_v2`(분할) → `v3`(Class 5 라벨 개정) → `v4`(G09 분할) 로 고쳤고, 비교 기준을 맞추려고 **같은 Version 에서 Baseline 을 다시 학습**했다 — 공식 Baseline `baseline_v4` (kimchi_v4 · YOLO11n · 640), 개선 실험 exp001 = H4 대응 `imgsz` 640 → 1280. 이 문서의 `baseline_v1` 결과는 이력이며, 파일 이름은 `models/history/kimchi_v1/baseline_v1.pt`, `reports/history/kimchi_v1/baseline_v1_*` 로 바뀌었다. 5장 "바꾸지 않을 것: 모델 크기·Epoch" 는 exp001 에서도 그대로 지켰다.
 
 > 산출물 3 · 6일차. 숫자 근거: `reports/03_failure_analysis/failure_analysis.csv`, `failure_summary.csv`, `failure_recall_by_size.csv`, `failure_box_size_shift.csv` (재현: `python scripts/09_collect_failures.py`)
 > 그림 근거: `demo/failure_analysis/*.jpg` (회사 사진이라 Git 제외 — 로컬에서 확인)
@@ -34,7 +34,7 @@
 |---|---|
 | Val 구성 | Val 84장 중 75장이 한 촬영 묶음 **G12** (나뭇잎 198개·갈변 65개 전부 G12) |
 | 나뭇잎 | Train 나뭇잎은 **G16 의 빨간 꽃잎**(175/295개)·구겨진 종이가 대부분. Val 은 **짙은 갈색 마른 잎**(줄기 달림). 박스 크기 중앙값 Train 131px → Val 281px (×2.15) |
-| 갈변 | Train 갈변은 **G09 의 넓게 썩은 잎**(221/254개, 181px). Val 은 **작고 흐린 반점**(57px, ×0.32). 두 경우 모두 교과 7 기준("변색된 부분 전체")대로 그려졌으므로 라벨 오류가 아니라 **갈변 모습 자체가 다름** |
+| 갈변 | Train 갈변은 **G09 의 넓게 썩은 잎**(221/254개, 181px). Val 은 **작고 흐린 반점**(57px, ×0.32). 두 경우 모두 라벨링 단계 기준("변색된 부분 전체")대로 그려졌으므로 라벨 오류가 아니라 **갈변 모습 자체가 다름** |
 | 학습 곡선 | Train cls_loss 는 끝까지 내려가는데(0.52) Val cls_loss 는 10~17 epoch 부터 2 전후에서 멈춤 → 학습 부족이 아니라 **처음 보는 모습을 분류하지 못함** |
 | 그림 | `class0_leaf_paper_train_vs_val.jpg`, `class5_disease_browning_train_vs_val.jpg`, `class_error.jpg` |
 
@@ -57,7 +57,7 @@ G00 은 **앞 25장은 파만, 뒤 25장은 파+고추**를 찍은 묶음이었�
 
 - **원인**: G00 예외를 정할 때 "사진마다 배치가 다르다"만 확인하고 **묶음 안에서 대상이 시간에 따라 바뀌는지**는 확인하지 않았다.
 - 결과: Val 고추 24개 → 대부분 플라스틱으로 예측 (빨간 플라스틱·스펀지와 혼동). Test·Bridge 도 같은 문제가 생긴다.
-- **대응**: G00 을 파 구간(1~25)과 파+고추 구간(26~50)으로 나눠 **각 구간 안에서** 같은 비율로 블록 분할 → `kimchi_v2`. Train 이 바뀌므로 Baseline 을 다시 학습해야 한다 (가이드 11.5, "Train Label 수정 → Baseline 다시 학습").
+- **대응**: G00 을 파 구간(1~25)과 파+고추 구간(26~50)으로 나눠 **각 구간 안에서** 같은 비율로 블록 분할 → `kimchi_v2`. Train 이 바뀌므로 Baseline 을 다시 학습해야 한다.
 
 ### H3. 같은 물체에 두 Class 로 예측한다 — INFERENCE (추론 설정)
 
@@ -81,15 +81,15 @@ G00 은 **앞 25장은 파만, 뒤 25장은 파+고추**를 찍은 묶음이었�
 
 - FP_BACKGROUND 23개는 전부 김치 자체: **짙은 녹색 잎끝 → 나뭇가지**, **반투명 배추 조각 → 플라스틱**.
 - 정상 김치(이물 없음) 사진이 데이터에 0장이라, 모델이 "이물이 아닌 김치"를 따로 배울 기회가 적다.
-- **대응**: 교과 8 데이터 안에서는 해결 수단이 없다 → 한계로 기록, 교과 14 실제 촬영 데이터에서 정상 사진 확보.
+- **대응**: 모델 학습 단계 데이터 안에서는 해결 수단이 없다 → 한계로 기록, 서비스 단계 실제 촬영 데이터에서 정상 사진 확보.
 
 ## 4. 라벨(GT) 문제 점검
 
 | 확인 | 결과 |
 |---|---|
 | 근처에 정답이 없는 오검출 23개 (`fp_background.jpg`) | 전부 정상 김치 부분 — **빠진 라벨 없음** |
-| 갈변 박스가 Train(큼)·Val(작음)에서 다른 이유 | 교과 7 BBox 기준 "변색된 부분 전체"대로 그려짐 — 기준 위반 아님 |
-| 확인 필요 | Val 갈변 중 일부는 매우 흐린 반점이다 (`class5_..._train_vs_val.jpg` 아래쪽). 교과 7 `class_guide.md` 의 Class 5 체크리스트(필수 2개 + 선택 1개)를 만족하는지 **사람이 표본 10개 재확인** 권장. 기준 미달이면 라벨 수정 → Dataset Version 변경 |
+| 갈변 박스가 Train(큼)·Val(작음)에서 다른 이유 | 라벨링 단계 BBox 기준 "변색된 부분 전체"대로 그려짐 — 기준 위반 아님 |
+| 확인 필요 | Val 갈변 중 일부는 매우 흐린 반점이다 (`class5_..._train_vs_val.jpg` 아래쪽). 라벨링 단계 `class_guide.md` 의 Class 5 체크리스트(필수 2개 + 선택 1개)를 만족하는지 **사람이 표본 10개 재확인** 권장. 기준 미달이면 라벨 수정 → Dataset Version 변경 |
 
 ## 5. 다음 단계 제안
 

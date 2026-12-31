@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1580" height="800" viewBox="0 0 1580 800" font-family="'Malgun Gothic','Noto Sans KR',Arial,sans-serif">
-  <title>교과 7 · 1일차 라벨링 프로그램 화면 설계</title>
+  <title>라벨링 단계 · 1일차 라벨링 프로그램 화면 설계</title>
   <rect id="Page-BG" width="1580" height="800" fill="#e9edf2"/>
-  <text id="Title" x="20" y="28" font-size="18" font-weight="700" fill="#1f2d3d">교과 7 · 1일차 — 라벨링 프로그램 화면 설계 (이미지 1장 End-to-End)</text>
+  <text id="Title" x="20" y="28" font-size="18" font-weight="700" fill="#1f2d3d">라벨링 단계 · 1일차 — 라벨링 프로그램 화면 설계 (이미지 1장 End-to-End)</text>
 
   <!-- ============ Frame: 프로그램 창 ============ -->
   <g id="Frame-Window" transform="translate(20,44)">
