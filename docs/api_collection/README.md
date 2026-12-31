@@ -1,6 +1,6 @@
 # API 클라이언트 컬렉션 (Insomnia · Postman 공용)
 
-김치워리어 Django REST API v1 의 **업무 API 28개**와 **Edge AI 추론 서버(Jetson 배포 대상) API 2개**를 Insomnia · Postman 에서 바로 실행하도록 묶은 컬렉션이다. 장비 프로그램이 쓰는 `C-01~04` · `I-08` 은 들어 있지 않다 ([04](../04_API명세서.md) 2-1).
+김치워리어 Django REST API v1 의 **업무 API 36개 중 28개**와 **AI 추론 서버(EC2 · Jetson 이 같음) API 2개**를 Insomnia · Postman 에서 바로 실행하도록 묶은 컬렉션이다. 장비 프로그램이 쓰는 `C-01~04` · `I-08` 과 사용자 관리 `U-01~03` 은 들어 있지 않다 ([04](../04_API명세서.md) 1장).
 로그인 한 번이면 토큰 · 라인 · `job_id` · `event_id` 가 다음 요청에 자동으로 이어진다.
 
 | 파일 | 내용 |
@@ -23,7 +23,7 @@ flowchart LR
     C -->|"Authorization: Bearer access"| D
     D -->|"I-01 접수 202"| R[("Redis 큐")]
     R --> W["Celery Worker"]
-    W -->|"POST /predict (사진)"| F["FastAPI AI :8001<br/>YOLO exp050<br/>(PC Docker → Jetson 배포 예정)"]
+    W -->|"POST /predict (사진)"| F["FastAPI AI :8001<br/>YOLO<br/>(PC · EC2 · Jetson)"]
     F -->|"detections · details JSON"| W
     C -.->|"E 폴더: F-02 /health · F-01 /predict 직접"| F
     W -->|"Job · Event · Detection 저장"| P[("PostgreSQL")]
@@ -32,6 +32,7 @@ flowchart LR
 
 - 브라우저 화면(`SCR-01~08`)이 쓰는 API 를 **화면 없이 직접** 호출해 응답 · 상태 코드 · 권한을 확인한다.
 - 화면은 FastAPI 를 직접 부르지 않지만, **Edge 장비(Jetson) 점검**용으로 `E` 폴더에서 AI 서버를 직접 호출한다 (7장).
+- 서버 버전(EC2)에서는 `base_url` 을 EC2 주소로 바꾸면 업무 API 를 쓸 수 있다. AI 서버는 밖에서 접속되지 않으므로 `E` 폴더는 개발 PC 와 공장 버전에서만 쓴다.
 
 ## 2. 사용법 (3단계)
 
@@ -169,17 +170,18 @@ sequenceDiagram
     D->>J: POST /predict (사진 multipart, X-Job-ID)
     J-->>D: 200 JSON {model_key, model_version, detections[class_id · confidence · bbox], details[밝기 · 흐림]}
     Note over D: 응답 검증 (Class 0~6 · 0~1 좌표) → OK / NG / UNKNOWN 판정 → DB 저장
-    P->>D: GET /jobs/latest/ 1초마다 (I-08) → 웹 신호등 표시 (⏳ 실물 연동 예정)
+    P->>D: GET /jobs/latest/ 1초마다 (I-08) → 웹 신호등 표시
 ```
 
-| 확인 항목 | 방법 | 결과 (2026-12-15) |
+| 확인 항목 | 방법 | 결과 (날짜가 없으면 2026-12-15) |
 | --- | --- | --- |
 | AI 서버가 사진을 받아 JSON 을 돌려주는지 | `E` 폴더 `F-01 /predict` 에 배추 사진 | ✅ `200`, `detections` 7개 · `details` 포함 (PC Docker, CPU 1.75s) — 화면 `02` |
 | 모델 · 설정이 학습 확정값인지 | `E` 폴더 `F-02 /health` | ✅ `model_ready=true` · `exp050` · `imgsz=2240` · `conf=0.25` — 화면 `01` |
 | Django 가 그 JSON 을 받아 판정 · 저장하는지 | `00 시연 흐름` 3~5번 (I-01 → I-05 → I-02) | ✅ `202` → `SUCCESS` → 저장된 검출 7개가 `F-01` 결과와 같음 — 화면 `05` ~ `07` |
 | 인증 없는 호출 차단 (`IsAuthenticated`) | `S 보안 확인` | ✅ `401` |
-| **실물 Jetson** 에서 같은 결과 | `ai_url` 을 Jetson IP 로 바꾸고 `E` 폴더 → Django 는 `AI_SERVER_URL=http://<jetson-ip>:8001` | ⏳ 장비 연결 후 |
-| Raspberry Pi 웹 신호등 · 컨베이어 | — | ⏳ 실물 연동 예정 (`docs/11` 3 · 4장) |
+| **실물 Jetson** 에서 같은 결과 | `ai_url` 을 Jetson IP 로 바꾸고 `E` 폴더 → Django 는 `AI_SERVER_URL=http://<jetson-ip>:8001` | ✅ 같은 사진에서 검출 7개와 종류가 같음 (2026-12-30, [06](../06_실행검증및연결도.md) 1-2) |
+| Raspberry Pi 웹 신호등 | 검사 1건 뒤 신호등에서 같은 작업 ID 확인 | ✅ 실물 확인 (2026-12-30, [06](../06_실행검증및연결도.md) 6-1) |
+| 컨베이어 | — | ⏳ 예정 ([11](../11_EdgeAI및장비연동보고서.md) 4장) |
 
 - Jetson 으로 옮길 때 바꾸는 것은 주소 하나다 — Insomnia 는 `ai_url`, Django · Worker 는 `AI_SERVER_URL`. 요청 · 응답 JSON 형식은 같다.
 - AI 서버(`:8001`)에는 인증이 없다. 외부에 열지 말고 내부망(Django · Worker 만 접근)으로 둔다.
