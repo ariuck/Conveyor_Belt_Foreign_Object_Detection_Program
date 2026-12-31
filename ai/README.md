@@ -10,16 +10,16 @@ Group 3
 
 **라벨링 단계에서 정답 라벨을 검수하고, 모델 학습 단계에서 그 정답으로 객체검출 모델을 학습·평가**한 팀 프로젝트입니다. 가상으로 생성한 조각김치 이미지 900장을 사용했습니다.
 
-**라벨링·모델 학습 단계 종료 (2026-10-21) · 발표 완료 (2026-10-22)** — [종료 현황](PROJECT_STATUS.md) · [발표자료](subject8/presentation/README.md)
+**라벨링·모델 학습 단계 종료 (2026-10-21) · 발표 완료 (2026-10-22)** — [종료 현황](PROJECT_STATUS.md) · [발표자료](detection/presentation/README.md)
 
 ## 저장소 구성
 
 | 폴더 | 단계 | 내용 | 상태 |
 |---|---|---|---|
-| [`subject7/`](subject7/README.md) | 라벨링 단계 | 라벨링 도구 · 900장 전수 교차검수 · 최종 라벨 | 종료 |
-| [`subject8/`](subject8/README.md) | 모델 학습 단계 | 객체검출 학습·평가 · 웹 시연 · 라벨링·모델 학습 단계 통합 [발표자료](subject8/presentation/README.md) | 종료 · 발표 완료 |
+| [`labeling/`](labeling/README.md) | 라벨링 단계 | 라벨링 도구 · 900장 전수 교차검수 · 최종 라벨 | 종료 |
+| [`detection/`](detection/README.md) | 모델 학습 단계 | 객체검출 학습·평가 · 웹 시연 · 라벨링·모델 학습 단계 통합 [발표자료](detection/presentation/README.md) | 종료 · 발표 완료 |
 
-라벨링·모델 학습 단계는 하나로 이어진 프로젝트입니다. 모델 학습 단계가 라벨링 단계의 최종 라벨을 직접 읽고, `subject8/scripts/00_setup.py` 한 번으로 두 단계의 가상환경(`subject7/.venv` · `subject8/.venv`)과 데이터를 준비합니다. 이후 단계는 `subjectN/` 폴더로 추가하며 라벨링·모델 학습 단계와 독립적으로 자기 의존성·가상환경을 둡니다 — [단계별 가상환경과 의존성](CONTRIBUTING.md#단계별-가상환경과-의존성)
+라벨링·모델 학습 단계는 하나로 이어진 프로젝트입니다. 모델 학습 단계가 라벨링 단계의 최종 라벨을 직접 읽고, `detection/scripts/00_setup.py` 한 번으로 두 단계의 가상환경(`labeling/.venv` · `detection/.venv`)과 데이터를 준비합니다. 이후 단계는 `단계별 ` 폴더로 추가하며 라벨링·모델 학습 단계와 독립적으로 자기 의존성·가상환경을 둡니다 — [단계별 가상환경과 의존성](CONTRIBUTING.md#단계별-가상환경과-의존성)
 
 ## 핵심 결과
 
@@ -29,11 +29,11 @@ Group 3
 
 > **900장 전수 교차검수 · 235장 라벨 변경**
 
-![라벨링 단계 — 사람이 이물의 위치·종류를 확인하고 수정하는 라벨링 도구](subject7/docs/project/images/ui_main.png)
+![라벨링 단계 — 사람이 이물의 위치·종류를 확인하고 수정하는 라벨링 도구](labeling/docs/project/images/ui_main.png)
 
 *라벨링 단계의 라벨 편집·검수 기록 화면입니다. 공개용으로 직접 만든 가상 샘플을 사용했습니다.*
 
-[도구 설치·사용법](subject7/README.md) · [검수 결과](subject7/reports/qa_summary.md)
+[도구 설치·사용법](labeling/README.md) · [검수 결과](labeling/reports/qa_summary.md)
 
 ### 모델 학습 단계 · 정답으로 검출 모델 만들기
 
@@ -41,11 +41,11 @@ Group 3
 
 > **Validation 0.470 → 0.749 · 최종 Test 0.639**
 
-![모델 학습 단계 — 같은 검증 데이터에서의 모델 개선과 별도 Test의 최종 성능](subject8/reports/figures/comparison/portfolio_summary.svg)
+![모델 학습 단계 — 같은 검증 데이터에서의 모델 개선과 별도 Test의 최종 성능](detection/reports/figures/comparison/portfolio_summary.svg)
 
 *객체검출 성능지표 mAP50–95 기준입니다. 왼쪽은 같은 검증 이미지 104장에서의 개선 비교, 오른쪽은 최종 모델을 별도 평가 이미지 82장에서 확인한 결과입니다.*
 
-[모델 예측·웹 시연](subject8/README.md) · [모델 선택 근거](subject8/reports/final_model_selection.md)
+[모델 예측·웹 시연](detection/README.md) · [모델 선택 근거](detection/reports/final_model_selection.md)
 
 종료 시점 모델의 알려진 한계는 갈변 검출과 정상 김치에서의 오검출 평가입니다.
 
@@ -59,21 +59,21 @@ Group 3
 - 갈변의 Test Recall은 0입니다. 정상 김치 사진이 없어 정상 제품의 오검출률은 검증하지 못했습니다. 새 생산현장에 배포한 시스템은 아닙니다.
 - v4 → v5 변경은 동일 사진의 중복이 아니라 **같은 촬영 묶음의 Train·Val 공유**를 줄인 것입니다. v4는 Val 132장 중 83장, v5는 Val 104장 중 6장(G00 예외)이 Train과 같은 묶음에 속합니다.
 
-[라벨 QA](subject7/reports/qa_summary.md) · [모델 선택 근거](subject8/reports/final_model_selection.md) · [최종 Test 결과](subject8/reports/05_final/final_metrics.csv) · [평가 이력](subject8/reports/04_improvement/baseline_vs_improved.md)
+[라벨 QA](labeling/reports/qa_summary.md) · [모델 선택 근거](detection/reports/final_model_selection.md) · [최종 Test 결과](detection/reports/05_final/final_metrics.csv) · [평가 이력](detection/reports/04_improvement/baseline_vs_improved.md)
 
 </details>
 
 ## 발표·문서
 
-[라벨링·모델 학습 단계 통합 발표자료](subject8/presentation/README.md) · [라벨링 단계 코드 문서](subject7/docs/README.md) · [모델 학습 단계 코드 문서](subject8/docs/README.md) · [실험·평가 보고서](subject8/reports/README.md)
+[라벨링·모델 학습 단계 통합 발표자료](detection/presentation/README.md) · [라벨링 단계 코드 문서](labeling/docs/README.md) · [모델 학습 단계 코드 문서](detection/docs/README.md) · [실험·평가 보고서](detection/reports/README.md)
 
 <details>
 <summary>폴더 구조·문서 규칙·공개 범위</summary>
 
 ```text
 group_3/
-├── subject7/            라벨링 단계 — 라벨링 도구·검수·QA        (.venv · requirements.txt)
-└── subject8/            모델 학습 단계 — 모델 학습·평가·웹 시연     (.venv · requirements.txt)
+├── labeling/            라벨링 단계 — 라벨링 도구·검수·QA        (.venv · requirements.txt)
+└── detection/            모델 학습 단계 — 모델 학습·평가·웹 시연     (.venv · requirements.txt)
     └── presentation/    라벨링·모델 학습 단계 통합 발표자료·대본·진행표 (2026-10-22 발표본)
 ```
 

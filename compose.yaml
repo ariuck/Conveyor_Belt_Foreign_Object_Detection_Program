@@ -58,7 +58,7 @@ services:
       AI_IMGSZ: ${AI_IMGSZ:-2240}
     volumes:
       # 최종 모델 가중치를 읽기 전용으로 마운트 (이미지 비대화 방지)
-      - ${AI_HOST_WEIGHT_PATH:-./ai/subject8/models/final/final_best.pt}:/app/models/best.pt:ro
+      - ${AI_HOST_WEIGHT_PATH:-./ai/detection/models/final/final_best.pt}:/app/models/best.pt:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
       interval: 10s

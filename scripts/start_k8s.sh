@@ -57,7 +57,7 @@ minikube -p "$PROFILE" addons enable metrics-server >/dev/null
 
 echo "== 2. 이미지 (없거나 새로 빌드한 것만 전달)"
 # 바뀐 것이 없으면 캐시로 바로 끝난다. provenance(빌드 기록)를 끄지 않으면 내용이 같아도 ID 가 매번 달라져 다시 전달하게 된다
-docker build -q --provenance=false -t kimchi-ai:k8s -f "$DIR/Dockerfile.ai" ai/subject8/models/final >/dev/null
+docker build -q --provenance=false -t kimchi-ai:k8s -f "$DIR/Dockerfile.ai" ai/detection/models/final >/dev/null
 import_image() {
   if [ -n "$GPU" ]; then docker exec -i "$PROFILE" docker load; else docker exec -i "$PROFILE" ctr -n k8s.io images import -; fi
 }

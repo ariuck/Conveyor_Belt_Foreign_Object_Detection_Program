@@ -5,7 +5,7 @@
     uvicorn main:app --host 127.0.0.1 --port 8001
 
 최고 성능 조합으로 실행 (GPU 필요, 사진 한 장 약 3초):
-    AI_ENSEMBLE_CONFIG=../ai/subject8/configs/best_model_v11_2.yaml uvicorn main:app --host 127.0.0.1 --port 8001
+    AI_ENSEMBLE_CONFIG=../ai/detection/configs/best_model_v11_2.yaml uvicorn main:app --host 127.0.0.1 --port 8001
 
 Jetson 에서는 deploy/jetson/Dockerfile.jetson 이 같은 파일을 ONNX 모델로 실행한다 (AI_WEIGHT_PATH 가 .onnx 로 끝나면 자동 선택).
 AI_ENGINE_PATH 에 GPU 용 모델 파일을 적으면 Jetson GPU 로 추론한다.
@@ -31,18 +31,18 @@ logger = logging.getLogger("ai-server")
 
 BASE_DIR = Path(__file__).resolve().parent
 DEFAULT_WEIGHT = BASE_DIR / "models" / "best.pt"
-FALLBACK_WEIGHT = BASE_DIR.parent / "ai" / "subject8" / "models" / "final" / "final_best.pt"
+FALLBACK_WEIGHT = BASE_DIR.parent / "ai" / "detection" / "models" / "final" / "final_best.pt"
 
 MODEL_KEY = os.environ.get("AI_MODEL_KEY", "yolo11s_cabbage")
 MODEL_VERSION = os.environ.get("AI_MODEL_VERSION", "exp050")
 CONF_THRESHOLD = float(os.environ.get("AI_CONF", "0.25"))
-# 최종 모델(exp050) 학습·평가 조건과 같은 입력 크기 (ai/subject8/reports/final_model_selection.md)
+# 최종 모델(exp050) 학습·평가 조건과 같은 입력 크기 (ai/detection/reports/final_model_selection.md)
 IMGSZ = int(os.environ.get("AI_IMGSZ", "2240"))
 # Jetson GPU 용 모델 파일 (TensorRT). ONNX 모델과 함께 쓴다. 비어 있으면 CPU 로 추론한다.
 ENGINE_PATH = os.environ.get("AI_ENGINE_PATH", "").strip()
 # 표시하지 않을 Class 번호 (쉼표로 구분). 단일 모델에만 쓴다. 비어 있으면 모두 표시한다.
 IGNORE_CLASSES = {int(c) for c in os.environ.get("AI_IGNORE_CLASSES", "").split(",") if c.strip()}
-# 모델 여러 개를 합친 검출기 설정 파일 (ai/subject8/configs/best_model_v11_2.yaml). 비어 있으면 위 단일 모델.
+# 모델 여러 개를 합친 검출기 설정 파일 (ai/detection/configs/best_model_v11_2.yaml). 비어 있으면 위 단일 모델.
 # 켜면 AI_WEIGHT_PATH · AI_MODEL_VERSION · AI_CONF · AI_IMGSZ 대신 설정 파일의 값을 쓴다 (다른 모델 이름으로 기록되지 않도록).
 ENSEMBLE_CONFIG = os.environ.get("AI_ENSEMBLE_CONFIG", "").strip()
 # 12-5 실험 C · 12-6 알림 검증용 인위적 지연(초). 평소 0 (미적용)
@@ -135,7 +135,7 @@ class ModelState:
 
             logger.info("조합 검출기 로딩 시작: %s", path)
             cfg = yaml.safe_load(path.read_text(encoding="utf-8"))
-            root = str(path.parents[1])   # ai/subject8 (src/ensemble.py 와 models/ 가 있는 폴더)
+            root = str(path.parents[1])   # ai/detection (src/ensemble.py 와 models/ 가 있는 폴더)
             if root not in sys.path:
                 sys.path.append(root)
             from src.ensemble import EnsembleDetector

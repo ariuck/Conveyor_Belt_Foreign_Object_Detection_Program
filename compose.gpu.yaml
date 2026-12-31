@@ -5,11 +5,11 @@
 services:
   ai-server:
     environment:
-      AI_ENSEMBLE_CONFIG: ${AI_ENSEMBLE_CONFIG-/app/subject8/configs/service_soup3.yaml}
+      AI_ENSEMBLE_CONFIG: ${AI_ENSEMBLE_CONFIG-/app/detection/configs/service_soup3.yaml}
     volumes:
-      - ./ai/subject8/src:/app/subject8/src:ro
-      - ./ai/subject8/configs:/app/subject8/configs:ro
-      - ./ai/subject8/models:/app/subject8/models:ro
+      - ./ai/detection/src:/app/detection/src:ro
+      - ./ai/detection/configs:/app/detection/configs:ro
+      - ./ai/detection/models:/app/detection/models:ro
     deploy:
       resources:
         reservations:

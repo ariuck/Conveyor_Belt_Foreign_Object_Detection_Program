@@ -1,6 +1,6 @@
 # ── 저장소 공통 규칙 ──
-# ai/subject7 전용 규칙(data/, manifests/, reports/ 등)은 ai/subject7/.gitignore,
-# ai/subject8 전용 규칙은 ai/subject8/.gitignore 에 있다.
+# ai/labeling 전용 규칙(data/, manifests/, reports/ 등)은 ai/labeling/.gitignore,
+# ai/detection 전용 규칙은 ai/detection/.gitignore 에 있다.
 
 # ── 실수로 저장소 맨 위에 데이터셋 폴더를 놓은 경우도 막는다 ──
 /이물검출_학습데이터*/
@@ -29,7 +29,7 @@ CLAUDE.local.md
 07_Dataset_Manifest/
 /07_Dataset_Manifest/
 
-# 모델 Weight 는 기본적으로 제외 (ai/subject8 은 models/ 에 보관한 것만 예외로 올린다)
+# 모델 Weight 는 기본적으로 제외 (ai/detection 은 models/ 에 보관한 것만 예외로 올린다)
 *.pt
 
 # Docker Compose 비밀 환경변수 (.env.example 만 Git 등록)

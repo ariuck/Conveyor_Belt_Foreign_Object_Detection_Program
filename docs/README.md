@@ -27,7 +27,7 @@
 | 18 | [설치와실행](18_설치와실행.md) | 개발 PC · Docker Compose · 모니터링 · Kubernetes · EC2 · Jetson 실행 방법, 폴더 구조 |
 
 - [api_collection/](api_collection/README.md) — Insomnia · Postman 공용 API 컬렉션 (업무 API 36개 중 28개 · 로그인 토큰 자동 연결 · AI 추론 증빙 캡처 · curl 기록)
-- [실험 이어받기](../ai/subject8/docs/project/experiment_next.md) — 새 모델 실험을 시작하기 전에 볼 기준 · 해 본 것 · 다시 돌리는 방법
+- [실험 이어받기](../ai/detection/docs/project/experiment_next.md) — 새 모델 실험을 시작하기 전에 볼 기준 · 해 본 것 · 다시 돌리는 방법
 - 용어는 [07 12장](07_공통개발규약.md#12-용어--표-작성-규칙) 표준 용어를 따른다.
 - 문서 변경 이력은 Git 커밋으로 관리한다.
 - **한 사실은 한 문서에만** 둔다. 같은 표를 여러 문서에 복사하지 않고 그 장으로 링크한다.

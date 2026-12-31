@@ -18,7 +18,7 @@ KEEP_BACKUPS=7
 BACKUPS="$HOME/kimchi-backups"
 CHECK_DB=kimchi_restore_check
 # 저장소에는 모델 파일이 약 5GB 있어 실행에 필요한 폴더만 받는다
-FOLDERS=(ai-server ai/subject8/models/final ci deploy drf monitoring)
+FOLDERS=(ai-server ai/detection/models/final ci deploy drf monitoring)
 
 fail() {
   echo "[service] 중단: $1" >&2
