@@ -147,6 +147,28 @@ CELERY_WORKER_PREFETCH_MULTIPLIER = 1         # 추론은 오래 걸리므로 Wo
 CELERY_TASK_ALWAYS_EAGER = TESTING            # 테스트: Redis · Worker 없이 apply_async 가 바로 실행됨
 CELERY_TASK_EAGER_PROPAGATES = TESTING
 
+# 자동 집계: Celery Beat 가 이 간격(초)마다 확인하고, 바뀐 검사 결과가 있을 때만 Data Mart 를 다시 만든다. 0 이면 끈다.
+MART_REFRESH_SECONDS = int(os.environ.get('MART_REFRESH_SECONDS', '30'))
+CELERY_BEAT_SCHEDULE = {
+    'refresh-marts': {
+        'task': 'kimchi.refresh_marts_auto',
+        'schedule': MART_REFRESH_SECONDS,
+        # Worker 가 바빠 제때 실행하지 못한 확인은 버린다. 쌓아 두면 나중에 같은 확인을 여러 번 한다
+        'options': {'expires': MART_REFRESH_SECONDS},
+    },
+} if MART_REFRESH_SECONDS > 0 else {}
+
+# 카메라 촬영 요청 보관 (kimchi/captures.py). Django 가 여러 개여도 같은 요청을 보도록 Redis 에 둔다.
+# 기본 캐시는 그대로 둔다. Redis 없이 도는 동기 모드 · 테스트에서는 메모리를 쓴다.
+CACHES = {
+    'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'},
+    'captures': (
+        {'BACKEND': 'django.core.cache.backends.redis.RedisCache', 'LOCATION': CELERY_BROKER_URL, 'KEY_PREFIX': 'captures'}
+        if INSPECTION_ASYNC and not TESTING
+        else {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache', 'LOCATION': 'captures'}
+    ),
+}
+
 # 파이프라인 로그: 콘솔(각 서버 터미널)에 한 줄씩 key=value 로 남긴다. 파일로 저장하지 않는다.
 LOG_LEVEL = os.environ.get('LOG_LEVEL', 'CRITICAL' if TESTING else 'INFO')   # 테스트는 실패 시나리오 로그를 숨김 (assertLogs 로 확인)
 LOGGING = {
@@ -199,6 +221,11 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'   # 운영에서 collectstatic 이 화면 파일을 모으는 곳 (deploy/ec2/compose.ec2.yaml)
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'kimchi.static_version.VersionedStaticFilesStorage'},   # 배포 뒤 예전 CSS 가 섞이지 않게
+}
 
 
 # Email
@@ -255,9 +282,10 @@ REST_FRAMEWORK = {
     ],
     'DEFAULT_PAGINATION_CLASS': 'kimchi.pagination.StandardPagination',
     'PAGE_SIZE': 20,
-    # 로그인(A-02) 시도 횟수 제한 — 같은 IP 에서 1분에 10번 (비밀번호 무작위 대입 방지). 테스트에서는 끈다
+    # 로그인(A-02) · 관리 화면 로그인 시도 횟수 제한 — 같은 IP 에서 각각 1분에 10번 (비밀번호 무작위 대입 방지). 테스트에서는 끈다
     'DEFAULT_THROTTLE_RATES': {
         'login': None if TESTING else os.environ.get('LOGIN_RATE', '10/min'),
+        'admin_login': None if TESTING else os.environ.get('LOGIN_RATE', '10/min'),
     },
 }
 

@@ -1,4 +1,4 @@
-"""이물 검출 정리 문서(docs/reference/이물검출성능정리)의 그래프. 저장한 채점표와 라벨만 읽는다 (모델 실행 없음).
+"""이물 검출 정리 문서(docs/15)의 그래프. 저장한 채점표와 라벨만 읽는다 (모델 실행 없음).
 
     .venv/bin/python scripts/72_plot_foreign_objects_v10.py   → docs/images/foreign_object_summary.png
 """
@@ -27,7 +27,8 @@ def main():
     obj = {r["모델"]: r for r in read("foreign_object_comparison_v10.csv") if r["구간"] == "test"}
     brown = {r["모델"]: r for r in read("test_by_label_version_v10.csv") if r["Test 라벨"].startswith("v8")}
     names = [("exp050 (이전 Final)", "exp050 (이전 Final)", "이전 최종 exp050", ORANGE),
-             ("최종 모델 ens_v10_2 (갈변 전담 포함 12개)", "최종 모델 ens_v10_2", "최종 모델 ens_v10_2", BLUE)]
+             ("최종 모델 ens_v10_2 (갈변 전담 포함 12개)", None, "최종 모델 ens_v11_2", BLUE)]      # 이물 모델은 ens_v11_2 도 같다
+    new = next(float(x.split()[1]) for x in (ROOT / "reports/test_v11_2.txt").read_text(encoding="utf-8").splitlines() if x.startswith("갈변"))
     small = {}
     for s in ("train", "val", "test"):
         w = [max(float(r[3]) * 4848, float(r[4]) * 2704) for f in (ROOT / f"data/yolo_v10/labels/{s}").glob("*.txt")
@@ -36,7 +37,7 @@ def main():
 
     fig, (a, b) = plt.subplots(1, 2, figsize=(12, 4.8), dpi=150, gridspec_kw={"width_ratios": [2.3, 1], "wspace": 0.22})
     for i, (k1, k2, label, color) in enumerate(names):
-        v = [100 * float(obj[k1][c]) for c in CLS] + [100 * float(brown[k2]["갈변 mAP50-95"])]
+        v = [100 * float(obj[k1][c]) for c in CLS] + [100 * (float(brown[k2]["갈변 mAP50-95"]) if k2 else new)]
         y = [j + (i - 0.5) * 0.36 for j in range(6)]
         a.barh(y, v, 0.32, color=color, label=label)
         for p, q in zip(y, v):

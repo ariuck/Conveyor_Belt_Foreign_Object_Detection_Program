@@ -19,10 +19,13 @@ urlpatterns = [
     path("review/", kimchi_views.review_page, name="review"),                      # SCR-08 판정 검토
     path("dashboard/", kimchi_views.dashboard, name="dashboard"),                  # SCR-06 관리자 대시보드
 
+    path("users/", kimchi_views.users_page, name="users"),                         # SCR-07 사용자 관리
+
     # 피그마 07 관리 기능(M-01 ~ M-07)의 주소 /admin/accounts/… · /admin/inspections/… 를
     # 실제 Admin 주소 /admin/kimchi/… 로 보낸다 (모델 11개가 kimchi 앱 하나에 있음, ?필터 유지)
     re_path(r"^admin/(?:accounts|inspections)/(?P<rest>.*)$",
             RedirectView.as_view(url="/admin/kimchi/%(rest)s", query_string=True)),
+    path("admin/login/", kimchi_views.admin_login),   # 로그인 시도 제한. admin.site.urls 보다 앞에 둔다
     path("admin/", admin.site.urls),                  # SCR-07 관리 화면 (팀 결정 ③ Django Admin)
     path("api/v1/", include("kimchi.api_urls")),      # 김치워리어 REST API v1.1 (A · L · I · R · H · D)
 ]

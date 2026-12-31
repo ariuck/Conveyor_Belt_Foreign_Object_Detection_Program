@@ -1,8 +1,8 @@
-# 11회차 Docker Compose — 김치워리어 AI 이물검출 서비스 (5개 컨테이너)
-# compose.yaml은 기본 5개 서비스다. 기본 파일만 쓸 때는 docker compose -f compose.yaml을 지정한다.
-# docker compose up은 compose.override.yaml까지 합쳐 모니터링 포함 7개 서비스를 실행한다.
+# 11회차 Docker Compose — 김치워리어 AI 이물검출 서비스 (6개 컨테이너)
+# compose.yaml은 기본 6개 서비스다. 기본 파일만 쓸 때는 docker compose -f compose.yaml을 지정한다.
+# docker compose up은 compose.override.yaml까지 합쳐 모니터링 포함 8개 서비스를 실행한다.
 # 실행 전 .env의 필수 비밀번호·운영 키를 채운 뒤 기동한다.
-# 기본 5개 서비스 마이그레이션: docker compose -f compose.yaml exec django python manage.py migrate
+# 기본 6개 서비스 마이그레이션: docker compose -f compose.yaml exec django python manage.py migrate
 
 services:
   # ==================================================
@@ -85,7 +85,7 @@ services:
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
       REDIS_URL: redis://redis:6379/0
-      AI_SERVER_URL: http://ai-server:8001
+      AI_SERVER_URL: ${AI_SERVER_URL:-http://ai-server:8001}   # Jetson 으로 추론할 때 .env 에 http://<jetson-ip>:8001
       AI_SERVER_TIMEOUT: ${AI_SERVER_TIMEOUT:-30.0}
       INSPECTION_ASYNC: ${INSPECTION_ASYNC:-1}
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-}
@@ -138,7 +138,7 @@ services:
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
       REDIS_URL: redis://redis:6379/0
-      AI_SERVER_URL: http://ai-server:8001
+      AI_SERVER_URL: ${AI_SERVER_URL:-http://ai-server:8001}   # Jetson 으로 추론할 때 .env 에 http://<jetson-ip>:8001
       AI_SERVER_TIMEOUT: ${AI_SERVER_TIMEOUT:-30.0}
       INSPECTION_ASYNC: ${INSPECTION_ASYNC:-1}
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-}
@@ -154,6 +154,24 @@ services:
       redis:
         condition: service_healthy
       ai-server:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ==================================================
+  # 6. Celery Beat (자동 집계 예약 · 실제 집계는 Worker 가 실행)
+  # ==================================================
+  # 1개만 실행한다. 여러 개면 같은 예약이 여러 번 등록된다
+  beat:
+    image: kimchi-backend:1.0
+    command: celery -A mysite beat -l warning -s /tmp/celerybeat-schedule --pidfile=
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-}
+      JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:-}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-0}
+      MART_REFRESH_SECONDS: ${MART_REFRESH_SECONDS:-30}
+    depends_on:
+      redis:
         condition: service_healthy
     restart: unless-stopped
 

@@ -10,7 +10,7 @@ from django.test import override_settings
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from .models import Device, HandoverNote, InferenceEvent, InspectionJob, MartSnapshot, User, UserLine
+from .models import Device, InferenceEvent, InspectionJob, MartSnapshot, User, UserLine
 from .sample_data import load_step07_sample
 
 
@@ -226,10 +226,34 @@ class JWTAuthTest(APITestCase):
             responses = [self.client.post("/api/v1/auth/login/", body, format="json") for _ in range(4)]
         cache.clear()
         codes = [r.status_code for r in responses]
-        self.assertIn("로그인 시도가 너무 많습니다", responses[3].data["detail"])
+        self.assertIn("로그인 시도 초과", responses[3].data["detail"])
         self.assertTrue(responses[3].has_header("Retry-After"))
         self.assertEqual(codes[:3], [status.HTTP_401_UNAUTHORIZED] * 3)
         self.assertEqual(codes[3], status.HTTP_429_TOO_MANY_REQUESTS)
+
+    def test_admin_login_is_throttled_separately(self):
+        """/admin/login/: 많이 틀리면 맞는 비밀번호도 429. 서비스 로그인 횟수와는 따로 센다."""
+        from unittest import mock
+
+        from django.core.cache import cache
+        from rest_framework.throttling import SimpleRateThrottle
+
+        User.objects.create_superuser("throttle_admin", password="right-password-1")
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.client.credentials()
+        wrong = {"username": "throttle_admin", "password": "wrong-password"}
+        with mock.patch.object(SimpleRateThrottle, "THROTTLE_RATES", {"login": "3/min", "admin_login": "3/min"}):
+            for _ in range(4):
+                self.client.post("/api/v1/auth/login/", wrong, format="json")
+            codes = [self.client.post("/admin/login/", wrong, format="multipart").status_code for _ in range(3)]
+            blocked = self.client.post("/admin/login/", {**wrong, "password": "right-password-1"}, format="multipart")
+            page = self.client.get("/admin/login/")
+        self.assertEqual(codes, [200] * 3)   # Django 는 틀리면 로그인 화면을 다시 보여 준다
+        self.assertEqual(blocked.status_code, 429)
+        self.assertTrue(blocked.has_header("Retry-After"))
+        self.assertNotIn("_auth_user_id", self.client.session)
+        self.assertEqual(page.status_code, 200)
 
     def test_debug_off_refuses_public_secret_key(self):
         """DJANGO_DEBUG=0 인데 DJANGO_SECRET_KEY · JWT_SIGNING_KEY 가 없으면 서버가 켜지지 않는다."""

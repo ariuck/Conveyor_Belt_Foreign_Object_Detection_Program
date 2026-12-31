@@ -4,7 +4,7 @@ from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin
 from django.db import transaction
 
-from .authentication import can_use_token, revoke_refresh_tokens
+from .authentication import approve_accounts, can_use_token, reject_accounts, revoke_refresh_tokens
 
 from .models import (
     AIModel,
@@ -37,17 +37,13 @@ class KimchiUserAdmin(UserAdmin):
 
     @admin.action(description="선택한 사용자 가입 승인")
     def approve_users(self, request, queryset):
-        updated = queryset.update(approval_status=User.ApprovalStatus.APPROVED, is_active=True)
-        self.message_user(request, f"{updated}명의 가입을 승인했습니다.")
+        updated = approve_accounts(list(queryset.values_list("pk", flat=True)))
+        self.message_user(request, f"{updated}명 가입 승인 완료")
 
     @admin.action(description="선택한 사용자 가입 반려")
     def reject_users(self, request, queryset):
-        user_ids = list(queryset.values_list("pk", flat=True))   # 목록 필터가 걸려 있어도 update 전에 잡아 둔다
-        updated = User.objects.filter(pk__in=user_ids).update(
-            approval_status=User.ApprovalStatus.REJECTED, is_active=False
-        )
-        revoke_refresh_tokens(user_ids)   # 반려 전에 받은 Refresh 는 다시 승인돼도 못 쓴다
-        self.message_user(request, f"{updated}명의 가입을 반려했습니다.")
+        updated = reject_accounts(list(queryset.values_list("pk", flat=True)))
+        self.message_user(request, f"{updated}명 가입 반려 완료")
 
 
 @admin.register(Device)
@@ -59,7 +55,7 @@ class DeviceAdmin(admin.ModelAdmin):
     @admin.action(description="선택한 라인·장치 사용 중지")
     def deactivate_devices(self, request, queryset):
         updated = queryset.update(is_active=False, is_running=False)
-        self.message_user(request, f"{updated}대 장치를 사용 중지했습니다.")
+        self.message_user(request, f"{updated}대 장치 사용 중지 완료")
 
 
 @admin.register(UserLine)
@@ -90,10 +86,10 @@ class AIModelAdmin(admin.ModelAdmin):
     @admin.action(description="선택한 모델을 사용 버전으로 전환")
     def activate_model(self, request, queryset):
         if queryset.count() != 1:
-            self.message_user(request, "활성화할 모델을 1개만 선택해 주세요.", level=messages.WARNING)
+            self.message_user(request, "활성화할 모델 1개만 선택 필요", level=messages.WARNING)
             return
         active = activate_only(AIModel, queryset)
-        self.message_user(request, f"활성 모델을 {active}로 전환했습니다.")
+        self.message_user(request, f"활성 모델 전환 완료: {active}")
 
 
 @admin.register(DecisionRule)
@@ -113,10 +109,10 @@ class DecisionRuleAdmin(admin.ModelAdmin):
     @admin.action(description="선택한 판정 기준을 활성 규칙으로 전환")
     def activate_rule(self, request, queryset):
         if queryset.count() != 1:
-            self.message_user(request, "활성화할 판정 규칙을 1개만 선택해 주세요.", level=messages.WARNING)
+            self.message_user(request, "활성화할 판정 규칙 1개만 선택 필요", level=messages.WARNING)
             return
         active = activate_only(DecisionRule, queryset)
-        self.message_user(request, f"활성 판정 규칙을 {active.version}로 전환했습니다.")
+        self.message_user(request, f"활성 판정 규칙 전환 완료: {active.version}")
 
 
 @admin.register(DetectionClass)

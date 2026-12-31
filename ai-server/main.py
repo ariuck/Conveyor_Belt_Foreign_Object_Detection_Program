@@ -5,7 +5,10 @@
     uvicorn main:app --host 127.0.0.1 --port 8001
 
 최고 성능 조합으로 실행 (GPU 필요, 사진 한 장 약 3초):
-    AI_ENSEMBLE_CONFIG=../ai/subject8/configs/best_model_v10_2.yaml uvicorn main:app --host 127.0.0.1 --port 8001
+    AI_ENSEMBLE_CONFIG=../ai/subject8/configs/best_model_v11_2.yaml uvicorn main:app --host 127.0.0.1 --port 8001
+
+Jetson 에서는 deploy/jetson/Dockerfile.jetson 이 같은 파일을 ONNX 모델로 실행한다 (AI_WEIGHT_PATH 가 .onnx 로 끝나면 자동 선택).
+AI_ENGINE_PATH 에 GPU 용 모델 파일을 적으면 Jetson GPU 로 추론한다.
 """
 import logging
 import os
@@ -17,13 +20,11 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-import yaml
 from fastapi import FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.responses import JSONResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from metrics import STAGE
 from image_validation import ImageDimensionsTooLarge, ImageValidationError, decode_uploaded_image
-from ultralytics import YOLO
 
 logging.basicConfig(level=logging.INFO, format="[%(asctime)s] %(levelname)s %(message)s")
 logger = logging.getLogger("ai-server")
@@ -37,7 +38,11 @@ MODEL_VERSION = os.environ.get("AI_MODEL_VERSION", "exp050")
 CONF_THRESHOLD = float(os.environ.get("AI_CONF", "0.25"))
 # 최종 모델(exp050) 학습·평가 조건과 같은 입력 크기 (ai/subject8/reports/final_model_selection.md)
 IMGSZ = int(os.environ.get("AI_IMGSZ", "2240"))
-# 모델 여러 개를 합친 검출기 설정 파일 (ai/subject8/configs/best_model_v10_2.yaml). 비어 있으면 위 단일 모델.
+# Jetson GPU 용 모델 파일 (TensorRT). ONNX 모델과 함께 쓴다. 비어 있으면 CPU 로 추론한다.
+ENGINE_PATH = os.environ.get("AI_ENGINE_PATH", "").strip()
+# 표시하지 않을 Class 번호 (쉼표로 구분). 단일 모델에만 쓴다. 비어 있으면 모두 표시한다.
+IGNORE_CLASSES = {int(c) for c in os.environ.get("AI_IGNORE_CLASSES", "").split(",") if c.strip()}
+# 모델 여러 개를 합친 검출기 설정 파일 (ai/subject8/configs/best_model_v11_2.yaml). 비어 있으면 위 단일 모델.
 # 켜면 AI_WEIGHT_PATH · AI_MODEL_VERSION · AI_CONF · AI_IMGSZ 대신 설정 파일의 값을 쓴다 (다른 모델 이름으로 기록되지 않도록).
 ENSEMBLE_CONFIG = os.environ.get("AI_ENSEMBLE_CONFIG", "").strip()
 # 12-5 실험 C · 12-6 알림 검증용 인위적 지연(초). 평소 0 (미적용)
@@ -53,7 +58,7 @@ QUALITY_WIDTH = 1280
 def quality_metrics(img):
     """이미지 품질 지표 (mean_brightness: 원본 흑백 평균, blur_score: 가로 1280 축소 후 Laplacian 분산)."""
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-    mean_brightness = round(float(gray.mean()), 2)
+    mean_brightness = round(cv2.mean(gray)[0], 2)
     h, w = gray.shape[:2]
     if w > QUALITY_WIDTH:
         gray = cv2.resize(gray, (QUALITY_WIDTH, round(h * QUALITY_WIDTH / w)), interpolation=cv2.INTER_AREA)
@@ -75,7 +80,7 @@ CLASS_NAMES = {
 class ModelState:
     def __init__(self):
         self.model = None
-        self.ensemble = False
+        self.runtime = "pytorch"   # pytorch(단일 모델) · onnx · tensorrt(Jetson GPU) · ensemble(여러 모델 조합)
         self.weight_path = None
         self.version, self.imgsz, self.conf = MODEL_VERSION, IMGSZ, CONF_THRESHOLD
         self.ready = False
@@ -91,26 +96,43 @@ class ModelState:
         chosen = next((p for p in candidates if p and p.exists()), None)
         if chosen is None:
             self.ready = False
-            self.error = f"모델 가중치 파일을 찾을 수 없습니다: {candidates}"
+            self.error = f"모델 가중치 파일 없음: {candidates}"
             logger.error(self.error)
             return
         try:
             logger.info("YOLO 모델 로딩 시작: %s", chosen)
-            self.model = YOLO(str(chosen))
-            # 예열: 첫 요청이 GPU 초기화 때문에 Django timeout(10초)을 넘지 않도록 미리 한 번 예측
-            self.model.predict(np.zeros((IMGSZ, IMGSZ, 3), np.uint8), imgsz=IMGSZ, verbose=False)
+            if chosen.suffix == ".onnx":
+                self.load_onnx(chosen)
+            else:
+                from ultralytics import YOLO   # ONNX 전용 이미지(Jetson)에는 설치하지 않는다
+
+                self.model = YOLO(str(chosen))
+                # 예열: 첫 요청이 GPU 초기화 때문에 Django timeout(10초)을 넘지 않도록 미리 한 번 예측
+                self.model.predict(np.zeros((IMGSZ, IMGSZ, 3), np.uint8), imgsz=IMGSZ, verbose=False)
             self.weight_path = str(chosen)
             self.ready = True
             self.error = ""
-            logger.info("YOLO 모델 로딩 완료 (%s %s)", MODEL_KEY, MODEL_VERSION)
+            logger.info("YOLO 모델 로딩 완료 (%s %s, 표시하지 않는 Class: %s)", MODEL_KEY, MODEL_VERSION, sorted(IGNORE_CLASSES) or "없음")
         except Exception as exc:
             self.ready = False
             self.error = str(exc)
             logger.exception("YOLO 모델 로딩 실패")
 
+    def load_onnx(self, path):
+        """ONNX 모델 로딩. GPU 용 파일이 있으면 GPU 로 추론한다. Class 이름표가 서비스 기준과 다르면 쓰지 않는다."""
+        from jetson.onnx_detector import OnnxDetector
+
+        detector = OnnxDetector(path, IMGSZ, CONF_THRESHOLD, ENGINE_PATH or None)
+        if detector.names != CLASS_NAMES:
+            raise ValueError(f"모델 Class 가 서비스 기준과 다름: {detector.names}")
+        detector.predict(np.zeros((2704, 4848, 3), np.uint8))   # 예열 (실제 촬영 크기)
+        self.model, self.runtime = detector, "tensorrt" if ENGINE_PATH else "onnx"
+
     def load_ensemble(self, path):
         """여러 모델을 합친 검출기 로딩. 실패하면 단일 모델로 몰래 바꾸지 않고 503 으로 남긴다."""
         try:
+            import yaml
+
             logger.info("조합 검출기 로딩 시작: %s", path)
             cfg = yaml.safe_load(path.read_text(encoding="utf-8"))
             root = str(path.parents[1])   # ai/subject8 (src/ensemble.py 와 models/ 가 있는 폴더)
@@ -120,22 +142,24 @@ class ModelState:
 
             detector = EnsembleDetector.from_config(path)
             if dict(detector.names) != CLASS_NAMES:
-                raise ValueError(f"모델 Class 가 서비스 기준과 다릅니다: {detector.names}")
+                raise ValueError(f"모델 Class 가 서비스 기준과 다름: {detector.names}")
             if detector.device.type != "cuda":
                 logger.warning("GPU 가 없어 CPU 로 추론합니다. 사진 한 장에 수십 초가 걸려 Django timeout 을 넘을 수 있습니다.")
             detector.predict(np.zeros((2704, 4848, 3), np.uint8))   # 예열 (실제 촬영 크기)
-            self.model, self.ensemble, self.weight_path = detector, True, str(path)
+            self.model, self.runtime, self.weight_path = detector, "ensemble", str(path)
             self.version, self.imgsz, self.conf = str(cfg["version"]), detector.imgsz, detector.conf
             self.ready, self.error = True, ""
             logger.info("조합 검출기 로딩 완료 (%s %s)", MODEL_KEY, self.version)
         except Exception as exc:
             self.ready = False
-            self.error = f"조합 검출기를 불러오지 못했습니다: {exc}"
+            self.error = f"조합 검출기 불러오기 실패: {exc}"
             logger.exception("조합 검출기 로딩 실패")
 
     def detect(self, img):
         """BGR 사진 → [(Class 번호, 신뢰도, 0~1 비율 [x1, y1, x2, y2])]. 신뢰도 높은 순"""
-        if self.ensemble:
+        if self.runtime in ("onnx", "tensorrt"):
+            return [d for d in self.model.predict(img) if d[0] not in IGNORE_CLASSES]
+        if self.runtime == "ensemble":
             h, w = img.shape[:2]
             found = [(d["class_id"], d["confidence"], [d["box"][0] / w, d["box"][1] / h, d["box"][2] / w, d["box"][3] / h])
                      for d in self.model.predict(img)]
@@ -144,7 +168,9 @@ class ModelState:
         boxes = results[0].boxes if results else None
         if boxes is None:
             return []
-        return [(int(b.cls.item()), float(b.conf.item()), b.xyxyn[0].tolist()) for b in boxes]
+        # 상자마다 하나씩 꺼내면 그때마다 GPU 를 기다린다. 한 번에 꺼낸다
+        found = zip(boxes.cls.int().tolist(), boxes.conf.tolist(), boxes.xyxyn.tolist())
+        return [d for d in found if d[0] not in IGNORE_CLASSES]
 
 
 state = ModelState()
@@ -176,7 +202,7 @@ def health():
             content={
                 "status": "unavailable",
                 "model_ready": False,
-                "error": state.error or "모델이 아직 준비되지 않았습니다.",
+                "error": state.error or "모델 준비 중",
             },
         )
     return {
@@ -184,6 +210,7 @@ def health():
         "model_ready": True,
         "model_key": MODEL_KEY,
         "model_version": state.version,
+        "runtime": state.runtime,
         "weight_path": state.weight_path,
         "imgsz": state.imgsz,
         "conf": state.conf,
@@ -206,16 +233,16 @@ def predict(
     t_recv = time.perf_counter()
     logger.info("event=predict.received job_id=%s", job_id)
     if not state.ready or state.model is None:
-        raise HTTPException(status_code=503, detail="AI 모델이 준비되지 않았습니다.")
+        raise HTTPException(status_code=503, detail="AI 모델 준비 안 됨")
 
     if (x_experiment_delay_ms is not None or x_experiment_force_error) and not ALLOW_EXPERIMENT_OPTIONS:
-        raise HTTPException(status_code=403, detail="실험 옵션이 꺼져 있습니다 (AI_ALLOW_EXPERIMENT_OPTIONS=0).")
+        raise HTTPException(status_code=403, detail="실험 옵션 꺼짐 (AI_ALLOW_EXPERIMENT_OPTIONS=0).")
 
     raw = file.file.read(MAX_UPLOAD_BYTES + 1)
     if not raw:
-        raise HTTPException(status_code=400, detail="빈 파일입니다.")
+        raise HTTPException(status_code=400, detail="빈 파일")
     if len(raw) > MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=413, detail="이미지 파일이 20MB를 초과합니다.")
+        raise HTTPException(status_code=413, detail="이미지 파일 20MB 초과")
 
     try:
         img = decode_uploaded_image(raw)

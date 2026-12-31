@@ -71,10 +71,31 @@ class EventListOptimizationTest(APITestCase):
         self.assertEqual(count, InferenceEvent.objects.count())
         self.assertEqual(set(ids), {"E001", "E002", "E003", "E004", "E005"})
 
-    def test_admin_list_query_count_is_constant(self):
-        """관리자 목록도 쿼리 수가 고정(N+1 없음): count · 목록 · 검출 · 클래스."""
+    def test_period_filter_includes_both_ends_in_kst(self):
+        """from · to 는 KST 날짜이고 양 끝 날을 모두 포함한다."""
         self.client.force_authenticate(user=self.admin)
-        with self.assertNumQueries(4):
+        everything = self._ids()
+        self.assertEqual(self._ids("?from=2026-12-03&to=2026-12-03"), self._ids("?date=2026-12-03"))
+        self.assertEqual(self._ids("?from=2026-12-01&to=2026-12-31"), everything)
+        self.assertEqual(self._ids("?from=2026-12-04"), ([], 0))
+        self.assertEqual(self._ids("?to=2026-12-02"), ([], 0))
+        self.assertEqual(self._ids("?from=not-a-date"), everything)   # 읽을 수 없는 날짜는 date 와 같이 무시한다
+
+    def test_class_filter_ignores_wrong_value(self):
+        self.client.force_authenticate(user=self.admin)
+        for value in ("abc", "-1", "999", "99999999999999999999"):
+            with self.subTest(value=value):
+                self.assertEqual(self._ids(f"?class_id={value}"), ([], 0))
+
+    def test_new_filters_do_not_open_other_lines_to_worker(self):
+        self.client.force_authenticate(user=self.worker)
+        self.assertEqual(self._ids("?device=LINE2-CAM02"), ([], 0))
+        self.assertEqual(self._ids("?basis=dashboard")[1], 3)
+
+    def test_admin_list_query_count_is_constant(self):
+        """관리자 목록도 쿼리 수가 고정(N+1 없음): count · 목록 · 검출과 클래스."""
+        self.client.force_authenticate(user=self.admin)
+        with self.assertNumQueries(3):
             self.client.get("/api/v1/events/")
 
     def test_worker_sees_only_assigned_line_in_list(self):

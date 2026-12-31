@@ -4,6 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#12302a">
   <title>{% block title %}배추 이물 검사 · 김치워리어{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'kimchi/css/common.css' %}">
   {% block extra_css %}{% endblock %}
@@ -16,21 +17,25 @@
 <body data-auth="{{ auth_level|default:'public' }}">
   {% if auth_level %}
   <header class="top">
-    <a id="nav-inspection" class="brand" href="/inspection/">배추 이물 검사</a>
-    <nav>
-      <a href="/inspection/" class="{% if active_nav == 'inspection' %}on{% endif %}">검사</a>
-      <a id="nav-history" href="/history/" class="{% if active_nav == 'history' %}on{% endif %}">검사 이력</a>
-      <a id="nav-handover" href="/handover/" class="{% if active_nav == 'handover' %}on{% endif %}">인수인계</a>
+    <a id="nav-inspection" class="brand" href="/inspection/">
+      <svg class="brand-mark" width="24" height="20" viewBox="0 0 24 20" aria-hidden="true"><rect x="0" y="12" width="4" height="8"/><rect x="6.6" y="12" width="4" height="8"/><rect class="hit" x="13.2" width="4" height="20"/><rect x="19.8" y="12" width="4" height="8"/></svg>
+      배추 이물 검사
+    </a>
+    <nav aria-label="주 메뉴">
+      <a href="/inspection/" class="{% if active_nav == 'inspection' %}on{% endif %}"{% if active_nav == 'inspection' %} aria-current="page"{% endif %}>검사</a>
+      <a id="nav-history" href="/history/" class="{% if active_nav == 'history' %}on{% endif %}"{% if active_nav == 'history' %} aria-current="page"{% endif %}>검사 이력</a>
+      <a id="nav-handover" href="/handover/" class="{% if active_nav == 'handover' %}on{% endif %}"{% if active_nav == 'handover' %} aria-current="page"{% endif %}>인수인계</a>
       <!-- 관리자 메뉴: api.js 가 /api/v1/auth/me/ 의 is_staff 로 보여 준다 (숨겨도 API 가 403 으로 막는다) -->
+      <span class="nav-split staff-only" aria-hidden="true" hidden></span>
       <a id="nav-review" href="/review/" class="admin-link staff-only {% if active_nav == 'review' %}on{% endif %}" hidden>판정 검토</a>
       <a id="nav-dashboard" href="/dashboard/" class="admin-link staff-only {% if active_nav == 'dashboard' %}on{% endif %}" hidden>대시보드</a>
+      <a id="nav-users" href="/users/" class="admin-link staff-only {% if active_nav == 'users' %}on{% endif %}" hidden>사용자</a>
       <a id="nav-admin" href="/admin/" class="admin-link staff-only" hidden>관리</a>
     </nav>
-    <div class="spacer"></div>
     <div class="user-box">
       <span id="nav-user-info"></span>          <!-- api.js: /me 의 username -->
       <span id="nav-role" class="role-pill"></span>  <!-- api.js: 관리자 / 작업자 -->
-      <button id="logout-btn" type="button">로그아웃</button>
+      <button id="logout-btn" class="small" type="button">로그아웃</button>
     </div>
   </header>
   {% endif %}

@@ -1,6 +1,6 @@
 # API 클라이언트 컬렉션 (Insomnia · Postman 공용)
 
-김치워리어 Django REST API v1 의 **업무 API 28개**와 **Edge AI 추론 서버(Jetson 배포 대상) API 2개**를 Insomnia · Postman 에서 바로 실행하도록 묶은 컬렉션이다.
+김치워리어 Django REST API v1 의 **업무 API 36개 중 28개**와 **AI 추론 서버(EC2 · Jetson 이 같음) API 2개**를 Insomnia · Postman 에서 바로 실행하도록 묶은 컬렉션이다. 장비 프로그램이 쓰는 `C-01~04` · `I-08` 과 사용자 관리 `U-01~03` 은 들어 있지 않다 ([04](../04_API명세서.md) 1장).
 로그인 한 번이면 토큰 · 라인 · `job_id` · `event_id` 가 다음 요청에 자동으로 이어진다.
 
 | 파일 | 내용 |
@@ -10,7 +10,7 @@
 | [`images/`](images/) | Insomnia 실행 화면 — `01` ~ `08` AI 추론 흐름 (9장), `insomnia_e2e_i07.png` 시연 흐름 (5장) |
 | [`../../scripts/gen_api_collection.py`](../../scripts/gen_api_collection.py) | 컬렉션 생성 스크립트 — 요청을 바꿀 때는 JSON 대신 이 파일을 고치고 다시 생성 |
 
-API 상세 명세는 [03_API명세서](../03_API명세서.md), 서버 실행은 [10_서비스배포및운영보고서](../10_서비스배포및운영보고서.md), 검증 기록은 [05_실행검증및연결도](../05_실행검증및연결도.md) 1-7절을 본다.
+API 상세 명세는 [04_API명세서](../04_API명세서.md), 서버 실행은 [12_서비스배포및운영보고서](../12_서비스배포및운영보고서.md), 검증 기록은 [06_실행검증및연결도](../06_실행검증및연결도.md) 1-7절을 본다.
 
 ---
 
@@ -23,7 +23,7 @@ flowchart LR
     C -->|"Authorization: Bearer access"| D
     D -->|"I-01 접수 202"| R[("Redis 큐")]
     R --> W["Celery Worker"]
-    W -->|"POST /predict (사진)"| F["FastAPI AI :8001<br/>YOLO exp050<br/>(PC Docker → Jetson 배포 예정)"]
+    W -->|"POST /predict (사진)"| F["FastAPI AI :8001<br/>YOLO<br/>(PC · EC2 · Jetson)"]
     F -->|"detections · details JSON"| W
     C -.->|"E 폴더: F-02 /health · F-01 /predict 직접"| F
     W -->|"Job · Event · Detection 저장"| P[("PostgreSQL")]
@@ -32,6 +32,7 @@ flowchart LR
 
 - 브라우저 화면(`SCR-01~08`)이 쓰는 API 를 **화면 없이 직접** 호출해 응답 · 상태 코드 · 권한을 확인한다.
 - 화면은 FastAPI 를 직접 부르지 않지만, **Edge 장비(Jetson) 점검**용으로 `E` 폴더에서 AI 서버를 직접 호출한다 (7장).
+- 서버 버전(EC2)에서는 `base_url` 을 EC2 주소로 바꾸면 업무 API 를 쓸 수 있다. AI 서버는 밖에서 접속되지 않으므로 `E` 폴더는 개발 PC 와 공장 버전에서만 쓴다.
 
 ## 2. 사용법 (3단계)
 
@@ -54,7 +55,7 @@ flowchart LR
 
 ## 3. 시연 흐름 (`00` 폴더) — 변수가 자동으로 이어지는 순서
 
-`docs/10` 4절의 E2E 검증(로그인 → 업로드 → 비동기 추론 → 사진 → Mart)과 같은 순서다.
+`docs/12` 4절의 E2E 검증(로그인 → 업로드 → 비동기 추론 → 사진 → Mart)과 같은 순서다.
 
 ```mermaid
 sequenceDiagram
@@ -158,7 +159,7 @@ Docker Compose(`postgres` · `redis` · `ai-server` · `django` · `worker`) 실
 
 ## 7. Edge AI (Jetson) 연결 확인
 
-Jetson 은 **AI 추론 서버(FastAPI `ai-server`)를 그대로 올리는 장비**다 ([09_EdgeAI및장비연동보고서](../09_EdgeAI및장비연동보고서.md) 1장). 데이터는 이렇게 오간다.
+Jetson 은 **AI 추론 서버(FastAPI `ai-server`)를 그대로 올리는 장비**다 ([11_EdgeAI및장비연동보고서](../11_EdgeAI및장비연동보고서.md) 1장). 데이터는 이렇게 오간다.
 
 ```mermaid
 sequenceDiagram
@@ -169,17 +170,18 @@ sequenceDiagram
     D->>J: POST /predict (사진 multipart, X-Job-ID)
     J-->>D: 200 JSON {model_key, model_version, detections[class_id · confidence · bbox], details[밝기 · 흐림]}
     Note over D: 응답 검증 (Class 0~6 · 0~1 좌표) → OK / NG / UNKNOWN 판정 → DB 저장
-    D-->>P: 판정 결과로 LED · 릴레이 제어 (⏳ 실물 연동 예정)
+    P->>D: GET /jobs/latest/ 1초마다 (I-08) → 웹 신호등 표시
 ```
 
-| 확인 항목 | 방법 | 결과 (2026-12-15) |
+| 확인 항목 | 방법 | 결과 (날짜가 없으면 2026-12-15) |
 | --- | --- | --- |
 | AI 서버가 사진을 받아 JSON 을 돌려주는지 | `E` 폴더 `F-01 /predict` 에 배추 사진 | ✅ `200`, `detections` 7개 · `details` 포함 (PC Docker, CPU 1.75s) — 화면 `02` |
 | 모델 · 설정이 학습 확정값인지 | `E` 폴더 `F-02 /health` | ✅ `model_ready=true` · `exp050` · `imgsz=2240` · `conf=0.25` — 화면 `01` |
 | Django 가 그 JSON 을 받아 판정 · 저장하는지 | `00 시연 흐름` 3~5번 (I-01 → I-05 → I-02) | ✅ `202` → `SUCCESS` → 저장된 검출 7개가 `F-01` 결과와 같음 — 화면 `05` ~ `07` |
 | 인증 없는 호출 차단 (`IsAuthenticated`) | `S 보안 확인` | ✅ `401` |
-| **실물 Jetson** 에서 같은 결과 | `ai_url` 을 Jetson IP 로 바꾸고 `E` 폴더 → Django 는 `AI_SERVER_URL=http://<jetson-ip>:8001` | ⏳ 장비 연결 후 |
-| Raspberry Pi · 컨베이어 제어 | — | ⏳ 실물 연동 예정 (`docs/09` 3 · 4장) |
+| **실물 Jetson** 에서 같은 결과 | `ai_url` 을 Jetson IP 로 바꾸고 `E` 폴더 → Django 는 `AI_SERVER_URL=http://<jetson-ip>:8001` | ✅ 같은 사진에서 검출 7개와 종류가 같음 (2026-12-30, [06](../06_실행검증및연결도.md) 1-2) |
+| Raspberry Pi 웹 신호등 | 검사 1건 뒤 신호등에서 같은 작업 ID 확인 | ✅ 실물 확인 (2026-12-30, [06](../06_실행검증및연결도.md) 6-1) |
+| 컨베이어 | — | ⏳ 예정 ([11](../11_EdgeAI및장비연동보고서.md) 4장) |
 
 - Jetson 으로 옮길 때 바꾸는 것은 주소 하나다 — Insomnia 는 `ai_url`, Django · Worker 는 `AI_SERVER_URL`. 요청 · 응답 JSON 형식은 같다.
 - AI 서버(`:8001`)에는 인증이 없다. 외부에 열지 말고 내부망(Django · Worker 만 접근)으로 둔다.
@@ -227,4 +229,4 @@ sequenceDiagram
 
 - **NG 는 오류가 아니다.** 7번의 `decision: NG` 는 사진에 이물이 있다는 판정이다. 통신 오류면 6번이 `FAILED` 로 끝나고 `error_message` 에 원인이 적힌다.
 - Django `:8000` 에는 `/health/` 주소가 없다. 상태 확인은 AI 서버 `:8001/health` (GET) 이다. 화면 주소(`/login/` 등)에 POST 하면 CSRF `403` 이 나는 것은 정상이다 (8장).
-- 단계별 결과 표와 화면 7장: [`docs/05` 1-7](../05_실행검증및연결도.md#1-7-ai-추론-데이터-전달-증빙--insomnia-화면-2026-12-15) · 같은 흐름의 터미널 원문: [`evidence/ai_inference_curl.md`](evidence/ai_inference_curl.md)
+- 단계별 결과 표와 화면 7장: [`docs/06` 1-7](../06_실행검증및연결도.md#1-7-ai-추론-데이터-전달-증빙--insomnia-화면-2026-12-15) · 같은 흐름의 터미널 원문: [`evidence/ai_inference_curl.md`](evidence/ai_inference_curl.md)

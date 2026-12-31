@@ -20,14 +20,10 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .lakehouse import MartValidationError, parse_date, read_mart, refresh_marts
+from .lakehouse import MartValidationError, _rate, parse_date, read_mart, refresh_marts
 from .models import InspectionJob, MartSnapshot
 from .permissions import IsAdminStaff
-from .shifts import KST, SHIFT_ORDER, TEST_DEVICE_PREFIX, kst_date_shift
-
-
-def _rate(num, den):
-    return None if not den else round(num / den * 100, 1)
+from .shifts import KST, SHIFT_ORDER, TEST_DEVICE_PREFIX, shift_of
 
 
 def _error_code(msg):
@@ -58,16 +54,16 @@ class DashboardAPIView(APIView):
             d_from = parse_date(request.query_params.get("from"))
             d_to = parse_date(request.query_params.get("to"))
         except ValueError:
-            return None, None, _error("INVALID_DATE", "날짜는 YYYY-MM-DD 형식이어야 합니다.")
+            return None, None, _error("INVALID_DATE", "날짜는 YYYY-MM-DD 형식만 가능")
         if d_from and d_to and d_from > d_to:
-            return None, None, _error("INVALID_RANGE", "시작일이 종료일보다 늦습니다.")
+            return None, None, _error("INVALID_RANGE", "시작일이 종료일보다 늦음")
         return d_from, d_to, None
 
     @staticmethod
     def shift_param(request):
         shift = request.query_params.get("shift") or None
         if shift and shift not in SHIFT_ORDER:
-            return None, _error("INVALID_SHIFT", "shift 는 OFF_SHIFT · DAY · NIGHT 중 하나여야 합니다.")
+            return None, _error("INVALID_SHIFT", "shift 는 OFF_SHIFT · DAY · NIGHT 만 가능")
         return shift, None
 
     @staticmethod
@@ -90,7 +86,7 @@ class MartViewMixin(DashboardAPIView):
     def get(self, request):
         snapshot = MartSnapshot.objects.order_by("-generated_at", "-id").first()
         if snapshot is None:
-            return _error("NO_SNAPSHOT", "아직 Data Mart 가 없습니다. 먼저 [데이터 갱신]을 실행하세요.",
+            return _error("NO_SNAPSHOT", "Data Mart 없음, 먼저 [데이터 갱신] 실행 필요",
                           status.HTTP_404_NOT_FOUND)
         d_from, d_to, err = self.date_range(request)
         if err:
@@ -149,7 +145,7 @@ class SummaryView(MartViewMixin):
              ["ok_count", "ng_count", "unknown_count", "total_count", "finished_job_count", "failed_job_count"]}
 
         def part(name, columns, by_shift=True):
-            # 기간 · 교대 필터에 쓰는 date · shift 와 계산에 쓰는 열만 읽는다 (silver_events 는 19열 중 5열)
+            # 기간 · 교대 필터에 쓰는 date · shift 와 계산에 쓰는 열만 읽는다 (silver_events 는 20열 중 5열)
             cols = ["date", "shift", *columns] if by_shift else ["date", *columns]
             d = self.filter_dates(read_mart(self.snapshot, name, columns=cols), self.d_from, self.d_to)
             return d[d["shift"] == shift] if (shift and by_shift and len(d)) else d
@@ -274,12 +270,12 @@ class FailuresView(DashboardAPIView):
             page_size = min(max(int(request.query_params.get("page_size", 20)), 1), 100)
             page_no = max(int(request.query_params.get("page", 1)), 1)
         except ValueError:
-            return _error("INVALID_PAGE", "page · page_size 는 숫자여야 합니다.")
+            return _error("INVALID_PAGE", "page · page_size 는 숫자만 가능")
         page = Paginator(qs, page_size).get_page(page_no)
         items = []
         for j in page.object_list:
             msg = j.error_message or ""
-            d, sh = kst_date_shift(j.created_at)
+            d, sh = shift_of(j.created_at)
             items.append({
                 "job_id": j.id, "created_at": j.created_at, "date": d, "shift": sh,
                 "device_id": j.device.device_id, "line_name": j.device.line_name,

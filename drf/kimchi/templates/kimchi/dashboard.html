@@ -10,13 +10,12 @@
 {% block content %}
 <!-- SCR-06 관리자 대시보드: 위에서 아래로 "품질은 괜찮은가 → 무엇을 확인할까 → 어디서 생겼나" 순서로 읽는다.
      숫자는 마지막 Data Mart 집계(D-01) 기준, 실패 작업 표만 운영 DB 실시간(D-08). -->
-<section class="dash-head">
+<section class="page-head">
   <div>
-    <h1 class="dash-title">품질 대시보드</h1>
+    <h1>품질 대시보드</h1>
     <p class="muted" id="dashboard-last-gen">집계 기준: -</p>
   </div>
-  <div class="spacer"></div>
-  <button id="dashboard-refresh-btn" type="button" title="검사 결과를 다시 모아 숫자를 최신으로 만들어요">데이터 갱신</button>
+  <button id="dashboard-refresh-btn" type="button" title="기다리지 않고 바로 다시 집계">데이터 갱신</button>
 </section>
 
 <section class="dash-filters" aria-label="조회 조건">
@@ -41,36 +40,39 @@
 
 <p class="msg" id="dashboard-message" role="status" aria-live="polite"></p>
 
-<!-- 1. 품질 요약: 불량률 하나를 크게, 나머지는 작은 타일 (D-03) -->
+<!-- 1. 품질 요약: 불량률을 먼저, 나머지 네 비율은 같은 면에서 견준다 (D-03) -->
 <section class="dash-summary" aria-label="품질 요약">
-  <article class="hero">
-    <div class="hero-label">불량률</div>
-    <div class="hero-value" id="dashboard-ng-rate">-</div>
-    <div class="muted" id="dashboard-total">검사 -건</div>
+  <article class="rate">
+    <h2>불량률</h2>
+    <div class="rate-line">
+      <div class="rate-value" id="dashboard-ng-rate">-</div>
+      <div class="muted" id="dashboard-total">검사 -건</div>
+    </div>
+    <p id="dashboard-compare" class="compare"></p>   <!-- 지난 기간과 비교 (dashboard.js renderCompare) -->
     <div class="mix" id="dashboard-mix" role="img" aria-label="판정 비율"></div>
     <ul class="mix-legend" id="dashboard-mix-legend"></ul>
-    <p class="hint">불량률 = NG ÷ (OK + NG) · 판정보류는 계산에서 빼요</p>
+    <p class="hint">불량률 = NG ÷ (OK + NG) · 판정보류는 계산에서 제외</p>
   </article>
-  <div class="tiles">
-    <article class="tile">
-      <div class="tile-label">판정보류율</div>
-      <div class="tile-value" id="dashboard-unknown-rate">-</div>
-      <div class="tile-sub" id="dashboard-unknown-sub">-</div>
+  <div class="measures">
+    <article class="measure">
+      <h2>판정보류율</h2>
+      <div class="measure-line"><div class="measure-value" id="dashboard-unknown-rate">-</div><span class="change" id="dashboard-unknown-rate-change"></span></div>
+      <p id="dashboard-unknown-sub">-</p>
     </article>
-    <article class="tile">
-      <div class="tile-label">작업 실패율</div>
-      <div class="tile-value" id="dashboard-fail-rate">-</div>
-      <div class="tile-sub" id="dashboard-fail-sub">-</div>
+    <article class="measure">
+      <h2>작업 실패율</h2>
+      <div class="measure-line"><div class="measure-value" id="dashboard-fail-rate">-</div><span class="change" id="dashboard-fail-rate-change"></span></div>
+      <p id="dashboard-fail-sub">-</p>
     </article>
-    <article class="tile">
-      <div class="tile-label">AI 평균 응답</div>
-      <div class="tile-value" id="dashboard-ai-ms">-</div>
-      <div class="tile-sub" id="dashboard-ai-sub">Django → AI 서버 왕복</div>
+    <article class="measure">
+      <h2>AI 평균 응답</h2>
+      <div class="measure-line"><div class="measure-value" id="dashboard-ai-ms">-</div><span class="change" id="dashboard-ai-ms-change"></span></div>
+      <p id="dashboard-ai-sub">Django → AI 서버 왕복</p>
     </article>
-    <article class="tile">
-      <div class="tile-label">NG 조치율</div>
-      <div class="tile-value" id="dashboard-action-rate">-</div>
-      <div class="tile-sub" id="dashboard-action-sub">NG 중 제거 · 재투입을 기록한 비율</div>
+    <article class="measure">
+      <h2>NG 조치율</h2>
+      <div class="measure-line"><div class="measure-value" id="dashboard-action-rate">-</div><span class="change" id="dashboard-action-rate-change"></span></div>
+      <p id="dashboard-action-sub">NG 중 제거 · 재투입을 기록한 비율</p>
     </article>
   </div>
 </section>
@@ -80,19 +82,18 @@
 
 <!-- 3. 어디서 생겼나 (D-04 ~ D-07). 데이터가 없으면 패널 안에 안내만.
      날짜별 추이는 한 줄 전체, 나머지는 2열. 보이는 패널 수가 홀수면 마지막 패널이 한 줄을 다 쓴다(빈 칸 없음). -->
+<p class="muted">막대나 표의 숫자를 누르면 그 검사 이력으로 이동</p>
 <section class="dash-grid" id="dashboard-grid">
   <article class="panel wide" id="dashboard-trend-panel" hidden>   <!-- 검사한 날이 이틀 이상일 때만 -->
     <h2>날짜별 추이</h2>
-    <p class="sub">하루 단위 판정 건수</p>
     <div class="chart"><canvas id="dashboard-trend-chart" aria-label="날짜별 OK NG 판정보류 누적 막대"></canvas></div>
     <details><summary>표로 보기</summary><div class="table-wrap"><table id="dashboard-trend-table"></table></div></details>
   </article>
 
   <article class="panel" id="dashboard-shift-panel">
     <h2>교대별 판정</h2>
-    <p class="sub">어느 교대에서 NG · 판정보류가 많은지</p>
     <div class="chart"><canvas id="dashboard-shift-chart" aria-label="교대별 OK NG 판정보류 누적 가로 막대"></canvas></div>
-    <p class="empty" id="dashboard-shift-empty">이 기간에는 검사 결과가 없어요.</p>
+    <p class="empty" id="dashboard-shift-empty">이 기간의 검사 결과 없음</p>
     <details><summary>표로 보기</summary><div class="table-wrap"><table id="dashboard-shift-table"></table></div></details>
   </article>
 
@@ -100,15 +101,14 @@
     <h2>이물 유형</h2>
     <p class="sub" id="dashboard-defect-sub">확신도가 NG 기준 이상인 이물 수</p>
     <div class="chart"><canvas id="dashboard-defect-chart" aria-label="이물 유형별 검출 수 가로 막대"></canvas></div>
-    <p class="empty" id="dashboard-defect-empty">이 기간에는 확정 이물이 없어요.</p>
+    <p class="empty" id="dashboard-defect-empty">이 기간의 확정 이물 없음</p>
     <details><summary>표로 보기</summary><div class="table-wrap"><table id="dashboard-defect-table"></table></div></details>
   </article>
 
   <article class="panel" id="dashboard-device-panel">
     <h2>장치별 판정</h2>
-    <p class="sub">카메라(장치)마다 OK · NG · 판정보류</p>
     <div class="chart"><canvas id="dashboard-device-chart" aria-label="장치별 OK NG 판정보류 누적 가로 막대"></canvas></div>
-    <p class="empty" id="dashboard-device-empty">이 기간에는 검사한 장치가 없어요.</p>
+    <p class="empty" id="dashboard-device-empty">이 기간에 검사한 장치 없음</p>
     <details><summary>표로 보기</summary><div class="table-wrap"><table id="dashboard-device-table"></table></div></details>
   </article>
 
@@ -121,20 +121,19 @@
 </section>
 
 <!-- 4. 실패 작업: 운영 DB 실시간 (D-08). 재시도는 판정 검토(R-03)에서 -->
-<article class="panel">
+<article class="panel dash-fail">
   <div class="panel-head">
     <div>
       <h2>최근 실패 작업 <span class="live">실시간</span></h2>
-      <p class="sub">AI 서버 오류 · 시간 초과로 끝난 검사예요. 교대와 상관없이 기간 안의 실패를 모두 보여 주고, 재시도는 판정 검토에서 해요.</p>
+      <p class="sub">모든 교대의 실패 목록. 재시도는 판정 검토에서</p>
     </div>
-    <div class="spacer"></div>
     <a class="link-btn" href="/review/">판정 검토로 이동</a>
   </div>
   <div class="table-wrap"><table id="dashboard-fail-table"></table></div>
   <div class="pager">
-    <button id="dashboard-fail-prev" type="button">이전</button>
     <span class="muted" id="dashboard-fail-info"></span>
-    <button id="dashboard-fail-next" type="button">다음</button>
+    <button id="dashboard-fail-prev" class="small" type="button">이전</button>
+    <button id="dashboard-fail-next" class="small" type="button">다음</button>
   </div>
 </article>
 {% endblock %}

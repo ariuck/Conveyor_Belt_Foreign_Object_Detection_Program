@@ -34,3 +34,11 @@ CLAUDE.local.md
 
 # Docker Compose 비밀 환경변수 (.env.example 만 Git 등록)
 .env
+
+# 서버 접속 인증키 · Docker 이미지 압축 파일 (저장소가 공개라 올리면 안 된다)
+*.pem
+*.tar
+*.tar.gz
+
+# deploy/ec2/service.sh 가 적는 실행 중인 버전
+.release

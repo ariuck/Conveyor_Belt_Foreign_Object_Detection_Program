@@ -125,7 +125,7 @@ class AIServingIntegrationTest(APITestCase):
 
     @patch("kimchi.services.call_fastapi_predict")
     def test_fastapi_invalid_image_marks_job_failed(self, mock_predict):
-        mock_predict.side_effect = AIServerError("AI_INVALID_IMAGE", "유효한 이미지 파일이 아닙니다.")
+        mock_predict.side_effect = AIServerError("AI_INVALID_IMAGE", "유효하지 않거나 손상된 이미지 파일")
         job, event = self._inspect("broken.txt", b"not-image", content_type="text/plain", input_ref="media/inspect/broken.txt")
         self.assertEqual(job["status"], "FAILED")
         self.assertIsNone(event)

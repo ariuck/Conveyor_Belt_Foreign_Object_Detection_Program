@@ -1,7 +1,8 @@
-"""REST API v1 뷰 (Figma 12_API명세서_전체판 v1.1 — 26개 엔드포인트 + 검사 사진 I-07 + 토큰 재발급, JWT 인증)."""
+"""REST API v1 뷰 (Figma 12_API명세서_전체판 v1.1 — 26개 엔드포인트 + 검사 사진 I-07 + 토큰 재발급, JWT 인증). 카메라 촬영은 api_captures.py."""
 
 import logging
 import math
+import re
 import time
 import uuid
 from datetime import date
@@ -37,7 +38,13 @@ from .models import (
 )
 from .experiment import ExperimentOptionError, read_experiment_options
 from .pagination import StandardPagination
-from .permissions import IsAdminStaff, accessible_device_ids, error_response, has_device_access
+from .permissions import (
+    IsAdminStaff,
+    accessible_device_ids,
+    error_response,
+    has_device_access,
+    not_assigned_response,
+)
 from .serializers import (
     DeviceSerializer,
     EventReviewSerializer,
@@ -52,8 +59,14 @@ from .serializers import (
     UserMeSerializer,
 )
 from .pipeline_log import log_event, ms_since
-from .services import build_handover_report, execute_inspection, read_inspection_image, save_inspection_image
-from .shifts import filter_by_shift, shift_of
+from .services import (
+    build_handover_report,
+    execute_inspection,
+    make_small_image,
+    read_inspection_image,
+    save_inspection_image,
+)
+from .shifts import TEST_DEVICE_PREFIX, day_range, filter_by_shift, shift_of
 from .tasks import enqueue_inspection_job
 
 logger = logging.getLogger("kimchi.views")
@@ -70,6 +83,13 @@ IMAGE_CONTENT_TYPES = {
     ".webp": "image/webp",
     ".bmp": "image/bmp",
 }
+
+
+def events_for_response():
+    """InferenceEventSerializer 가 쓰는 연관 데이터까지 쿼리 2번으로 읽는다 (결과 1번 · 검출과 클래스 1번)."""
+    return InferenceEvent.objects.select_related(
+        "job__device", "ai_model", "decision_rule", "reviewed_by", "action_by"
+    ).prefetch_related(Prefetch("detections", queryset=DetectionResult.objects.select_related("detection_class")))
 
 
 def _parse_iso_date(value):
@@ -117,7 +137,7 @@ class LoginView(APIView):
 
     def throttled(self, request, wait):
         seconds = math.ceil(wait or 60)
-        exc = Throttled(detail=f"로그인 시도가 너무 많습니다. {seconds}초 뒤 다시 시도하세요.", code="LOGIN_THROTTLED")
+        exc = Throttled(detail=f"로그인 시도 초과, {seconds}초 뒤 다시 시도", code="LOGIN_THROTTLED")
         exc.wait = seconds   # Retry-After 헤더
         raise exc
 
@@ -131,25 +151,25 @@ class LoginView(APIView):
         if user is None or not user.check_password(password):
             return error_response(
                 "INVALID_CREDENTIALS",
-                "아이디 또는 비밀번호가 올바르지 않습니다.",
+                "아이디 또는 비밀번호 불일치",
                 status.HTTP_401_UNAUTHORIZED,
             )
         if user.approval_status == User.ApprovalStatus.PENDING:
             return error_response(
                 "PENDING",
-                "관리자 승인 후 로그인할 수 있습니다.",
+                "관리자 승인 후 로그인 가능",
                 status.HTTP_403_FORBIDDEN,
             )
         if user.approval_status == User.ApprovalStatus.REJECTED:
             return error_response(
                 "REJECTED",
-                "가입 신청이 반려되었습니다.",
+                "반려된 가입 신청",
                 status.HTTP_403_FORBIDDEN,
             )
         if not user.is_active:
             return error_response(
                 "INACTIVE",
-                "비활성화된 계정입니다.",
+                "비활성화된 계정",
                 status.HTTP_403_FORBIDDEN,
             )
 
@@ -200,14 +220,14 @@ class LogoutView(APIView):
     def post(self, request):
         raw = request.data.get("refresh")
         if not raw:
-            return error_response("REFRESH_REQUIRED", "refresh 토큰을 함께 보내야 합니다.", status.HTTP_400_BAD_REQUEST)
+            return error_response("REFRESH_REQUIRED", "refresh 토큰 필요", status.HTTP_400_BAD_REQUEST)
         try:
             refresh = RefreshToken(raw)
         except TokenError:
             # 이미 만료 · 폐기됐거나 위조된 토큰 — 쓸 수 없는 토큰이므로 폐기할 것도 없다
-            return error_response("INVALID_REFRESH", "유효하지 않은 refresh 토큰입니다.", status.HTTP_400_BAD_REQUEST)
+            return error_response("INVALID_REFRESH", "유효하지 않은 refresh 토큰", status.HTTP_400_BAD_REQUEST)
         if str(refresh.get("user_id")) != str(request.user.pk):
-            return error_response("NOT_YOUR_TOKEN", "본인의 refresh 토큰만 폐기할 수 있습니다.", status.HTTP_403_FORBIDDEN)
+            return error_response("NOT_YOUR_TOKEN", "본인의 refresh 토큰만 폐기 가능", status.HTTP_403_FORBIDDEN)
         refresh.blacklist()
         return Response(status=status.HTTP_205_RESET_CONTENT)
 
@@ -228,21 +248,17 @@ class LineStartView(APIView):
     def post(self, request, pk):
         device = get_object_or_404(Device, pk=pk)
         if not has_device_access(request.user, device.id):
-            return error_response(
-                "NOT_ASSIGNED_LINE",
-                "담당 라인이 아닙니다.",
-                status.HTTP_403_FORBIDDEN,
-            )
+            return not_assigned_response()
         if not device.is_active:
             return error_response(
                 "LINE_DISABLED",
-                "사용 중지된 라인입니다.",
+                "사용 중지된 라인",
                 status.HTTP_403_FORBIDDEN,
             )
         if device.is_running:
             return error_response(
                 "LINE_ALREADY_RUNNING",
-                "이미 운전 중인 라인입니다.",
+                "이미 작동 중인 라인",
                 status.HTTP_409_CONFLICT,
             )
         device.is_running = True
@@ -256,14 +272,29 @@ class LineStopView(APIView):
     def post(self, request, pk):
         device = get_object_or_404(Device, pk=pk)
         if not has_device_access(request.user, device.id):
-            return error_response(
-                "NOT_ASSIGNED_LINE",
-                "담당 라인이 아닙니다.",
-                status.HTTP_403_FORBIDDEN,
-            )
+            return not_assigned_response()
         device.is_running = False
         device.save(update_fields=["is_running"])
         return Response(DeviceSerializer(device).data, status=status.HTTP_200_OK)
+
+
+def create_inspection_job(device, user, uploaded):
+    """검사 사진을 저장하고 Job(PENDING)을 만든다. 파일 업로드(I-01)와 카메라 촬영(C-04)이 같이 쓴다."""
+    request_id = uuid.uuid4()   # Job 이 생기기 전 로그를 잇는 값 (Job.request_id 로 저장)
+    log_event(logger, "inspection.received", request_id=request_id, user_id=user.id if user else None,
+              device=device.device_id, bytes=uploaded.size, mode="async" if settings.INSPECTION_ASYNC else "sync")
+    image_bytes = uploaded.read()
+    input_ref = save_inspection_image(device, image_bytes, uploaded.name)
+    # autocommit: create() 가 끝나면 DB 에 커밋돼 있다 → 그 뒤에 큐에 등록한다 (Worker 가 Job 을 못 찾는 일 방지)
+    job = InspectionJob.objects.create(
+        device=device,
+        user=user,
+        status=InspectionJob.Status.PENDING,
+        input_ref=input_ref,
+        request_id=request_id,
+    )
+    log_event(logger, "job.created", job_id=job.id, request_id=request_id, status=job.status)
+    return job, image_bytes
 
 
 class InspectionCreateView(APIView):
@@ -279,19 +310,15 @@ class InspectionCreateView(APIView):
         if device is None:
             return error_response(
                 "DEVICE_NOT_FOUND",
-                "존재하지 않는 장치입니다.",
+                "존재하지 않는 장치",
                 status.HTTP_404_NOT_FOUND,
             )
         if not has_device_access(request.user, device.id):
-            return error_response(
-                "NOT_ASSIGNED_LINE",
-                "담당 라인이 아닙니다.",
-                status.HTTP_403_FORBIDDEN,
-            )
+            return not_assigned_response()
         if not device.is_active:
             return error_response(
                 "LINE_DISABLED",
-                "사용 중지된 라인입니다.",
+                "사용 중지된 라인",
                 status.HTTP_403_FORBIDDEN,
             )
 
@@ -303,37 +330,23 @@ class InspectionCreateView(APIView):
             if uploaded.size > MAX_INSPECTION_IMAGE_BYTES:
                 return error_response(
                     "IMAGE_TOO_LARGE",
-                    "검사 사진은 20MB 이하만 가능합니다.",
+                    "검사 사진은 20MB 이하만 가능",
                     status.HTTP_400_BAD_REQUEST,
                 )
             try:
                 experiment = read_experiment_options(request.headers)
             except ExperimentOptionError as exc:
                 return error_response(exc.code, exc.message, status.HTTP_400_BAD_REQUEST)
-            run_async = settings.INSPECTION_ASYNC
-            request_id = uuid.uuid4()   # Job 이 생기기 전 로그를 잇는 값 (Job.request_id 로 저장)
-            log_event(logger, "inspection.received", request_id=request_id, user_id=request.user.id,
-                      device=device.device_id, bytes=uploaded.size, mode="async" if run_async else "sync")
-            image_bytes = uploaded.read()
-            input_ref = save_inspection_image(device, image_bytes, uploaded.name)
-            # autocommit: create() 가 끝나면 DB 에 커밋돼 있다 → 그 뒤에 큐에 등록한다 (Worker 가 Job 을 못 찾는 일 방지)
-            job = InspectionJob.objects.create(
-                device=device,
-                user=request.user,
-                status=InspectionJob.Status.PENDING,
-                input_ref=input_ref,
-                request_id=request_id,
-            )
-            log_event(logger, "job.created", job_id=job.id, request_id=request_id, status=job.status)
+            job, image_bytes = create_inspection_job(device, request.user, uploaded)
 
-            if run_async:
+            if settings.INSPECTION_ASYNC:
                 if not enqueue_inspection_job(job, experiment=experiment):
                     log_event(logger, "inspection.rejected", logging.ERROR, job_id=job.id, http_status=503,
                               response_ms=ms_since(t0))
                     return Response(
                         {
                             "code": "QUEUE_UNAVAILABLE",
-                            "message": "검사 작업을 접수하지 못했습니다. 잠시 후 다시 시도하세요.",
+                            "message": "검사 작업 접수 실패, 잠시 후 다시 시도",
                             "job_id": str(job.id),
                         },
                         status=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -344,7 +357,7 @@ class InspectionCreateView(APIView):
                 return Response(
                     {
                         "job_id": str(job.id),
-                        "request_id": str(request_id),
+                        "request_id": str(job.request_id),
                         "status": job.status,
                         "status_url": f"/api/v1/jobs/{job.id}/",
                     },
@@ -353,7 +366,7 @@ class InspectionCreateView(APIView):
 
             job, event = execute_inspection(
                 device=device,
-                input_ref=input_ref,
+                input_ref=job.input_ref,
                 user=request.user,
                 job=job,
                 image_bytes=image_bytes,
@@ -375,13 +388,13 @@ class InspectionCreateView(APIView):
         elif any(k in request.data for k in MANUAL_INPUT_FIELDS):
             return error_response(
                 "MANUAL_INPUT_DISABLED",
-                "검출 결과를 직접 입력할 수 없습니다. 검사 사진을 보내 주세요.",
+                "검출 결과 직접 입력 불가, 검사 사진 필요",
                 status.HTTP_400_BAD_REQUEST,
             )
         else:
             return error_response(
                 "IMAGE_REQUIRED",
-                "검사할 이미지를 선택하세요.",
+                "검사할 이미지 선택 필요",
                 status.HTTP_400_BAD_REQUEST,
             )
         log_event(logger, "inspection.responded", job_id=job.id, http_status=201, status=job.status,
@@ -402,16 +415,13 @@ class EventListView(APIView):
 
     def get(self, request):
         qs = (
-            InferenceEvent.objects.select_related(
-                "job__device", "ai_model", "decision_rule", "reviewed_by", "action_by"
-            )
-            .prefetch_related("detections__detection_class")
+            events_for_response()
             .annotate(eff_decision=Coalesce("final_decision", "decision"))
             .order_by("-captured_at", "-id")
         )
         # 관리자는 모든 라인을 보므로 라인 조건을 걸지 않는다.
         # 전체 라인 IN 조건을 걸면 DB 가 captured_at 인덱스를 못 쓰고 전체 이력을 정렬한다
-        # (SQLite 10만 건 기준 이력 API 149ms → 5ms, docs/05 1-3 ⑥). 모든 Job 은 Device 가 필수라 결과는 같다.
+        # (SQLite 10만 건 기준 이력 API 149ms → 5ms, docs/06 1-3 ⑥). 모든 Job 은 Device 가 필수라 결과는 같다.
         if not request.user.is_staff:
             qs = qs.filter(job__device_id__in=accessible_device_ids(request.user))
 
@@ -419,14 +429,44 @@ class EventListView(APIView):
         if line:
             qs = qs.filter(job__device__line_name=line)
 
+        # basis=dashboard: 대시보드 그래프를 눌러 온 조회. Data Mart 와 같은 기준(관리자가 바꾸기 전 AI 판정,
+        # 시험용 장치 제외)으로 걸러야 그래프의 건수와 목록의 건수가 같다
+        by_dashboard = request.query_params.get("basis") == "dashboard"
+        if by_dashboard:
+            qs = qs.exclude(job__device__device_id__startswith=TEST_DEVICE_PREFIX)
+
+        device = request.query_params.get("device")
+        if device:
+            qs = qs.filter(job__device__device_id=device)
+
         decision = request.query_params.get("decision")
         if decision:
-            qs = qs.filter(eff_decision=decision)
+            qs = qs.filter(**{"decision" if by_dashboard else "eff_decision": decision})
+
+        # 확정 이물(NG 기준 이상)로 이 클래스가 나온 검사 — 대시보드 이물 유형(D-05)과 같은 조건
+        class_id = request.query_params.get("class_id")
+        if class_id:
+            if not re.fullmatch(r"[0-9]{1,4}", class_id):   # 너무 큰 숫자는 DB 가 받지 못한다
+                qs = qs.none()
+            else:
+                qs = qs.filter(Exists(DetectionResult.objects.filter(
+                    inference_event=OuterRef("pk"),
+                    detection_class_id=int(class_id),
+                    detection_class__is_defect=True,
+                    detection_class__is_enabled=True,
+                    confidence__gte=OuterRef("decision_rule__ng_threshold"),
+                )))
 
         # 날짜·교대는 KST 시각 범위로 바꿔 DB 에서 거른다 (전체 이력을 Python 으로 읽지 않음)
         target_date = _parse_iso_date(request.query_params.get("date"))
         target_shift = request.query_params.get("shift") or None
         qs = filter_by_shift(qs, "captured_at", target_date, target_shift)
+        date_from = _parse_iso_date(request.query_params.get("from"))
+        date_to = _parse_iso_date(request.query_params.get("to"))
+        if date_from:
+            qs = qs.filter(captured_at__gte=day_range(date_from)[0])
+        if date_to:
+            qs = qs.filter(captured_at__lt=day_range(date_to)[1])
 
         paginator = StandardPagination()
         page = paginator.paginate_queryset(qs, request, view=self)
@@ -437,18 +477,9 @@ class EventDetailView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, event_id):
-        ev = get_object_or_404(
-            InferenceEvent.objects.select_related(
-                "job__device", "ai_model", "decision_rule", "reviewed_by", "action_by"
-            ).prefetch_related("detections__detection_class"),
-            event_id=event_id,
-        )
+        ev = get_object_or_404(events_for_response(), event_id=event_id)
         if not has_device_access(request.user, ev.job.device_id):
-            return error_response(
-                "NOT_ASSIGNED_LINE",
-                "담당 라인이 아닙니다.",
-                status.HTTP_403_FORBIDDEN,
-            )
+            return not_assigned_response()
         return Response(InferenceEventSerializer(ev).data)
 
 
@@ -457,6 +488,7 @@ class EventImageView(APIView):
 
     /media/ 를 그대로 열면 주소만 알아도 누구나 볼 수 있으므로, 권한을 확인하는 API 로만 제공한다.
     <img src> 는 JWT 헤더를 못 붙이므로 화면은 apiFetch(asBlob) 로 받아 캔버스에 그린다.
+    ?size=small 이면 목록에 쓰는 작은 사진(JPEG)을 준다.
     """
 
     permission_classes = [IsAuthenticated]
@@ -464,19 +496,25 @@ class EventImageView(APIView):
     def get(self, request, event_id):
         ev = get_object_or_404(InferenceEvent.objects.select_related("job"), event_id=event_id)
         if not has_device_access(request.user, ev.job.device_id):
-            return error_response(
-                "NOT_ASSIGNED_LINE",
-                "담당 라인이 아닙니다.",
-                status.HTTP_403_FORBIDDEN,
-            )
+            return not_assigned_response()
         image_bytes = read_inspection_image(ev.job.input_ref)
         if image_bytes is None:
             return error_response(
                 "IMAGE_NOT_FOUND",
-                "저장된 검사 사진이 없습니다.",
+                "저장된 검사 사진 없음",
                 status.HTTP_404_NOT_FOUND,
             )
-        content_type = IMAGE_CONTENT_TYPES.get(Path(ev.job.input_ref).suffix.lower(), "application/octet-stream")
+        if request.query_params.get("size") == "small":
+            image_bytes = make_small_image(image_bytes)
+            if image_bytes is None:
+                return error_response(
+                    "IMAGE_NOT_FOUND",
+                    "작은 사진을 만들 수 없는 형식",
+                    status.HTTP_404_NOT_FOUND,
+                )
+            content_type = "image/jpeg"
+        else:
+            content_type = IMAGE_CONTENT_TYPES.get(Path(ev.job.input_ref).suffix.lower(), "application/octet-stream")
         response = HttpResponse(image_bytes, content_type=content_type)
         response["X-Content-Type-Options"] = "nosniff"
         response["Cache-Control"] = "private, no-store"   # 공용 PC 에서 로그아웃 뒤에 남지 않게
@@ -492,35 +530,48 @@ class JobDetailView(APIView):
             id=job_id,
         )
         if not has_device_access(request.user, job.device_id):
-            return error_response(
-                "NOT_ASSIGNED_LINE",
-                "담당 라인이 아닙니다.",
-                status.HTTP_403_FORBIDDEN,
-            )
+            return not_assigned_response()
         # 화면이 202 접수 후 이 API 로 상태를 반복 조회한다 (I-05)
         log_event(logger, "job.status.poll", job_id=job.id, status=job.status)
         return Response(InspectionJobSerializer(job).data)
+
+
+class LatestJobView(APIView):
+    """I-08 장치의 가장 최근 검사 1건 (신호등이 1초마다 조회). 검사한 적이 없으면 204"""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        device = get_object_or_404(Device, device_id=request.query_params.get("device_id", ""))
+        if not has_device_access(request.user, device.id):
+            return not_assigned_response()
+        job = InspectionJob.objects.filter(device=device).select_related("event").order_by("-created_at", "-id").first()
+        if job is None:
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        event = getattr(job, "event", None)
+        return Response({
+            "job_id": str(job.id),
+            "device_id": device.device_id,
+            "status": job.status,
+            "decision": event.decision if event else None,
+            "predicted_label": event.predicted_label if event else None,
+            "error_message": job.error_message,
+            "created_at": job.created_at,
+        })
 
 
 class EventActionView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, pk):
-        ev = get_object_or_404(
-            InferenceEvent.objects.select_related("job__device", "ai_model", "decision_rule"),
-            pk=pk,
-        )
+        ev = get_object_or_404(events_for_response(), pk=pk)
         if not has_device_access(request.user, ev.job.device_id):
-            return error_response(
-                "NOT_ASSIGNED_LINE",
-                "담당 라인이 아닙니다.",
-                status.HTTP_403_FORBIDDEN,
-            )
+            return not_assigned_response()
         effective = ev.final_decision or ev.decision
         if effective != InferenceEvent.Decision.NG:
             return error_response(
                 "NOT_NG_EVENT",
-                "NG 판정 결과에만 조치를 기록할 수 있습니다.",
+                "NG 판정에만 조치 기록 가능",
                 status.HTTP_400_BAD_REQUEST,
             )
         serializer = NGActionSerializer(data=request.data)
@@ -552,10 +603,7 @@ class ReviewListView(APIView):
             return paginator.get_paginated_response(InspectionJobSerializer(page, many=True).data)
 
         qs = (
-            InferenceEvent.objects.select_related(
-                "job__device", "ai_model", "decision_rule", "reviewed_by", "action_by"
-            )
-            .prefetch_related("detections__detection_class")
+            events_for_response()
             .filter(decision=InferenceEvent.Decision.UNKNOWN, final_decision__isnull=True)
             .order_by("captured_at", "id")
         )
@@ -574,7 +622,7 @@ class EventReviewView(APIView):
         if ev.decision != InferenceEvent.Decision.UNKNOWN:
             return error_response(
                 "NOT_UNKNOWN_EVENT",
-                "판정보류(UNKNOWN) 결과만 최종 확정할 수 있습니다. 판정 정정은 관리 화면(Admin)에서 합니다.",
+                "판정보류(UNKNOWN)만 최종 확정 가능, 정정은 관리 화면(Admin)에서",
                 status.HTTP_400_BAD_REQUEST,
             )
         serializer = EventReviewSerializer(data=request.data)
@@ -591,16 +639,12 @@ class EventReviewView(APIView):
         if not saved:
             return error_response(
                 "ALREADY_REVIEWED",
-                "이미 검토한 판정입니다. 정정은 관리 화면(Admin)에서 합니다.",
+                "이미 검토한 판정, 정정은 관리 화면(Admin)에서",
                 status.HTTP_409_CONFLICT,
             )
         # refresh_from_db() 는 select_related 로 읽어 둔 연관 객체를 지워, 응답을 만들며 Job · 장치 · 모델 ·
         # 검토자 · 검출 · 클래스를 하나씩 다시 읽었다(쿼리 11개). 저장한 값과 연관 데이터를 한 번에 다시 읽는다.
-        ev = (
-            InferenceEvent.objects.select_related("job__device", "ai_model", "decision_rule", "reviewed_by", "action_by")
-            .prefetch_related(Prefetch("detections", queryset=DetectionResult.objects.select_related("detection_class")))
-            .get(pk=ev.pk)
-        )
+        ev = events_for_response().get(pk=ev.pk)
         return Response(InferenceEventSerializer(ev).data, status=status.HTTP_200_OK)
 
 
@@ -617,14 +661,14 @@ class JobRetryView(APIView):
             if job.status != InspectionJob.Status.FAILED:
                 return error_response(
                     "NOT_RETRYABLE",
-                    "실패(FAILED) 상태의 작업만 재시도할 수 있습니다.",
+                    "실패(FAILED) 상태의 작업만 재시도 가능",
                     status.HTTP_400_BAD_REQUEST,
                 )
             if job.retries.exists():
                 # 재시도 버튼 더블클릭 등으로 같은 Job 을 두 번 재시도해 AI 호출이 중복되는 것을 막는다.
                 return error_response(
                     "ALREADY_RETRIED",
-                    "이미 재시도한 작업입니다. 재시도로 만든 새 작업을 확인하세요.",
+                    "이미 재시도한 작업, 재시도로 만든 새 작업 확인 필요",
                     status.HTTP_409_CONFLICT,
                 )
             new_job = InspectionJob.objects.create(
@@ -643,7 +687,7 @@ class JobRetryView(APIView):
                 return Response(
                     {
                         "code": "QUEUE_UNAVAILABLE",
-                        "message": "재시도 작업을 접수하지 못했습니다. 잠시 후 다시 시도하세요.",
+                        "message": "재시도 작업 접수 실패, 잠시 후 다시 시도",
                         "job_id": str(new_job.id),
                     },
                     status=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -663,21 +707,21 @@ class HandoverView(APIView):
         target_date = _parse_iso_date(request.query_params.get("date")) or today_kst
         shift = request.query_params.get("shift") or cur_shift
         if shift not in {c[0] for c in HandoverNote.Shift.choices}:
-            return error_response("INVALID_SHIFT", "올바른 교대 구분이 아닙니다.", status.HTTP_400_BAD_REQUEST)
+            return error_response("INVALID_SHIFT", "올바르지 않은 교대 구분", status.HTTP_400_BAD_REQUEST)
 
         line_name = request.query_params.get("line")
         if not line_name:
             allowed_ids = accessible_device_ids(request.user)
             first_dev = Device.objects.filter(id__in=allowed_ids).order_by("id").first()
             if first_dev is None:
-                return error_response("NOT_ASSIGNED_LINE", "담당 라인이 없습니다.", status.HTTP_403_FORBIDDEN)
+                return error_response("NOT_ASSIGNED_LINE", "담당 라인 없음", status.HTTP_403_FORBIDDEN)
             line_name = first_dev.line_name
 
         line_devices = list(Device.objects.filter(line_name=line_name))
         if not line_devices:
-            return error_response("LINE_NOT_FOUND", "존재하지 않는 라인입니다.", status.HTTP_404_NOT_FOUND)
+            return error_response("LINE_NOT_FOUND", "존재하지 않는 라인", status.HTTP_404_NOT_FOUND)
         if not any(has_device_access(request.user, d.id) for d in line_devices):
-            return error_response("NOT_ASSIGNED_LINE", "담당 라인이 아닙니다.", status.HTTP_403_FORBIDDEN)
+            return not_assigned_response()
 
         return Response(build_handover_report(target_date, shift, line_name))
 
@@ -688,9 +732,9 @@ class HandoverView(APIView):
 
         line_devices = list(Device.objects.filter(line_name=v["line"]).order_by("id"))
         if not line_devices:
-            return error_response("LINE_NOT_FOUND", "존재하지 않는 라인입니다.", status.HTTP_404_NOT_FOUND)
+            return error_response("LINE_NOT_FOUND", "존재하지 않는 라인", status.HTTP_404_NOT_FOUND)
         if not any(has_device_access(request.user, d.id) for d in line_devices):
-            return error_response("NOT_ASSIGNED_LINE", "담당 라인이 아닙니다.", status.HTTP_403_FORBIDDEN)
+            return not_assigned_response()
 
         device = line_devices[0]
         values = {"note": v["note"], "written_by": request.user, "written_at": timezone.now()}
@@ -703,7 +747,7 @@ class HandoverView(APIView):
             if not saved:
                 return error_response(
                     "HANDOVER_LOCKED",
-                    "관리자가 확인 완료한 인수인계 메모는 수정할 수 없습니다.",
+                    "관리자가 확인한 인수인계 메모는 수정 불가",
                     status.HTTP_409_CONFLICT,
                 )
             note_obj = HandoverNote.objects.select_related("device", "written_by", "confirmed_by").get(pk=note_obj.pk)
@@ -722,7 +766,7 @@ class HandoverConfirmView(APIView):
         if not saved:
             return error_response(
                 "ALREADY_CONFIRMED",
-                "이미 확인한 인수인계입니다. 정정은 관리 화면(Admin)에서 합니다.",
+                "이미 확인한 인수인계, 정정은 관리 화면(Admin)에서",
                 status.HTTP_409_CONFLICT,
             )
         # refresh_from_db() 대신 장치 · 작성자 · 확인자를 한 번에 다시 읽는다 (쿼리 6 → 3)

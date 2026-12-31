@@ -8,7 +8,36 @@ static/kimchi/js/api.js 가 localStorage 의 토큰으로 GET /api/v1/auth/me/ �
 를 처리한다. 실제 데이터 권한은 각 API 가 JWT 로 다시 검사한다 (화면 제어 ≠ 서버 권한).
 /admin/ 은 Django 기본 관리 화면이라 세션 로그인을 따로 쓴다.
 """
+import math
+
+from django.contrib import admin
+from django.http import HttpResponse
 from django.shortcuts import redirect, render
+from rest_framework.throttling import SimpleRateThrottle
+
+
+class AdminLoginThrottle(SimpleRateThrottle):
+    """같은 IP 의 관리 화면 로그인 시도 제한. 서비스 로그인(A-02)과 따로 센다.
+
+    같이 세면 같은 인터넷을 쓰는 작업자들의 시도 때문에 관리자가 못 들어올 수 있다.
+    """
+
+    scope = "admin_login"
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
+
+
+def admin_login(request):
+    """SCR-07 /admin/login/ — Django 기본 로그인 화면에 시도 제한만 더한다."""
+    throttle = AdminLoginThrottle()
+    if request.method == "POST" and not throttle.allow_request(request, None):
+        seconds = math.ceil(throttle.wait() or 60)
+        return HttpResponse(
+            f"로그인 시도 초과, {seconds}초 뒤 다시 시도",
+            status=429, content_type="text/plain; charset=utf-8", headers={"Retry-After": str(seconds)},
+        )
+    return admin.site.login(request)
 
 
 def root_redirect(request):
@@ -53,3 +82,8 @@ def review_page(request):
 def dashboard(request):
     """SCR-06 /dashboard/ — 관리자 대시보드 (관리자 전용 — 작업자는 api.js 가 검사 화면으로 보낸다)."""
     return render(request, "kimchi/dashboard.html", {"active_nav": "dashboard", "auth_level": "staff"})
+
+
+def users_page(request):
+    """SCR-07 /users/ — 가입 승인 · 담당 라인 · 계정 삭제 화면 (관리자 전용 — 작업자는 api.js 가 검사 화면으로 보낸다)."""
+    return render(request, "kimchi/users.html", {"active_nav": "users", "auth_level": "staff"})

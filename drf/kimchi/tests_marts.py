@@ -12,6 +12,7 @@ import tempfile
 from datetime import datetime
 
 from django.contrib.auth import get_user_model
+from django.core.cache import caches
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -24,9 +25,13 @@ from unittest.mock import patch
 
 import pandas as pd
 
-from .lakehouse import clear_mart_cache, read_mart, refresh_marts
+from .lakehouse import (
+    MartValidationError, clear_mart_cache, lakehouse_root, marts_outdated, prune_auto_snapshots, read_mart, refresh_marts,
+    snapshot_dir,
+)
 from .services import evaluate_detections
-from .shifts import KST, kst_date_shift
+from .shifts import KST, shift_of
+from .tasks import refresh_marts_auto
 
 TMP = tempfile.mkdtemp(prefix="lakehouse-test-")
 
@@ -91,13 +96,70 @@ class MartBuildTests(TestCase):
         snap = refresh_marts()
         return snap, {n: read_mart(snap, n) for n in ["mart_shift", "mart_defect_type", "mart_device", "mart_model"]}
 
+    # ── 자동 집계 (Celery Beat) ──
+    def test_auto_refresh_runs_only_when_results_changed(self):
+        refresh_marts_auto()
+        first = MartSnapshot.objects.get()
+        self.assertEqual((first.source_count, first.summary["trigger"]), (6, "auto"))
+        refresh_marts_auto()   # 바뀐 것이 없으면 새로 만들지 않는다
+        self.assertEqual(MartSnapshot.objects.count(), 1)
+
+        self.make_event(kst(2026, 12, 4, 9, 0), self.dev1, boxes([(3, 0.9)]), 100)
+        refresh_marts_auto()
+        last = MartSnapshot.objects.latest("id")
+        self.assertEqual((MartSnapshot.objects.count(), last.source_count), (2, 7))
+        self.assertEqual(last.summary["totals"]["ng"], first.summary["totals"]["ng"] + 1)
+
+    def test_waiting_job_does_not_trigger_but_review_and_failure_do(self):
+        refresh_marts()   # 버튼으로 집계한 뒤에도 바뀐 것이 없으면 자동 집계는 쉰다
+        self.assertFalse(marts_outdated())
+        job = InspectionJob.objects.create(device=self.dev1, input_ref="t/wait.jpg", status="PENDING")
+        self.assertFalse(marts_outdated())
+        InspectionJob.objects.filter(pk=job.pk).update(status="FAILED")
+        self.assertTrue(marts_outdated())
+        refresh_marts()
+        InferenceEvent.objects.filter(event_id="T-1").update(final_decision="NG", reviewed_at=kst(2026, 12, 5, 9))
+        self.assertTrue(marts_outdated())
+
+    def test_auto_refresh_skips_while_another_is_running(self):
+        lock = caches["captures"]
+        lock.add("mart-refresh", 1, timeout=60)
+        self.addCleanup(lock.delete, "mart-refresh")
+        refresh_marts_auto()
+        self.assertEqual(MartSnapshot.objects.count(), 0)
+
+    def test_failed_auto_refresh_keeps_last_snapshot_and_leaves_no_folder(self):
+        snap = refresh_marts()
+        self.make_event(kst(2026, 12, 4, 9, 0), self.dev1, [], 100)
+        before = set(lakehouse_root().iterdir())
+        with patch("kimchi.lakehouse.validate", side_effect=MartValidationError("건수 불일치")):
+            refresh_marts_auto()
+        self.assertEqual(MartSnapshot.objects.get().pk, snap.pk)
+        self.assertEqual(set(lakehouse_root().iterdir()), before)
+        refresh_marts_auto()   # 잠금이 풀려 있어 다음 차례에 다시 집계한다
+        self.assertEqual(MartSnapshot.objects.count(), 2)
+
+    def test_prune_keeps_recent_auto_and_all_manual(self):
+        manual = refresh_marts()
+        auto = [refresh_marts(trigger="auto") for _ in range(3)]
+        self.assertEqual(prune_auto_snapshots(keep=2), 1)
+        self.assertEqual(set(MartSnapshot.objects.values_list("pk", flat=True)), {manual.pk, auto[1].pk, auto[2].pk})
+        self.assertFalse(snapshot_dir(auto[0]).exists())
+        self.assertTrue(snapshot_dir(manual).exists())
+
+    def test_photo_path_reaches_bronze_and_silver(self):
+        snap = refresh_marts()
+        self.assertIn('"job__input_ref": "t/1.jpg"', (snapshot_dir(snap) / "bronze_events.jsonl").read_text(encoding="utf-8"))
+        silver = read_mart(snap, "silver_events")
+        self.assertEqual(silver.set_index("event_id").loc["T-1", "input_ref"], "t/1.jpg")
+
     # ── 판정 · 교대 규칙 ──
     def test_shift_boundaries(self):
-        self.assertEqual(kst_date_shift(kst(2026, 12, 3, 7, 59))[1], "OFF_SHIFT")
-        self.assertEqual(kst_date_shift(kst(2026, 12, 3, 8, 0))[1], "DAY")
-        self.assertEqual(kst_date_shift(kst(2026, 12, 3, 15, 59))[1], "DAY")
-        self.assertEqual(kst_date_shift(kst(2026, 12, 3, 16, 0))[1], "NIGHT")
-        self.assertEqual(str(kst_date_shift(kst(2026, 12, 4, 0, 30))[0]), "2026-12-04")
+        self.assertEqual(shift_of(kst(2026, 12, 3, 7, 59))[1], "OFF_SHIFT")
+        self.assertEqual(shift_of(kst(2026, 12, 3, 8, 0))[1], "DAY")
+        self.assertEqual(shift_of(kst(2026, 12, 3, 15, 59))[1], "DAY")
+        self.assertEqual(shift_of(kst(2026, 12, 3, 16, 0))[1], "NIGHT")
+        self.assertEqual(str(shift_of(kst(2026, 12, 4, 0, 30))[0]), "2026-12-04")
 
     def test_decide_rules(self):
         d = lambda pairs: evaluate_detections(boxes(pairs), self.rule, self.classes)[0]
@@ -257,6 +319,49 @@ class MartBuildTests(TestCase):
 
         r = c.get(reverse("api-dashboard-devices"), {"shift": "EVENING"})
         self.assertEqual((r.status_code, r.json()["code"]), (400, "INVALID_SHIFT"))
+
+    def test_every_chart_bar_opens_a_history_list_with_the_same_count(self):
+        """그래프 막대를 누르면(dashboard.js historyUrl) 그 숫자와 같은 건수의 검사 이력이 나온다."""
+        # 관리자가 판정을 바꾼 검사와 시험용 장치의 검사가 있어도 어긋나지 않아야 한다
+        InferenceEvent.objects.filter(event_id="T-3").update(final_decision="OK", reviewed_at=kst(2026, 12, 5, 9))
+        test_dev = Device.objects.create(device_id="TEST-CAM01", name="시험", line_name="LINE1")
+        self.make_event(kst(2026, 12, 3, 9), test_dev, boxes([(3, 0.9)]), 100)
+        refresh_marts()
+        self.admin_client()
+
+        def history(**params):
+            r = self.client.get("/api/v1/events/", {**params, "basis": "dashboard"})
+            self.assertEqual(r.status_code, 200)
+            return r.json()["count"]
+
+        def chart(name, **params):
+            return self.client.get(f"/api/v1/dashboard/{name}/", params).json()
+
+        verdicts = [("ok", "OK"), ("ng", "NG"), ("unknown", "UNKNOWN")]
+        checked = 0
+        for period in ({}, {"from": "2026-12-03", "to": "2026-12-03"}, {"from": "2026-12-04"}, {"shift": "DAY"}):
+            shifts = chart("shifts", **period)
+            for row in shifts["by_shift"]:
+                for key, decision in verdicts:
+                    params = {**period, "shift": row["shift"], "decision": decision}
+                    if period.get("shift") in (None, row["shift"]):
+                        self.assertEqual(history(**params), row[key], params)
+                        checked += row[key]
+            for row in shifts["rows"]:
+                params = {"from": row["date"], "to": row["date"], "shift": row["shift"]}
+                self.assertEqual(history(**params), row["total"], params)
+            for item in chart("devices", **period)["items"]:
+                params = {**period, "device": item["device_id"]}
+                self.assertEqual(history(**params), item["total"], params)
+                self.assertEqual(history(**params, decision="NG"), item["ng"], params)
+            for item in chart("defect-types", **period)["items"]:
+                # 이물은 개수, 이력은 검사 건수다. 이 자료에는 한 사진에 같은 이물이 하나씩만 있어 둘이 같다
+                params = {**period, "class_id": item["class_id"]}
+                self.assertEqual(history(**params), item["count"], params)
+        self.assertGreater(checked, 10)
+        self.assertEqual(history(decision="UNKNOWN"), 2)            # AI 판정 기준: 확정한 검사도 들어간다
+        r = self.client.get("/api/v1/events/", {"decision": "UNKNOWN"})
+        self.assertEqual(r.json()["count"], 1)                       # 이력 기준: 확정한 판정(OK)으로 센다
 
     def test_api_failures_open_count_excludes_retried(self):
         c = self.admin_client()

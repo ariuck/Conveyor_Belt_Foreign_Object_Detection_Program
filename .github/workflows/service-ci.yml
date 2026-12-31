@@ -1,0 +1,82 @@
+# EC2 에 올리는 전체 서비스를 GitHub 서버에서 그대로 만들어 실행해 본다. 배포할 때와 같은 스크립트를 쓴다.
+# deploy/ec2/service.sh update 는 이 검사까지 통과한 버전만 EC2 에 올린다.
+name: 전체 서비스 CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ai-server/**'
+      - 'ai/subject8/models/final/service_single.pt'
+      - 'ci/**'
+      - 'compose.yaml'
+      - 'compose.override.yaml'
+      - 'deploy/**'
+      - 'drf/**'
+      - 'monitoring/**'
+      - '.github/workflows/service-ci.yml'
+  # 경로는 위 목록과 똑같이 적는다
+  pull_request:
+    paths:
+      - 'ai-server/**'
+      - 'ai/subject8/models/final/service_single.pt'
+      - 'ci/**'
+      - 'compose.yaml'
+      - 'compose.override.yaml'
+      - 'deploy/**'
+      - 'drf/**'
+      - 'monitoring/**'
+      - '.github/workflows/service-ci.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: service-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  service:
+    name: 전체 서비스 실행 · 검사 1건 · 백업 복원
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      # 이 검사에서만 쓰고 서버와 함께 사라지는 시험 계정
+      DJANGO_SUPERUSER_USERNAME: ci-admin
+      DJANGO_SUPERUSER_PASSWORD: ci-only-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            ai-server
+            ai/subject8/models/final
+            ci
+            deploy
+            drf
+            monitoring
+            scripts
+      - name: 이미지 생성 · 실행 · 추론과 화면 확인
+        run: bash deploy/ec2/service.sh start
+      - name: 로그인해서 검사 1건
+        run: |
+          docker compose --env-file .env --env-file .release -f compose.yaml -f deploy/ec2/compose.ec2.yaml exec -T \
+            -e DJANGO_SUPERUSER_USERNAME -e DJANGO_SUPERUSER_PASSWORD django \
+            python manage.py createsuperuser --noinput --email ci@example.com
+          python3 scripts/load_test_monitoring.py --base-url http://127.0.0.1 --count 1 --wait-seconds 120 \
+            --username "$DJANGO_SUPERUSER_USERNAME" --password "$DJANGO_SUPERUSER_PASSWORD" | tee result.txt
+          # 스크립트는 검사가 끝나기만 하면 0 으로 끝나므로 성공 건수를 직접 본다
+          grep -q '성공 1 ' result.txt
+      - name: 모니터링 확인
+        run: |
+          curl -fsS http://127.0.0.1:3000/api/health
+          # 수집 대상 5개가 모두 켜져 있고, 위에서 한 검사가 Worker 지표에 잡혔는지 본다
+          ask() { curl -fsSG http://127.0.0.1:9090/api/v1/query --data-urlencode "query=$1" | python3 -c 'import json, sys; print(int(float(json.load(sys.stdin)["data"]["result"][0]["value"][1])))'; }
+          sleep 15
+          [ "$(ask 'sum(up)')" = 5 ]
+          [ "$(ask 'sum(lab_worker_jobs_finished_total{outcome="success"})')" -ge 1 ]
+      - name: DB 백업과 복원 확인
+        run: bash deploy/ec2/service.sh restore-test
+      - name: 실패 시 로그 출력
+        if: failure()
+        run: docker ps -a && docker ps -aq | xargs -r -n 1 docker logs --tail 40

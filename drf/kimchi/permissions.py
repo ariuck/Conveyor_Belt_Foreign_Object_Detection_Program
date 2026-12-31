@@ -1,3 +1,4 @@
+from rest_framework import status
 from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 
@@ -26,3 +27,7 @@ def has_device_access(user, device_id):
 
 def error_response(code, message, status_code):
     return Response({"code": code, "message": message}, status=status_code)
+
+
+def not_assigned_response():
+    return error_response("NOT_ASSIGNED_LINE", "담당 라인 아님", status.HTTP_403_FORBIDDEN)

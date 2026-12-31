@@ -1,0 +1,116 @@
+# EC2 에서 전체 서비스를 운영용으로 실행하는 설정. compose.yaml 에 겹쳐 쓴다 (모니터링까지 9개 컨테이너).
+# 직접 실행하지 않고 deploy/ec2/service.sh 가 쓴다. 메모리 제한은 4GB 서버(c7i-flex.large) 기준이다.
+
+x-service: &service
+  restart: unless-stopped
+  # 로그가 디스크를 채우지 않게 한다
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  postgres:
+    <<: *service
+    mem_limit: 512m
+
+  redis:
+    <<: *service
+    mem_limit: 128m
+
+  # 모델이 들어 있는 CPU 전용 이미지를 쓴다. 모델 이름과 기준은 AI 서버만 배포할 때와 같은 파일에서 읽는다
+  ai-server:
+    <<: *service
+    image: kimchi-ai-cpu:${RELEASE:-local}
+    build: !override
+      context: .
+      dockerfile: deploy/ec2/Dockerfile.ai
+    environment: !reset null
+    env_file: ci/ai.env.example
+    volumes: !reset []
+    mem_limit: 2g
+
+  # 시작할 때 DB 구조와 화면 파일(CSS · JS)을 최신으로 맞춘다.
+  # Worker 프로세스는 1개다. 여러 개면 /metrics 숫자가 프로세스마다 따로 세어진다
+  django:
+    <<: *service
+    image: kimchi-backend:${RELEASE:-local}
+    command:
+      - sh
+      - -c
+      - >-
+        python manage.py migrate --noinput &&
+        python manage.py collectstatic --noinput &&
+        exec gunicorn mysite.wsgi --bind 0.0.0.0:8000 --workers 1 --threads 8
+        --timeout 60 --worker-tmp-dir /dev/shm --access-logfile -
+    ports: !reset []
+    environment:
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,django,${SITE_DOMAIN:-localhost}
+      DJANGO_SESSION_COOKIE_SECURE: ${SITE_DOMAIN:+1}
+      DJANGO_CSRF_COOKIE_SECURE: ${SITE_DOMAIN:+1}
+      # Gunicorn 은 정해진 스레드 8개만 쓰므로 DB 연결을 다시 써도 8개를 넘지 않는다
+      POSTGRES_CONN_MAX_AGE: "60"
+    volumes:
+      - static_data:/app/staticfiles
+    healthcheck:
+      start_period: 60s
+    mem_limit: 768m
+
+  # DB 구조가 최신이 된 뒤에 시작한다. 지표(:9101)를 내보내는 실행 명령은 공장 버전과 같은 것을 쓴다
+  worker:
+    <<: *service
+    extends:
+      file: compose.override.yaml
+      service: worker
+    image: kimchi-backend:${RELEASE:-local}
+    depends_on:
+      django:
+        condition: service_healthy
+    mem_limit: 768m
+
+  # 자동 집계 예약
+  beat:
+    <<: *service
+    image: kimchi-backend:${RELEASE:-local}
+    mem_limit: 256m
+
+  # 모니터링은 공장 버전의 설정을 그대로 쓰고 메모리만 제한한다.
+  # 서버 안에서만 열리므로 SSH 터널로 본다 (docs/12 2-5)
+  prometheus:
+    <<: *service
+    extends:
+      file: compose.override.yaml
+      service: prometheus
+    mem_limit: 256m
+
+  grafana:
+    <<: *service
+    extends:
+      file: compose.override.yaml
+      service: grafana
+    mem_limit: 384m
+
+  # 밖에서 들어오는 유일한 입구. SITE_DOMAIN 을 적으면 HTTPS 인증서를 자동으로 받는다.
+  # 적지 않으면 서버 안에서만 열리므로 SSH 터널로 접속한다
+  proxy:
+    <<: *service
+    image: caddy:2.11.9-alpine
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:${HTTP_PORT:-80}:80"
+      - "${WEB_BIND:-127.0.0.1}:${HTTPS_PORT:-443}:443"
+    environment:
+      SITE_ADDRESS: ${SITE_DOMAIN:-:80}
+    volumes:
+      # 파일 하나만 연결하면 새 버전으로 바뀐 파일을 찾지 못할 수 있어 폴더째 연결한다
+      - ./deploy/ec2/caddy:/etc/caddy:ro
+      - static_data:/srv/static:ro
+      - caddy_data:/data
+    depends_on:
+      django:
+        condition: service_healthy
+    mem_limit: 128m
+
+volumes:
+  static_data:
+  caddy_data:
+  prometheus_data:
+  grafana_data:

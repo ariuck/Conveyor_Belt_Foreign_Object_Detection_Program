@@ -4,55 +4,102 @@
 {% block title %}배추 이물 검사 · 김치워리어{% endblock %}
 
 {% block content %}
-<div class="panel">
-  <div class="row">
-    <label for="device-select"><strong>담당 장치</strong></label>
-    <select id="device-select"></select>
-    <button id="line-start-btn" type="button" class="ok-btn">▶ 라인 검사 시작</button>
-    <button id="line-stop-btn" type="button" class="danger">■ 라인 정지</button>
-    <input id="inspection-file" type="file" accept="image/*" title="실제 배추 이미지 선택 (FastAPI 추론)">
-    <button id="run-once-btn" type="button" class="primary">단건 검사 실행</button>
-    <div class="spacer"></div>
-    <div id="line-status-bar" class="muted">장치 상태 불러오는 중...</div>
-  </div>
-  <p id="inspection-message" class="msg"></p>
-</div>
+<h1 class="visually-hidden">배추 이물 검사</h1>
 
-<div class="grid-2">
-  <div class="panel">
-    <h2>검사 결과</h2>
-    <div id="result-card" class="muted">검사 대기 중</div>
-    <div id="ng-action-bar" class="row" style="margin-top:12px; display:none;">
-      <span class="muted">NG 조치:</span>
-      <button id="action-remove-btn" type="button" class="danger">제거</button>
+<!-- 휴대폰에서는 extra 를 접어 두고 [더 보기]로 편다 (common.css · inspection.js) -->
+<div id="inspection-tools" class="panel toolbar">
+  <div class="field line-pick">
+    <label for="device-select">담당 라인</label>
+    <select id="device-select"></select>
+  </div>
+  <div class="row extra">
+    <button id="line-start-btn" type="button">
+      <svg class="icon solid" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>라인 검사 시작
+    </button>
+    <button id="line-stop-btn" type="button" class="stop">
+      <svg class="icon solid" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5h9v9h-9z"/></svg>라인 정지
+    </button>
+  </div>
+  <div id="line-status-bar" class="run-state">라인 상태 불러오는 중...</div>
+
+  <div class="tool-break"></div>
+
+  <div class="field">
+    <label for="auto-interval" class="extra">카메라 검사</label>
+    <div class="row">
+    <button id="camera-run-btn" type="button" class="primary" title="카메라 PC 의 카메라로 한 장 찍어 바로 검사">
+      <svg class="icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 5h3l1.2-2h4.6l1.2 2h3v8h-13z"/><circle cx="8" cy="8.8" r="2.4"/></svg>카메라 촬영 검사
+    </button>
+    <select id="auto-interval" class="extra" title="자동 촬영 간격">
+      <option value="3">3초마다</option>
+      <option value="5" selected>5초마다</option>
+      <option value="10">10초마다</option>
+      <option value="15">15초마다</option>
+    </select>
+    <button id="auto-run-btn" type="button" title="멈출 때까지 정한 간격으로 찍어 검사">자동 검사 시작</button>
+    </div>
+  </div>
+
+  <div class="field push extra">
+    <label for="inspection-file">사진 파일 검사</label>
+    <div class="row">
+    <input id="inspection-file" type="file" accept="image/*" title="사진을 검사 사진 칸에 끌어다 놓아도 선택">
+    <button id="run-once-btn" type="button" disabled>단건 검사 실행</button>
+    </div>
+  </div>
+  <button id="more-tools-btn" type="button" class="small more" aria-expanded="false" aria-controls="inspection-tools">라인 시작 · 정지, 촬영 간격, 사진 파일</button>
+</div>
+<div id="auto-status" class="auto-status" hidden>
+  <strong>자동 검사 중</strong>
+  <span id="auto-counts"></span>
+  <span id="auto-next"></span>
+</div>
+<p id="inspection-message" class="msg" role="status" aria-live="polite"></p>
+
+<div class="split fill">
+  <section class="panel">
+    <div class="panel-head"><h2>검사 사진</h2><button id="photo-zoom-btn" type="button" class="small" title="사진을 누르거나 Esc 로 닫기">크게 보기</button></div>
+    <div id="photo-box" class="photo-box">
+      <canvas id="inspection-canvas" class="photo" width="1040" height="520" role="img" aria-label="검사 사진과 찾은 이물 위치"></canvas>
+      <p id="photo-note" class="photo-note"></p>
+    </div>
+    <div class="legend">
+      <span><i></i>실선 = NG (0.50 이상)</span>
+      <span class="hold"><i></i>점선 = 판정보류 (0.25 ~ 0.50)</span>
+    </div>
+  </section>
+
+  <section class="panel" aria-live="polite">
+    <div class="panel-head"><h2>검사 결과</h2></div>
+    <div id="result-card"><div class="verdict idle"><strong>검사 대기 중</strong></div></div>
+    <div id="ng-action-bar" class="row" style="margin-top:16px; display:none;">
+      <span class="muted">NG 조치</span>
+      <button id="action-remove-btn" type="button" class="primary">제거</button>
       <button id="action-reinput-btn" type="button">재투입</button>
     </div>
-    <h2 style="margin-top:16px;">찾은 이물 목록 (0.25 이상)</h2>
-    <ul id="detection-list" class="muted"><li>검출 내역 없음</li></ul>
-  </div>
-
-  <div class="panel">
-    <h2>검사 사진 / BBox</h2>
-    <canvas id="inspection-canvas" width="1040" height="640" style="width:100%; height:auto; border:1px solid var(--border); border-radius:8px; background:#0f172a;"></canvas>
-    <p class="muted" style="margin-top:8px;">실선 = NG (0.50 이상) · 점선 = 판정보류 (0.25 ~ 0.50)</p>
-  </div>
+    <h2 class="section">찾은 이물 목록 (0.25 이상)</h2>
+    <ul id="detection-list" class="found"><li class="none">검출 내역 없음</li></ul>
+  </section>
 </div>
 
-<div id="today-summary" class="cards">
-  <div class="card"><div class="k">전체 결과</div><div id="sum-total" class="v">0</div></div>
-  <div class="card"><div class="k">정상 (OK)</div><div id="sum-ok" class="v">0</div></div>
-  <div class="card"><div class="k">불량 (NG)</div><div id="sum-ng" class="v">0</div></div>
-  <div class="card"><div class="k">판정보류</div><div id="sum-unk" class="v">0</div></div>
-  <div class="card"><div class="k">불량 판정률</div><div id="sum-rate" class="v">-</div></div>
-</div>
-
-<div class="panel">
-  <div class="row">
-    <h2 style="margin:0;">최근 검사 목록</h2>
-    <div class="spacer"></div>
-    <a href="/history/">전체 이력 보기 →</a>
+<section class="panel">
+  <div class="panel-head">
+    <h2>최근 검사 목록 <span id="recent-line" class="muted"></span></h2>
+    <a href="/history/">전체 이력 보기</a>
   </div>
-  <div class="table-wrap" style="margin-top:10px;">
+  <!-- 판정 띠: 최근 검사 한 건이 한 칸. 누르면 위에 그 결과를 보여 준다 (inspection.js renderStrip) -->
+  <div id="recent-strip" class="strip" role="group" aria-label="최근 검사 판정 (왼쪽이 오래된 검사)"></div>
+  <div class="strip-ends"><span id="strip-from"></span><span id="strip-to"></span></div>
+
+  <dl id="today-summary" class="figures section">
+    <div><dt>최근 검사</dt><dd id="sum-total">0</dd></div>
+    <div><dt>정상 (OK)</dt><dd id="sum-ok">0</dd></div>
+    <div><dt>불량 (NG)</dt><dd id="sum-ng">0</dd></div>
+    <div><dt>판정보류</dt><dd id="sum-unk">0</dd></div>
+    <div><dt>불량 판정률</dt><dd id="sum-rate">-</dd></div>
+  </dl>
+
+  <div class="table-wrap section">
     <table>
       <thead>
         <tr>
@@ -69,9 +116,10 @@
       </tbody>
     </table>
   </div>
-</div>
+</section>
 {% endblock %}
 
 {% block extra_js %}
+<script src="{% static 'kimchi/js/photo.js' %}"></script>
 <script src="{% static 'kimchi/js/inspection.js' %}"></script>
 {% endblock %}

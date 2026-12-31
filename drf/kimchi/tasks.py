@@ -14,10 +14,12 @@ import time
 
 from celery import shared_task
 from django.conf import settings
+from django.core.cache import caches
 from django.db import OperationalError
 from django.utils import timezone
 
 from .ai_client import AIServerError
+from .lakehouse import MartValidationError, marts_outdated, prune_auto_snapshots, refresh_marts
 from .metrics import FINISHED, RETRIED, STAGE
 from .models import InspectionJob
 from .pipeline_log import log_event, ms_since
@@ -96,6 +98,26 @@ def run_inspection_job(job_id, experiment=None, attempt=0):
     log_event(logger, "task.done", job_id=job_id, status=job.status,
               event_id=event.event_id if event else None, error=(job.error_message or "").split(":", 1)[0] or None,
               task_ms=ms_since(t0), queue_wait_ms=queue_wait_ms)
+
+
+@shared_task(name="kimchi.refresh_marts_auto", ignore_result=True)
+def refresh_marts_auto():
+    """Celery Beat 가 settings.MART_REFRESH_SECONDS 마다 등록한다. 바뀐 검사 결과가 있을 때만 Data Mart 를 다시 만든다."""
+    lock = caches["captures"]   # Worker 가 여러 개여도 함께 쓰는 Redis. 집계가 길어질 때 겹쳐 실행하지 않는다
+    if not lock.add("mart-refresh", 1, timeout=300):
+        return
+    t0 = time.perf_counter()
+    try:
+        if not marts_outdated():
+            return
+        snapshot = refresh_marts(trigger="auto")
+        removed = prune_auto_snapshots()
+        log_event(logger, "mart.auto", snapshot_id=snapshot.id, source_count=snapshot.source_count,
+                  removed=removed, task_ms=ms_since(t0))
+    except MartValidationError as exc:   # 대시보드는 이전 집계를 그대로 보여 준다
+        log_event(logger, "mart.auto.fail", logging.ERROR, error=str(exc), task_ms=ms_since(t0))
+    finally:
+        lock.delete("mart-refresh")
 
 
 def enqueue_inspection_job(job, experiment=None, attempt=0):

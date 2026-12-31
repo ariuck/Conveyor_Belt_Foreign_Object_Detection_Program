@@ -1,4 +1,4 @@
-"""저장 후 응답을 만드는 API 의 쿼리 수 고정 (docs/05 1-3 ⑥ 추가 최적화, 2026-12-14).
+"""저장 후 응답을 만드는 API 의 쿼리 수 고정 (06 1-3 ⑥ 추가 최적화, 2026-12-14).
 
 R-02 판정 검토 · H-03 인수인계 확인은 저장한 뒤 refresh_from_db() 로 다시 읽어, 응답을 만들며 연관 객체를
 하나씩 다시 조회했다 (R-02 11개 · H-03 6개). 저장 뒤 select_related · prefetch 로 한 번에 읽는다.
@@ -56,11 +56,11 @@ class SaveThenRespondQueryCountTest(APITestCase):
             self.assertEqual(len(r.data["detections"]), n)
 
     def test_event_detail_query_count_does_not_grow_with_detections(self):
-        # Event + 관련 기준정보, DetectionResult + DetectionClass를 미리 읽는다.
+        # Event + 관련 기준정보 1 · DetectionResult + DetectionClass 1 을 미리 읽는다.
         # 검출 객체가 1개든 5개든 상세 API의 쿼리 수는 고정이어야 한다.
         for n in (1, 5):
             ev = self._unknown_event(n)
-            with self.subTest(detections=n), self.assertNumQueries(3):
+            with self.subTest(detections=n), self.assertNumQueries(2):
                 response = self.client.get(f"/api/v1/events/{ev.event_id}/")
             self.assertEqual(response.status_code, 200)
             self.assertEqual(len(response.data["detections"]), n)

@@ -16,7 +16,7 @@ cd ai/subject8
 
 | 입력 | 출력 |
 |---|---|
-| `configs/best_model_v10_2.yaml` (모델 목록 · 뒤집기 · 갈변 전담 모델 · Class 별 기준), 사진 | `predict`: 사진마다 `class_id` · `class_name` · `confidence` · `box` JSON (화면) / `check-val`: 전체 · Class 별 mAP, 갈변 기준별 찾은 박스 · 찾은 사진 · 잘못 알린 사진 (화면) |
+| `configs/best_model_v11_2.yaml` (모델 목록 · 뒤집기 · 갈변 전담 모델 · Class 별 기준), 사진 | `predict`: 사진마다 `class_id` · `class_name` · `confidence` · `box` JSON (화면) / `check-val`: 전체 · Class 별 mAP, 갈변 기준별 찾은 박스 · 찾은 사진 · 잘못 알린 사진 (화면) |
 
 ## 주요 구성요소
 

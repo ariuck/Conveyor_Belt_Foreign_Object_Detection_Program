@@ -49,7 +49,7 @@ def _is_number(value):
 
 
 def validate_predict_response(data):
-    """FastAPI /predict 응답이 03_API명세서 F-01 형식인지 확인한다. 틀리면 AI_BAD_RESPONSE.
+    """FastAPI /predict 응답이 04_API명세서 F-01 형식인지 확인한다. 틀리면 AI_BAD_RESPONSE.
 
     잘못된 값이 판정·DB 저장까지 내려가 500 오류나 RUNNING 상태로 멈추는 것을 막는다.
     반환: (detections, details, model_ref) — model_ref 는 {"model_key", "model_version"}: 실제로 추론한 모델.
@@ -162,7 +162,7 @@ def call_fastapi_predict(
         raise AIServerError("AI_SERVER_UNAVAILABLE", f"FastAPI 연결 끊김: {exc}", retryable=True)
     except ValueError as exc:   # JSON 이 아닌 응답 (JSONDecodeError · UnicodeDecodeError)
         _log_fastapi_error(job_id, "AI_BAD_RESPONSE", t0, detail=str(exc))
-        raise AIServerError("AI_BAD_RESPONSE", f"FastAPI 응답이 JSON 이 아닙니다: {exc}")
+        raise AIServerError("AI_BAD_RESPONSE", f"FastAPI 응답이 JSON 이 아님: {exc}")
     except Exception as exc:
         _log_fastapi_error(job_id, "AI_SERVER_ERROR", t0, logging.ERROR, exc_info=True, detail=f"{type(exc).__name__}: {exc}")
         raise AIServerError("AI_SERVER_ERROR", f"FastAPI 호출 오류: {exc}")

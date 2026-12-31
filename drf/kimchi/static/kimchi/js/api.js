@@ -1,4 +1,4 @@
-/* 공통 API 요청 함수 (공통개발규약.md 준수)
+/* 공통 API 요청 함수 (07_공통개발규약.md 준수)
  * - /api/v1/ 은 JWT: localStorage 의 Access 를 Authorization: Bearer 헤더로 보낸다.
  * - Access 가 만료돼 401 이 오면 Refresh 로 한 번만 재발급받고 같은 요청을 다시 보낸다.
  * - 재발급도 실패하면 토큰을 지우고 로그인 화면(/login/?expired=1)으로 보낸다.
@@ -108,7 +108,7 @@ async function apiFetch(url, options = {}, retried = false) {
       return apiFetch(url, options, true);
     }
     goLogin();
-    const err = new Error("로그인이 만료되었습니다. 다시 로그인하세요.");
+    const err = new Error("로그인 만료, 다시 로그인 필요");
     err.status = 401;
     throw err;
   }
@@ -146,17 +146,97 @@ async function apiFetch(url, options = {}, retried = false) {
   return data;
 }
 
-function setMsg(el, text, isOk = false) {
+// kind: false 오류(빨강) · true 완료(초록) · "info" 진행 중(회색) · "OK" "NG" "UNKNOWN" 판정 색
+function setMsg(el, text, kind = false) {
   if (!el) return;
   el.textContent = text || "";
-  el.classList.toggle("ok", Boolean(isOk));
+  el.classList.toggle("ok", kind === true || kind === "OK");
+  el.classList.toggle("info", kind === "info");
+  el.classList.toggle("hold", kind === "UNKNOWN");
 }
 
 function formatKst(iso) {
   if (!iso) return "-";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString("ko-KR", { hour12: false });
+  return d.toLocaleString("sv-SE", { timeZone: "Asia/Seoul" });   // 2026-12-29 20:42:23 — 표에서 자리가 맞는다
+}
+
+/* 판정 표시 — 검사 · 검사 이력 · 판정 검토 화면이 같은 모양을 쓴다 */
+const VERDICT_KO = { OK: "정상", NG: "불량", UNKNOWN: "판정보류" };
+
+// 표의 작은 판정 표시. 화면에는 UNKNOWN 대신 표준 용어 "판정보류"를 쓴다
+function decisionText(decision) {
+  return decision === "UNKNOWN" ? VERDICT_KO.UNKNOWN : decision;
+}
+
+// 큰 판정 면: <div class="verdict NG"><strong>불량</strong><span>NG</span></div>
+function verdictBlock(decision) {
+  const box = document.createElement("div");
+  box.className = `verdict ${decision}`;
+  const name = document.createElement("strong");
+  name.textContent = VERDICT_KO[decision] || decision;
+  box.appendChild(name);
+  if (decision !== "UNKNOWN") {
+    const code = document.createElement("span");
+    code.textContent = decision;
+    box.appendChild(code);
+  }
+  return box;
+}
+
+// [이름, 값] 목록을 <dl class="facts"> 로 만든다. 값은 글자 또는 요소
+function factList(rows) {
+  const dl = document.createElement("dl");
+  dl.className = "facts";
+  rows.forEach(([name, value]) => {
+    const dt = document.createElement("dt");
+    const dd = document.createElement("dd");
+    dt.textContent = name;
+    dd.append(value);
+    dl.append(dt, dd);
+  });
+  return dl;
+}
+
+// 이물 한 줄: 이름과 확신도(%). NG 기준 이상이면 빨강, 판정보류 범위면 노랑
+function foundItem(d) {
+  const li = document.createElement("li");
+  const name = document.createElement("span");
+  const conf = document.createElement("b");
+  name.textContent = d.class_label_ko;
+  conf.className = `badge ${d.display_status === "NG" ? "NG" : "UNKNOWN"}`;
+  conf.textContent = `${(d.confidence * 100).toFixed(1)}%`;
+  li.append(name, conf);
+  return li;
+}
+
+// 표의 한 줄 전체를 버튼처럼 쓴다 (마우스 · 터치 · 키보드 Enter · 스페이스)
+function clickableRow(tr, onOpen) {
+  tr.classList.add("clickable");
+  tr.tabIndex = 0;
+  tr.addEventListener("click", onOpen);
+  tr.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();   // 스페이스가 화면을 내리지 않게
+    onOpen();
+  });
+}
+
+// 좁은 화면에서는 상세가 목록 아래에 있어, 목록에서 고르면 상세로 내려가고 [목록으로]를 누르면 고른 줄로 돌아온다
+function showDetailPanel(panel) {
+  if (window.matchMedia("(max-width: 1080px)").matches) panel.scrollIntoView({ block: "start" });
+}
+
+function setupBackToList(button, list) {
+  button.addEventListener("click", () => (list.querySelector(".selected") || list).scrollIntoView({ block: "center" }));
+}
+
+function mutedText(text) {
+  const p = document.createElement("p");
+  p.className = "muted";
+  p.textContent = text;
+  return p;
 }
 
 /* 화면 접근 확인 — 로그인 사용자 · 관리자만 보는 화면 (body data-auth) */

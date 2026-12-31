@@ -8,10 +8,12 @@ function renderDetail(item) {
   const panel = document.getElementById("review-detail-panel");
   const unkBox = document.getElementById("review-unknown-actions");
   const failBox = document.getElementById("review-failed-actions");
+  const facts = document.getElementById("review-detail-facts");
   panel.textContent = "";
+  facts.textContent = "";
 
   if (!item) {
-    panel.textContent = "왼쪽 목록에서 항목을 선택하세요.";
+    panel.appendChild(mutedText("선택한 항목 없음"));
     unkBox.style.display = "none";
     failBox.style.display = "none";
     return;
@@ -20,34 +22,28 @@ function renderDetail(item) {
   if (activeTab === "unknown") {
     unkBox.style.display = "block";
     failBox.style.display = "none";
-    [
-      `결과 ID: ${item.event_id}`,
-      `장치 / 라인: ${item.device_id} (${item.line_name})`,
-      `촬영시각: ${formatKst(item.captured_at)}`,
-      `AI 판정: ${item.decision} (확신도: ${item.confidence != null ? item.confidence.toFixed(2) : "-"})`,
-      `사유: ${(item.reasons || []).join(", ") || "-"}`,
-      `이미지: ${item.input_ref || "-"}`,
-    ].forEach((t) => {
-      const p = document.createElement("p");
-      p.style.margin = "6px 0";
-      p.textContent = t;
-      panel.appendChild(p);
-    });
+    // 사유와 사진을 보고 바로 정할 수 있게 확정 버튼을 사진 바로 아래에 두고, 나머지 정보는 그 뒤에 둔다
+    panel.append(verdictBlock(item.decision), factList([
+      ["사유", (item.reasons || []).join(", ") || "-"],
+    ]), eventPhoto(item));
+    facts.appendChild(factList([
+      ["확신도", item.confidence != null ? item.confidence.toFixed(2) : "-"],
+      ["촬영시각", formatKst(item.captured_at)],
+      ["장치 / 라인", `${item.device_id} (${item.line_name})`],
+      ["결과 ID", item.event_id],
+      ["이미지", item.input_ref || "-"],
+    ]));
   } else {
     unkBox.style.display = "none";
     failBox.style.display = "block";
-    [
-      `작업 ID: ${item.id}`,
-      `장치 / 라인: ${item.device_id} (${item.line_name})`,
-      `발생시각: ${formatKst(item.created_at)}`,
-      `오류 메시지: ${item.error_message || "-"}`,
-      `이미지: ${item.input_ref || "-"}`,
-    ].forEach((t) => {
-      const p = document.createElement("p");
-      p.style.margin = "6px 0";
-      p.textContent = t;
-      panel.appendChild(p);
-    });
+    panel.append(verdictBlock("작업 실패"), factList([
+      ["오류 메시지", item.error_message || "-"],
+      ["발생시각", formatKst(item.created_at)],
+      ["장치 / 라인", `${item.device_id} (${item.line_name})`],
+      ["작업 ID", item.id],
+      ["이미지", item.input_ref || "-"],
+    ]));
+    panel.querySelector(".verdict span").remove();
   }
 }
 
@@ -55,8 +51,11 @@ async function loadQueue(type, preserveMsg = false) {
   activeTab = type;
   const msg = document.getElementById("review-message");
   const list = document.getElementById("review-queue-list");
-  document.getElementById("tab-unknown").classList.toggle("primary", type === "unknown");
-  document.getElementById("tab-failed").classList.toggle("primary", type === "failed");
+  ["unknown", "failed"].forEach((name) => {
+    const tab = document.getElementById(`tab-${name}`);
+    tab.classList.toggle("primary", type === name);
+    tab.setAttribute("aria-pressed", String(type === name));
+  });
   if (!preserveMsg) setMsg(msg, "");
   renderDetail(null);
 
@@ -68,24 +67,37 @@ async function loadQueue(type, preserveMsg = false) {
     if (!queueItems.length) {
       const li = document.createElement("li");
       li.className = "muted";
-      li.textContent = "검토 대기 항목이 없습니다.";
+      li.textContent = "검토 대기 항목 없음";
       list.appendChild(li);
       return;
     }
 
-    queueItems.forEach((item) => {
+    queueItems.forEach((item, index) => {
       const li = document.createElement("li");
-      if (type === "unknown") {
-        li.textContent = `[판정보류] ${item.event_id} · ${item.device_id} · ${(item.reasons || []).join(", ") || "-"}`;
-      } else {
-        li.textContent = `[실패] ${item.id.slice(0, 8)}… · ${item.device_id} · ${item.error_message || "FAILED"}`;
-      }
-      li.addEventListener("click", () => {
-        list.querySelectorAll("li").forEach((el) => el.classList.remove("selected"));
-        li.classList.add("selected");
+      const btn = document.createElement("button");
+      const reason = document.createElement("strong");
+      const where = document.createElement("span");
+      btn.type = "button";
+      where.className = "muted";
+      reason.textContent = type === "unknown"
+        ? (item.reasons || []).join(", ") || "사유 없음"
+        : item.error_message || "FAILED";
+      where.textContent = `${item.device_id} · ${formatKst(type === "unknown" ? item.captured_at : item.created_at)}`;
+      const text = document.createElement("span");
+      text.append(reason, where);
+      if (type === "unknown") btn.appendChild(smallPhoto(item));   // 실패 작업은 검사 결과가 없어 사진 조회(I-07)를 할 수 없다
+      btn.appendChild(text);
+      li.appendChild(btn);
+      const open = () => {
+        list.querySelectorAll("li").forEach((el) => el.classList.toggle("selected", el === li));
         renderDetail(item);
+      };
+      btn.addEventListener("click", () => {
+        open();
+        showDetailPanel(document.getElementById("review-detail"));
       });
       list.appendChild(li);
+      if (index === 0) open();   // 가장 오래된 항목부터 바로 처리할 수 있게 연다
     });
   } catch (err) {
     setMsg(msg, err.message);
@@ -101,7 +113,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!selectedItem) return;
     const reason = document.getElementById("review-reason-input").value.trim();
     if (!reason) {
-      setMsg(msg, "정정 사유를 입력하세요.");
+      setMsg(msg, "정정 사유 입력 필요");
       return;
     }
     btn.disabled = true;
@@ -112,7 +124,7 @@ document.addEventListener("DOMContentLoaded", () => {
         body: JSON.stringify({ final_decision: finalDecision, review_reason: reason }),
       });
       document.getElementById("review-reason-input").value = "";
-      setMsg(msg, `${finalDecision}로 최종 확정되었습니다.`, true);
+      setMsg(msg, `${finalDecision} 최종 확정`, true);
       await loadQueue("unknown", true);
     } catch (err) {
       setMsg(msg, err.message);
@@ -133,7 +145,7 @@ document.addEventListener("DOMContentLoaded", () => {
     setMsg(msg, "");
     try {
       await apiFetch(`/api/v1/jobs/${selectedItem.id}/retry/`, { method: "POST" });
-      setMsg(msg, "실패 작업 재시도 요청이 접수되었습니다.", true);
+      setMsg(msg, "실패 작업 재시도 요청 완료", true);
       await loadQueue("failed", true);
     } catch (err) {
       setMsg(msg, err.message);
@@ -142,6 +154,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
+  setupBackToList(document.getElementById("back-to-list-btn"), document.getElementById("review-queue-list"));
   const initialTab = new URLSearchParams(window.location.search).get("tab") === "failed" ? "failed" : "unknown";
   loadQueue(initialTab);
 });
