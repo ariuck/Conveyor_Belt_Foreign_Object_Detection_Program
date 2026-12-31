@@ -251,6 +251,7 @@ celery -A mysite worker -l info -c 4   # 동시 처리 4개 — 동시 검사가
 ```
 - **Worker 가 꺼져 있으면** 검사는 `PENDING`(화면: 검사 대기 중)으로 남았다가 Worker 를 켜면 처리된다. **Redis 가 꺼져 있으면** 검사 접수가 `503` 으로 거절되고 Job 은 `FAILED(QUEUE_ERROR)`.
 - 같은 검사는 `job_id` 로 Django · Worker · FastAPI 세 터미널 로그를 이어 볼 수 있다 (`event=job.created` → `task.start` → `fastapi.request` → `predict.done` → `db.save.done` → `task.done`).
+- **대시보드 자동 갱신**은 새 터미널에서 `celery -A mysite beat -l info -s /tmp/celerybeat-schedule` 를 함께 켜야 동작한다. 켜지 않으면 대시보드의 [데이터 갱신] 버튼으로 집계한다.
 - `INSPECTION_ASYNC=0` 으로 Django 를 띄우면 동기 처리(요청 안에서 추론 후 `201`)로 동작한다 — 시간 비교용.
 
 - 운영 DB 는 PostgreSQL 입니다 (⓪). `drf/.env` 가 없으면 SQLite3 로 동작하니, 실행 전 위 연결 확인 명령으로 `postgresql` 인지 확인합니다.
