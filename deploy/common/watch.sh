@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # [내 PC] AI 이미지 CI 를 30초마다 확인하고, 새 CI 가 성공하면 장비에 자동 배포한다.
-# 사용법: bash deploy/watch.sh [ec2|jetson]   (장비를 적지 않으면 ec2, 종료하려면 Ctrl+C)
+# 사용법: bash deploy/common/watch.sh [ec2|jetson]   (장비를 적지 않으면 ec2, 종료하려면 Ctrl+C)
 # 두 장비에 모두 배포하려면 터미널 2개에서 하나씩 실행한다.
 
 # 오류 발생 시 실행 중단
 set -euo pipefail
 
 # 프로젝트 최상위 폴더 이동
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 
 # 배포할 장비의 이미지 이름 읽기
 DEVICE="${1:-ec2}"
@@ -16,7 +16,7 @@ DEVICE="${1:-ec2}"
   exit 1
 }
 # shellcheck source=/dev/null
-source "deploy/$DEVICE.env"
+source "deploy/$DEVICE/$DEVICE.env"
 
 # 현재 GitHub 저장소 정보 가져오기
 REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner)
@@ -82,12 +82,12 @@ while sleep 30; do
   }
 
   # 배포 스크립트를 실행하여 장비에 자동 배포
-  if bash deploy/send.sh "$TAG" "$DEVICE"; then
+  if bash deploy/common/send.sh "$TAG" "$DEVICE"; then
     echo "CD 자동 배포 완료: $TAG"
     # 배포가 끝난 이미지 파일은 PC 에 남겨 두지 않는다
     rm -f "$D/image.tar.gz"
   else
     echo "CD 자동 배포 실패: 위 오류를 확인한 뒤 아래 명령으로 다시 시도하세요."
-    echo "bash deploy/send.sh $TAG $DEVICE"
+    echo "bash deploy/common/send.sh $TAG $DEVICE"
   fi
 done

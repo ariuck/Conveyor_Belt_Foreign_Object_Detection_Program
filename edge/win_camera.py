@@ -405,7 +405,8 @@ def run(server, camera, device, save=False, auto_seconds=None, live=None):
                 continue
         except ServerError as exc:
             print(f"서버 오류: {exc}", flush=True)
-            if exc.status in (401, 403, 404):    # 계정 · 담당 장치 · 장치 이름이 잘못됐다. 다시 해도 같다
+            # 계정 · 담당 장치 · 장치 이름이 잘못됐으면 다시 해도 같다. 촬영 요청만 사라진 것이면 다음 요청을 기다린다
+            if exc.status in (401, 403, 404) and exc.code != "CAPTURE_NOT_FOUND":
                 return 1
             time.sleep(RETRY_SECONDS)
         except (OSError, http.client.HTTPException, ValueError) as exc:

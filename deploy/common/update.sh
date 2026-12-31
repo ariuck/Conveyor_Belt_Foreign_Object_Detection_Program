@@ -28,7 +28,7 @@ set_gpu_options() {
     GPU_OPTIONS+=(-v "$(readlink -f "$libs/$name"):/opt/gpu/lib/$name:ro")
   done
   for name in "$python" "$cuda" "$libs/libnvinfer.so.10" "$libs/libnvinfer_plugin.so.10" "$libs/libnvonnxparser.so.10"; do
-    [ -e "$name" ] || fail "TensorRT 파일이 없습니다: $name (deploy/jetson.env 의 USE_GPU 를 0 으로 바꾸면 CPU 로 실행합니다)"
+    [ -e "$name" ] || fail "TensorRT 파일이 없습니다: $name (deploy/jetson/jetson.env 의 USE_GPU 를 0 으로 바꾸면 CPU 로 실행합니다)"
   done
 }
 

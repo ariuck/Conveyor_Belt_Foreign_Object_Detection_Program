@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # [내 PC] GitHub 을 거치지 않고 지금 폴더의 코드로 배포 파일을 만든다. main 에 합치기 전에 장비에서 시험할 때 쓴다.
-# 사용법: bash deploy/build.sh [ec2|jetson]   (끝나면 이어서 실행할 배포 명령을 알려 준다)
+# 사용법: bash deploy/common/build.sh [ec2|jetson]   (끝나면 이어서 실행할 배포 명령을 알려 준다)
 
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 
 DEVICE="${1:-jetson}"
 # 장비의 CPU 종류
@@ -16,7 +16,7 @@ case "$DEVICE" in
     ;;
 esac
 # shellcheck source=/dev/null
-source "deploy/$DEVICE.env"
+source "deploy/$DEVICE/$DEVICE.env"
 
 # GitHub 에서 만든 버전과 같은 형식. 가운데 값은 만든 시각이다.
 TAG="$(git rev-parse HEAD)-$(date +%Y%m%d%H%M%S)-1"
@@ -30,4 +30,4 @@ echo "$TAG" >"$D/tag.txt"
 docker rmi "$IMAGE:$TAG" >/dev/null
 
 echo "만든 파일: $D ($(du -h "$D/image.tar.gz" | cut -f1))"
-echo "배포하려면: bash deploy/send.sh $TAG $DEVICE"
+echo "배포하려면: bash deploy/common/send.sh $TAG $DEVICE"

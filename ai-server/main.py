@@ -7,7 +7,7 @@
 최고 성능 조합으로 실행 (GPU 필요, 사진 한 장 약 3초):
     AI_ENSEMBLE_CONFIG=../ai/subject8/configs/best_model_v11_2.yaml uvicorn main:app --host 127.0.0.1 --port 8001
 
-Jetson 에서는 deploy/Dockerfile.jetson 이 같은 파일을 ONNX 모델로 실행한다 (AI_WEIGHT_PATH 가 .onnx 로 끝나면 자동 선택).
+Jetson 에서는 deploy/jetson/Dockerfile.jetson 이 같은 파일을 ONNX 모델로 실행한다 (AI_WEIGHT_PATH 가 .onnx 로 끝나면 자동 선택).
 AI_ENGINE_PATH 에 GPU 용 모델 파일을 적으면 Jetson GPU 로 추론한다.
 """
 import logging
@@ -120,7 +120,7 @@ class ModelState:
 
     def load_onnx(self, path):
         """ONNX 모델 로딩. GPU 용 파일이 있으면 GPU 로 추론한다. Class 이름표가 서비스 기준과 다르면 쓰지 않는다."""
-        from onnx_detector import OnnxDetector
+        from jetson.onnx_detector import OnnxDetector
 
         detector = OnnxDetector(path, IMGSZ, CONF_THRESHOLD, ENGINE_PATH or None)
         if detector.names != CLASS_NAMES:

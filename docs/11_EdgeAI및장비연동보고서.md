@@ -45,7 +45,7 @@ flowchart LR
 
 ### 2-1. 실행 방식
 
-Jetson 은 PC 와 CPU 종류가 달라(ARM64) PC 이미지를 그대로 쓸 수 없습니다. 같은 `ai-server` 코드로 Jetson 용 이미지([`Dockerfile.jetson`](../deploy/Dockerfile.jetson))를 따로 만듭니다.
+Jetson 은 PC 와 CPU 종류가 달라(ARM64) PC 이미지를 그대로 쓸 수 없습니다. 같은 `ai-server` 코드로 Jetson 용 이미지([`Dockerfile.jetson`](../deploy/jetson/Dockerfile.jetson))를 따로 만듭니다.
 
 | 항목 | PC · EC2 | Jetson | 이렇게 정한 이유 |
 | :--- | :--- | :--- | :--- |
@@ -64,7 +64,7 @@ Jetson 은 PC 와 CPU 종류가 달라(ARM64) PC 이미지를 그대로 쓸 수 
 
 이미지 크기로 계산한 값입니다. Docker 설정에 따라 압축본을 함께 보관해 이미지 1개가 약 0.8GB 가 될 수 있고, 그때는 가장 많을 때 약 2.5GB 입니다. 어느 쪽이든 4.4GB 안에 들어갑니다. PyTorch 와 TensorRT 는 이미지에 넣지 않습니다. 실제 여유는 Jetson 에서 `df -h /` 와 `docker system df` 로 확인합니다.
 
-`AI_WEIGHT_PATH` 가 `.onnx` 로 끝나면 [`onnx_detector.py`](../ai-server/onnx_detector.py) 로 분기하며, `AI_ENGINE_PATH`(`best.engine`)와 `USE_GPU=1` 이 함께 설정되면 TensorRT GPU([`trt_session.py`](../ai-server/trt_session.py))로 추론하고 실패 시 ONNX Runtime CPU로 폴백합니다. 지금 무엇으로 추론하는지는 `/health` 의 `runtime` 으로 확인합니다 (`tensorrt` 는 GPU, `onnx` 는 CPU).
+`AI_WEIGHT_PATH` 가 `.onnx` 로 끝나면 [`onnx_detector.py`](../ai-server/jetson/onnx_detector.py) 로 분기하며, `AI_ENGINE_PATH`(`best.engine`)와 `USE_GPU=1` 이 함께 설정되면 TensorRT GPU([`trt_session.py`](../ai-server/jetson/trt_session.py))로 추론하고 실패 시 ONNX Runtime CPU로 폴백합니다. 지금 무엇으로 추론하는지는 `/health` 의 `runtime` 으로 확인합니다 (`tensorrt` 는 GPU, `onnx` 는 CPU).
 
 ### 2-2. 변환 전후 비교 (2026-12-29, PC)
 
@@ -244,7 +244,7 @@ flowchart LR
 - **`http://` 는 거절합니다.** 인터넷에서는 비밀번호가 그대로 보이기 때문에 보내기 전에 멈추고 `https://` 주소를 알려 줍니다. 이 PC 와 공장 안 네트워크 주소(`127.0.0.1`, `192.168.x.x` 등)는 `http://` 도 됩니다.
 - **EC2 를 껐다 켜면 주소가 바뀝니다.** 고정 IP 를 쓰지 않으면 `SERVER` 를 다시 적습니다.
 - **사진은 요청한 뒤 20초 안에 도착해야 합니다.** 1.4MB 사진은 올리기 1Mbps 에서 13초가 걸렸습니다.
-- **자동 검사는 디스크를 씁니다.** 1.4MB 사진을 7초마다 보내면 한 시간에 약 0.7GB 입니다. 남은 용량은 `bash deploy/service.sh status` 로 보고, 오래된 사진은 EC2 에서 `docker exec kimchi-service-django-1 python manage.py cleanup_inspection_images --days 7` 로 대상을 본 뒤 `--execute` 를 붙여 지웁니다 ([12](12_서비스배포및운영보고서.md) 2-4).
+- **자동 검사는 디스크를 씁니다.** 1.4MB 사진을 7초마다 보내면 한 시간에 약 0.7GB 입니다. 남은 용량은 `bash deploy/ec2/service.sh status` 로 보고, 오래된 사진은 EC2 에서 `docker exec kimchi-service-django-1 python manage.py cleanup_inspection_images --days 7` 로 대상을 본 뒤 `--execute` 를 붙여 지웁니다 ([12](12_서비스배포및운영보고서.md) 2-4).
 
 **확인 결과 (2026-12-31, PC 에서 EC2 와 같은 설정으로 실행. 카메라 대신 배추 사진 2944×1728 · 1.4MB, 인터넷은 왕복 0.15초로 흉내 냄)**
 
@@ -301,7 +301,7 @@ CPU 로는 사진 한 장에 2.4초가 걸려 라인 속도를 따라가기 어�
 | 정한 것 | 이유 |
 | :--- | :--- |
 | TensorRT | JetPack 에 이미 설치되어 있어 새로 받을 것이 없다. 남은 디스크가 1.9GB 라 PyTorch 를 넣기 어렵다 |
-| 마지막 좌표 계산은 GPU 에서 뺀다 | GPU 는 16비트로 계산해 큰 좌표가 1픽셀 단위로 반올림된다. 이 계산만 [`trt_session.py`](../ai-server/trt_session.py) 에서 32비트로 한다 |
+| 마지막 좌표 계산은 GPU 에서 뺀다 | GPU 는 16비트로 계산해 큰 좌표가 1픽셀 단위로 반올림된다. 이 계산만 [`trt_session.py`](../ai-server/jetson/trt_session.py) 에서 32비트로 한다 |
 | 가장 가벼운 변환 설정 | 변환이 11분에서 1분 34초로 준다. 추론은 0.06초에서 0.10초로 늘지만 전체 시간에서는 차이가 작다 |
 | 입력 세로 1280 ~ 1600 | 배추 사진(4848×2704)과 다흥 카메라 사진(2944×1728, 2864×1840)을 모두 받는다. 범위를 벗어난 사진은 CPU 로 처리해 검사가 멈추지 않는다 |
 
@@ -345,10 +345,10 @@ CPU 로는 사진 한 장에 2.4초가 걸려 라인 속도를 따라가기 어�
 **모델을 바꿀 때** 는 Jetson 용 파일도 다시 만듭니다. 만들지 않으면 서버가 켜질 때 두 파일이 다르다고 알리고 추론을 시작하지 않습니다.
 
 ```bash
-bash deploy/make_engine.sh best.onnx
+bash deploy/jetson/make_engine.sh best.onnx
 ```
 
-[`deploy/jetson.env`](../deploy/jetson.env) 의 `USE_GPU` 를 `0` 으로 바꿔 배포하면 CPU 로 돌아갑니다.
+[`deploy/jetson/jetson.env`](../deploy/jetson/jetson.env) 의 `USE_GPU` 를 `0` 으로 바꿔 배포하면 CPU 로 돌아갑니다.
 
 ---
 
@@ -377,25 +377,25 @@ bash deploy/make_engine.sh best.onnx
 2. PC 의 `~/.config/kimchi/target` 에 `PI_HOST=계정@주소` 를 적고 보냅니다. 시험 → 전송 → 파일 대조(SHA-256) 순서로 진행하고, 이전 파일은 `~/kimchi-light-old` 에 남습니다.
 
    ```bash
-   bash deploy/send_light.sh
+   bash deploy/common/send_light.sh
    ```
 
 3. 같은 파일에 신호등용 계정을 `LIGHT_USER=` · `LIGHT_PASSWORD=` 로 적고 신호등을 켭니다. PC 의 김치 프로그램(Compose)이 켜져 있어야 합니다.
 
    ```bash
-   bash deploy/run_light.sh
+   bash deploy/common/run_light.sh
    ```
 
 4. PC 브라우저로 `http://127.0.0.1:18080` 을 엽니다. 끝내려면 `Ctrl+C` 를 누릅니다. Raspberry Pi 의 프로그램도 함께 꺼집니다.
 
-[`run_light.sh`](../deploy/run_light.sh) 는 SSH 연결 하나로 두 방향을 잇습니다. Raspberry Pi 는 PC 의 Django 를, PC 는 신호등 화면(18080)을 봅니다. 두 포트 모두 다른 장비에는 열리지 않습니다.
+[`run_light.sh`](../deploy/common/run_light.sh) 는 SSH 연결 하나로 두 방향을 잇습니다. Raspberry Pi 는 PC 의 Django 를, PC 는 신호등 화면(18080)을 봅니다. 두 포트 모두 다른 장비에는 열리지 않습니다.
 
 **서버 버전(EC2)에 연결하기**
 
 EC2 를 인터넷에 공개한 뒤([12](12_서비스배포및운영보고서.md) 2-5) 주소를 앞에 적어 켭니다. Raspberry Pi 가 인터넷으로 EC2 에 직접 접속하므로 PC 의 김치 프로그램은 꺼져 있어도 됩니다.
 
 ```bash
-SERVER=https://내도메인 bash deploy/run_light.sh
+SERVER=https://내도메인 bash deploy/common/run_light.sh
 ```
 
 - EC2 의 계정이 공장 PC 와 다르면 `~/.config/kimchi/target` 에 `EC2_LIGHT_USER=` · `EC2_LIGHT_PASSWORD=` 를 더 적습니다.
@@ -526,7 +526,7 @@ Jetson 검사 1건이 완료되면 수동 갱신 없이 `Celery Beat`(30초 주�
 
 - **Jetson 의 CPU 배추 사진 값** 은 2026-12-30 에 4848×2704 사진으로 쟀습니다. `exp050` 은 사진 3장으로 검사한 5건(중앙값 2.6초), `exp268` 은 사진 1장을 6번 추론한 값(중앙값 2.5초)입니다. 사진이 달라 두 모델의 속도 차이로 보지 않습니다. 메모리와 접수 → 저장 시간은 `exp050` 으로 잰 값입니다. 접수 → 저장에는 사진 전송과 대기 시간이 들어 있습니다.
 - **CPU 로 추론하면 Jetson 이 PC 보다 느립니다.** 같은 시험 그림(1600×900, 입력 2240, CPU)을 11장씩 두 번 재서 중앙값이 3.1초 · 3.3초였습니다 (가장 짧은 값 2.9초, 가장 긴 값 4.3초). 같은 그림을 PC 의 `ai-server` 컨테이너(PyTorch CPU)에서 재면 0.48초입니다. 표의 441ms 는 실제 사진을 다른 조건에서 잰 값이라 바로 비교하지 않습니다.
-- **PC 와 Jetson 의 결과는 거의 같지만 완전히 같지는 않습니다.** 인쇄 사진 10장을 `compose.edge.yaml` 로 PC(CPU)에서 다시 추론하니 9장의 판정이 같았습니다. 다른 1장은 Jetson 확신도 0.518 로 `NG`, PC 는 0.50 에 못 미쳐 판정보류입니다. 찾은 상자가 같은 사진에서 확신도 차이는 최대 0.074 였습니다. 사진을 푼 값은 두 장비가 같고, OpenCV 로 크기를 줄일 때 CPU 종류에 따라 픽셀 값이 최대 1(0 ~ 255 중) 달라졌습니다. Jetson 끼리는 같은 사진을 다시 추론해도 차이가 0 입니다. 현장 판정은 Jetson 결과를 기준으로 합니다.
+- **PC 와 Jetson 의 결과는 거의 같지만 완전히 같지는 않습니다.** 인쇄 사진 10장을 `deploy/jetson/compose.edge.yaml` 로 PC(CPU)에서 다시 추론하니 9장의 판정이 같았습니다. 다른 1장은 Jetson 확신도 0.518 로 `NG`, PC 는 0.50 에 못 미쳐 판정보류입니다. 찾은 상자가 같은 사진에서 확신도 차이는 최대 0.074 였습니다. 사진을 푼 값은 두 장비가 같고, OpenCV 로 크기를 줄일 때 CPU 종류에 따라 픽셀 값이 최대 1(0 ~ 255 중) 달라졌습니다. Jetson 끼리는 같은 사진을 다시 추론해도 차이가 0 입니다. 현장 판정은 Jetson 결과를 기준으로 합니다.
 - **신호등은 최근 1건만 보여 줍니다.** 1초 안에 여러 검사가 끝나면 앞의 결과는 신호등에 나오지 않습니다. 모든 결과는 검사 이력(`SCR-04`)에 남습니다.
 - **신호등은 안전장치가 아닙니다.** 네트워크로 결과를 보여 줄 뿐 컨베이어를 멈추지 않습니다.
 - **CPU 로는 1분에 20장 안팎만 처리합니다.** 한 장씩 처리하기 때문입니다. 그래서 GPU 로 추론합니다 (2-6).

@@ -69,7 +69,7 @@
 
 ## 4. Jetson 32GB 최적화 및 TensorRT 현실 검토
 
-### 현재 파이프라인 (`origin/main` · `deploy/Dockerfile.jetson`)
+### 현재 파이프라인 (`origin/main` · `deploy/jetson/Dockerfile.jetson`)
 - PyTorch·Ultralytics를 제외한 멀티스테이지 ONNX Runtime CPU 이미지(~0.5GB)로 4.4GB microSD에서 안전하게 자동 배포·롤백 가능.
 
 ### TensorRT FP16 도입 검토 (장단점)
@@ -77,7 +77,7 @@
 - **Docker CI/CD에 바로 넣기 어려운 이유 4가지**:
   1. **디스크 용량**: `l4t-tensorrt` 베이스 이미지가 수 GB로 4.4GB 여유 공간에서 디스크 부족 위험.
   2. **CI 빌드 불가**: `.engine`은 실물 Jetson GPU 종속이라 GPU 없는 GitHub Actions에서 사전 빌드 불가(현장 최초 기동 시 3~8분 소요 → `probe.py` 타임아웃 위험).
-  3. **메모리 제한**: `deploy/jetson.env`의 `MEMORY_LIMIT=2500m`에서 2240 동적 엔진 빌드 시 OOM 위험.
+  3. **메모리 제한**: `deploy/jetson/jetson.env`의 `MEMORY_LIMIT=2500m`에서 2240 동적 엔진 빌드 시 OOM 위험.
   4. **Python 버전 불일치**: Docker는 Python 3.14, Jetson 호스트 TensorRT는 Python 3.10.12.
 - **권장 2트랙 전략**:
   1. **운영/연동 배포**: 현재 ONNX CPU Docker 파이프라인 유지 + 젯슨 전원 최대화(`sudo nvpmodel -m 2 && sudo jetson_clocks`) + 단일 모델(`soup_v8_samebasin_263_266`/`soup3`) 교체 검토.

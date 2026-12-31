@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # [내 PC] 내려받은 배포 파일을 장비로 보내고 update.sh 를 실행한다.
-# 사용법: bash deploy/send.sh <TAG> [ec2|jetson]   (장비를 적지 않으면 ec2)
+# 사용법: bash deploy/common/send.sh <TAG> [ec2|jetson]   (장비를 적지 않으면 ec2)
 # 준비물: ~/.config/kimchi/target, ~/kimchi-releases/<장비>/<TAG>/
 #   target 파일에는 쓰는 장비의 값만 적는다.
 #     EC2     KEY=키파일경로   EC2_IP=주소
@@ -15,7 +15,7 @@ fail() {
 }
 
 # 프로젝트 최상위 폴더로 이동
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 
 # GitHub CI 에서 생성한 이미지 태그 전달받기 (커밋SHA-실행ID-시도번호)
 TAG="${1:?배포할 TAG를 입력하세요}"
@@ -49,8 +49,8 @@ test "$(cat "$D/tag.txt")" = "$TAG" || fail "tag.txt와 배포할 TAG가 다릅�
 # 이미지를 보내기 전에 장비의 메모리와 디스크가 충분한지 먼저 확인
 echo "[send] $DEVICE 확인과 폴더 준비: ~/kimchi/$TAG"
 ssh "${SSH_OPTIONS[@]}" "$HOST" "mkdir -p ~/kimchi/$TAG"
-scp "${SSH_OPTIONS[@]}" deploy/update.sh "$HOST:kimchi/$TAG/"
-scp "${SSH_OPTIONS[@]}" "deploy/$DEVICE.env" "$HOST:kimchi/$TAG/device.env"
+scp "${SSH_OPTIONS[@]}" deploy/common/update.sh "$HOST:kimchi/$TAG/"
+scp "${SSH_OPTIONS[@]}" "deploy/$DEVICE/$DEVICE.env" "$HOST:kimchi/$TAG/device.env"
 ssh "${SSH_OPTIONS[@]}" "$HOST" "bash ~/kimchi/$TAG/update.sh $TAG check"
 
 # Docker 이미지, 환경설정, 테스트 스크립트 전송

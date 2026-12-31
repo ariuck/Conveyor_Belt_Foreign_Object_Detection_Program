@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # [내 PC] 신호등 프로그램을 시험한 뒤 Raspberry Pi 로 보내고, 도착한 파일이 같은지 확인한다.
-# 사용법: bash deploy/send_light.sh
+# 사용법: bash deploy/common/send_light.sh
 # 준비물: ~/.config/kimchi/target 에 PI_HOST=계정@주소 (비밀번호를 물으면 Raspberry Pi 비밀번호를 입력한다)
 
 set -euo pipefail
-cd "$(dirname "$0")/../edge"
+cd "$(dirname "$0")/../../edge"
 
 TARGET="$HOME/.config/kimchi/target"
 test -s "$TARGET" || {
@@ -36,4 +36,4 @@ tar -cf - "${FILES[@]}" | ssh -o ConnectTimeout=10 "$PI_HOST" "set -e
   if [ -d kimchi-light ]; then mv kimchi-light kimchi-light-old; fi
   mv kimchi-light-new kimchi-light"
 
-echo "[light] 완료. 신호등을 켜려면: bash deploy/run_light.sh"
+echo "[light] 완료. 신호등을 켜려면: bash deploy/common/run_light.sh"

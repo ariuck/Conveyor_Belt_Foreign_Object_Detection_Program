@@ -1,5 +1,5 @@
 # EC2 에서 전체 서비스를 운영용으로 실행하는 설정. compose.yaml 에 겹쳐 쓴다 (모니터링까지 9개 컨테이너).
-# 직접 실행하지 않고 deploy/service.sh 가 쓴다. 메모리 제한은 4GB 서버(c7i-flex.large) 기준이다.
+# 직접 실행하지 않고 deploy/ec2/service.sh 가 쓴다. 메모리 제한은 4GB 서버(c7i-flex.large) 기준이다.
 
 x-service: &service
   restart: unless-stopped
@@ -23,7 +23,7 @@ services:
     image: kimchi-ai-cpu:${RELEASE:-local}
     build: !override
       context: .
-      dockerfile: deploy/Dockerfile.ai
+      dockerfile: deploy/ec2/Dockerfile.ai
     environment: !reset null
     env_file: ci/ai.env.example
     volumes: !reset []
@@ -101,7 +101,7 @@ services:
       SITE_ADDRESS: ${SITE_DOMAIN:-:80}
     volumes:
       # 파일 하나만 연결하면 새 버전으로 바뀐 파일을 찾지 못할 수 있어 폴더째 연결한다
-      - ./deploy/caddy:/etc/caddy:ro
+      - ./deploy/ec2/caddy:/etc/caddy:ro
       - static_data:/srv/static:ro
       - caddy_data:/data
     depends_on:

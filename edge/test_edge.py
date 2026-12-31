@@ -339,6 +339,15 @@ class CameraTest(QuietTest):
         handle(FakeServer(), BrokenCamera(), "capture-1")
         self.assertEqual(calls, [("capture-1", "USB 끊김")])
 
+    def test_lost_capture_does_not_stop_program_but_wrong_device_does(self):
+        server, camera = MagicMock(), MagicMock()
+        camera.shoot.return_value = b"jpeg"
+        server.take.side_effect = ["a" * 32, ServerError(404, "", "장치 없음")]
+        server.send_photo.side_effect = ServerError(404, "CAPTURE_NOT_FOUND", "없거나 지난 촬영 요청")
+        with patch.object(win_camera.time, "sleep"):
+            self.assertEqual(win_camera.run(server, camera, "LINE1-CAM01"), 1)
+        self.assertEqual(server.take.call_count, 2)      # 요청이 사라진 뒤에도 다음 요청을 물어봤다
+
     def test_photo_sent_again_while_server_is_still_working(self):
         server, camera = MagicMock(), MagicMock()
         camera.shoot.return_value = b"jpeg"
