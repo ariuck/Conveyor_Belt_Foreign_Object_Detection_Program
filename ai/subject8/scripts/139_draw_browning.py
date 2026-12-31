@@ -1,6 +1,7 @@
 """모델 표시를 보지 않고 사람이 갈변을 처음부터 그리는 화면과 채점. GPU 없이 된다.
 
     .venv/bin/python scripts/139_draw_browning.py make [폴더]     → data/review_draw/index.html + photos/ (회사 사진이라 Git 에 올리지 않는다)
+    .venv/bin/python scripts/139_draw_browning.py one [파일]      → 사진까지 넣은 파일 하나 (약 19MB). 다른 컴퓨터에서 표시할 때 쓴다
     .venv/bin/python scripts/139_draw_browning.py score 갈변표시.csv   → reports/06_browning/drawn_val20.csv
 이유: 지금 갈변 라벨은 대부분 모델이 찾은 자리를 AI 가 판정한 것이다. 최종 모델은 그런 곳은 96% 를 찾지만 사람이 단 곳은 58% 만 찾는다 (scripts/109 source).
 정한 것 (결과를 보기 전, 2026-12-31):
@@ -11,6 +12,7 @@
   ⑤ 사람이 그린 갈변 중 지금 라벨에 없는 곳이 20% 이상이면 Train 라벨도 사람이 다시 단다. 20% 미만이면 라벨을 더 달지 않는다
 이 결과로 최종 모델을 바꾸지 않는다. 20장뿐이라 모델끼리 비교하기에는 적다.
 """
+import base64
 import csv
 import importlib.util
 import json
@@ -54,6 +56,20 @@ def make(out=ROOT / "data/review_draw"):
     assert "/*DATA*/[]" in page
     (out / "index.html").write_text(page.replace("/*DATA*/[]", json.dumps(S)), encoding="utf-8")
     print(out / "index.html", len(S), "장")
+
+
+def one(out=ROOT / "data/review_draw/갈변표시.html"):
+    """사진은 WebP(품질 85)로 줄여 넣는다. 크기는 원본 그대로다"""
+    import cv2
+    S, F = pick(), {}
+    for s in S:
+        im = cv2.imread(str(ROOT / f"data/yolo_v10/images/val/{s}.jpg"))
+        F[s] = "data:image/webp;base64," + base64.b64encode(cv2.imencode(".webp", im, [cv2.IMWRITE_WEBP_QUALITY, 85])[1]).decode()
+    page = (ROOT / "scripts/139_draw_browning.html").read_text(encoding="utf-8")
+    assert "/*DATA*/[]" in page and "/*PHOTOS*/{}" in page
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
+    Path(out).write_text(page.replace("/*DATA*/[]", json.dumps(S)).replace("/*PHOTOS*/{}", json.dumps(F)), encoding="utf-8")
+    print(out, len(S), "장", round(Path(out).stat().st_size / 1e6, 1), "MB")
 
 
 def pair(A, B, how):
@@ -123,6 +139,8 @@ def score(f, thr=0.2):
 if __name__ == "__main__":
     if argv[1:2] == ["make"]:
         make(*argv[2:3])
+    elif argv[1:2] == ["one"]:
+        one(*argv[2:3])
     elif argv[1:2] == ["score"] and argv[2:]:
         score(argv[2])
     else:

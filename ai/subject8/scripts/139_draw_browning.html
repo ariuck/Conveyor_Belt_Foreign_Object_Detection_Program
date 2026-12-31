@@ -22,7 +22,7 @@ button:hover{background:#414b50}button:focus-visible{outline:3px solid #ffd54a}b
 <div id="foot" hidden>끌기 네모 · 휠 확대 · 오른쪽 버튼으로 끌기 이동 · 네모 누르기 선택 · Delete 지우기 · Ctrl+Z 되돌리기 · 0 원래 크기 · H 누르는 동안 네모 숨김</div>
 <section id="end" hidden><h1>끝</h1><p id="sum"></p><p>다운로드 폴더에 <b>갈변표시.csv</b> 저장</p><button class="go" id="again">결과 다시 저장</button> <button class="go" id="back">돌아가서 고치기</button></section>
 <script>
-const D=/*DATA*/[],W=4848,H=2704,KEY="browning_draw_val20",$=i=>document.getElementById(i),C=4,R=3;
+const D=/*DATA*/[],F=/*PHOTOS*/{},url=s=>F[s]||"photos/"+s+".jpg",W=4848,H=2704,KEY="browning_draw_val20",$=i=>document.getElementById(i),C=4,R=3;
 let S={at:0,seen:{},box:{}},kind="갈변",sel=-1,img=new Image(),v={s:1,x:0,y:0},drag=null,hide=false,active=false;
 try{S=JSON.parse(localStorage.getItem(KEY))||S}catch(e){}
 $("n").textContent=D.length;if(Object.keys(S.seen).length)$("go").textContent="이어서 하기";
@@ -36,7 +36,7 @@ if(img.complete&&img.naturalWidth)g.drawImage(img,X(0),Y(0),W*v.s,H*v.s);else{g.
 const[x,y,w,h]=area();g.fillStyle="rgba(20,24,26,.45)";g.beginPath();g.rect(0,0,b.width,b.height);g.rect(X(x),Y(y),w*v.s,h*v.s);g.fill("evenodd");
 if(!hide){B().forEach((q,i)=>{const o=3;for(const[c,l]of[["#fff",i===sel?6:4],[q[4]==="갈변"?"#1259d6":"#b46a00",i===sel?4:2]]){g.strokeStyle=c;g.lineWidth=l;g.setLineDash(q[4]==="애매"&&c!=="#fff"?[7,4]:[]);g.strokeRect(X(q[0])-o,Y(q[1])-o,(q[2]-q[0])*v.s+2*o,(q[3]-q[1])*v.s+2*o)}});g.setLineDash([]);
 if(drag&&drag.t==="new"){g.strokeStyle="#1259d6";g.lineWidth=2;g.strokeRect(X(drag.x),Y(drag.y),(drag.x2-drag.x)*v.s,(drag.y2-drag.y)*v.s)}}}
-function show(){S.at=Math.max(0,Math.min(D.length*12-1,S.at));sel=-1;const u="photos/"+stem()+".jpg";if(img.dataset.u!==u){img=new Image();img.dataset.u=u;img.onload=draw;img.onerror=()=>{$("warn").textContent="사진을 열 수 없음. 같은 폴더에 photos 필요"};img.src=u;const n=D[p()+1];if(n)new Image().src="photos/"+n+".jpg"}fit();bar()}
+function show(){S.at=Math.max(0,Math.min(D.length*12-1,S.at));sel=-1;const u=stem();if(img.dataset.u!==u){img=new Image();img.dataset.u=u;img.onload=draw;img.onerror=()=>{$("warn").textContent="사진을 열 수 없음. 같은 폴더에 photos 필요"};img.src=url(u);const n=D[p()+1];if(n)new Image().src=url(n)}fit();bar()}
 function bar(){const s=S.seen[stem()]||[];$("cnt").textContent=`사진 ${p()+1} / ${D.length} · 칸 ${cell()+1} / 12`;$("map").innerHTML=Array.from({length:12},(_,i)=>`<i class="${i===cell()?"now":s.includes(i)?"seen":""}"></i>`).join("");
 const k=sel>=0?B()[sel][4]:kind;document.querySelectorAll("[data-k]").forEach(b=>b.classList.toggle("on",b.dataset.k===k));$("sel").textContent=sel>=0?"고른 네모":`이 사진 ${B().length}곳`;$("del").disabled=sel<0}
 function go(d){if(d>0){const s=S.seen[stem()]??=[];if(!s.includes(cell()))s.push(cell())}
