@@ -40,5 +40,5 @@ CLAUDE.local.md
 *.tar
 *.tar.gz
 
-# deploy/service.sh 가 적는 실행 중인 버전
+# deploy/ec2/service.sh 가 적는 실행 중인 버전
 .release

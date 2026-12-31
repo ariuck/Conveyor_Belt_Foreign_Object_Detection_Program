@@ -2,7 +2,7 @@
 
 GPU 용 모델 파일(.engine)을 함께 주면 Jetson GPU 로 추론한다.
 사진 크기 맞추기와 겹친 상자 정리(NMS)는 Ultralytics 의 predict 와 같은 순서 · 같은 값으로 맞췄다.
-모델 파일은 deploy/export_onnx.py 가 service_single.pt 로 만든다.
+모델 파일은 deploy/jetson/export_onnx.py 가 service_single.pt 로 만든다.
 """
 import ast
 
@@ -55,7 +55,7 @@ class OnnxDetector:
         self.names = ast.literal_eval(self.session.get_modelmeta().custom_metadata_map["names"])
         self.gpu = None
         if engine:
-            from trt_session import TrtSession   # TensorRT 는 Jetson 에만 있다
+            from jetson.trt_session import TrtSession   # TensorRT 는 Jetson 에만 있다
 
             self.gpu = TrtSession(engine)
             self.check_same_model()
@@ -67,7 +67,7 @@ class OnnxDetector:
         data = self.to_input(img)[0]
         cpu, gpu = (s.run(None, {self.input_name: data})[0][0, 4:].max(1) for s in (self.session, self.gpu))
         if np.abs(cpu - gpu).max() > MAX_ENGINE_ERROR:
-            raise ValueError("GPU 용 모델 파일이 ONNX 모델과 다름. deploy/make_engine.sh 로 다시 만들어야 함")
+            raise ValueError("GPU 용 모델 파일이 ONNX 모델과 다름. deploy/jetson/make_engine.sh 로 다시 만들어야 함")
 
     def to_input(self, img):
         fitted, scale, left, top = fit_to_input(img, self.imgsz)

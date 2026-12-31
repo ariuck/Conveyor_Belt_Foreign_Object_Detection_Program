@@ -8,7 +8,7 @@ from unittest.mock import patch
 import numpy as np
 
 import main
-from onnx_detector import OnnxDetector, fit_to_input, remove_overlaps
+from jetson.onnx_detector import OnnxDetector, fit_to_input, remove_overlaps
 
 
 class FakeSession:
@@ -37,7 +37,7 @@ class FakeSession:
 
 class OnnxDetectorTest(unittest.TestCase):
     def setUp(self):
-        for p in (patch("onnx_detector.ort.InferenceSession", FakeSession), patch.object(FakeSession, "candidates", [])):
+        for p in (patch("jetson.onnx_detector.ort.InferenceSession", FakeSession), patch.object(FakeSession, "candidates", [])):
             p.start()
             self.addCleanup(p.stop)
 
@@ -93,7 +93,7 @@ class OnnxDetectorTest(unittest.TestCase):
                 return super().run(outputs, inputs)
 
         FakeSession.candidates = [(1120, 640, 224, 126, 3, 0.9)]
-        with patch.dict("sys.modules", {"trt_session": SimpleNamespace(TrtSession=FakeGpu)}):
+        with patch.dict("sys.modules", {"jetson.trt_session": SimpleNamespace(TrtSession=FakeGpu)}):
             detector = OnnxDetector("x.onnx", 2240, 0.25, "x.engine")
         used.clear()
         for size in ((900, 1600, 3), (640, 640, 3)):   # 두 번째는 입력이 2240x2240 이라 CPU 로 처리한다
@@ -108,7 +108,7 @@ class OnnxDetectorTest(unittest.TestCase):
             def run(self, outputs, inputs):
                 return [super().run(outputs, inputs)[0] + 0.2]
 
-        with patch.dict("sys.modules", {"trt_session": SimpleNamespace(TrtSession=OtherModel)}), self.assertRaises(ValueError):
+        with patch.dict("sys.modules", {"jetson.trt_session": SimpleNamespace(TrtSession=OtherModel)}), self.assertRaises(ValueError):
             OnnxDetector("x.onnx", 2240, 0.25, "x.engine")
 
     def load_server(self):

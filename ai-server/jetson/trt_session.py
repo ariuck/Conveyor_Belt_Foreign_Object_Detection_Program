@@ -1,7 +1,7 @@
 """Jetson GPU 에서 TensorRT 로 추론한다. onnxruntime 의 세션과 같은 방법(run)으로 부른다.
 
-TensorRT 와 CUDA 는 용량이 커서 이미지에 넣지 않고 Jetson 에 설치된 것을 연결해 쓴다 (deploy/update.sh).
-GPU 용 모델 파일(.engine)은 deploy/make_engine.sh 로 만든다.
+TensorRT 와 CUDA 는 용량이 커서 이미지에 넣지 않고 Jetson 에 설치된 것을 연결해 쓴다 (deploy/common/update.sh).
+GPU 용 모델 파일(.engine)은 deploy/jetson/make_engine.sh 로 만든다.
 """
 import ctypes
 

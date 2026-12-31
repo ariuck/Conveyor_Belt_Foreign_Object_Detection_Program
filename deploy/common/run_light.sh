@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # [내 PC] Raspberry Pi 의 신호등을 켜고 이 PC 와 연결한다. 켜 둔 동안만 동작하며 끝내려면 Ctrl+C.
-# 사용법: bash deploy/run_light.sh [장치이름]   (장치이름을 적지 않으면 LINE1-CAM01)
-#   서버 버전(EC2)의 결과를 보려면 주소를 준다: SERVER=https://주소 bash deploy/run_light.sh
+# 사용법: bash deploy/common/run_light.sh [장치이름]   (장치이름을 적지 않으면 LINE1-CAM01)
+#   서버 버전(EC2)의 결과를 보려면 주소를 준다: SERVER=https://주소 bash deploy/common/run_light.sh
 #   EC2 의 계정이 다르면 target 에 EC2_LIGHT_USER · EC2_LIGHT_PASSWORD 를 더 적는다.
-# 준비물: deploy/send_light.sh 로 보낸 프로그램, 실행 중인 김치 프로그램(Compose),
+# 준비물: deploy/common/send_light.sh 로 보낸 프로그램, 실행 중인 김치 프로그램(Compose),
 #         ~/.config/kimchi/target 의 PI_HOST · LIGHT_USER · LIGHT_PASSWORD
-# Compose 가 아닌 Django 를 쓰면 주소를 직접 준다: DJANGO=127.0.0.1:18000 bash deploy/run_light.sh
+# Compose 가 아닌 Django 를 쓰면 주소를 직접 준다: DJANGO=127.0.0.1:18000 bash deploy/common/run_light.sh
 
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 
 fail() {
   echo "[light] 중단: $1" >&2

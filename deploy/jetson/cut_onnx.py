@@ -1,6 +1,6 @@
-"""GPU 용으로 바꾸기 전에 ONNX 모델의 마지막 좌표 계산을 뺀다. 뺀 계산은 ai-server/trt_session.py 의 to_boxes 가 한다.
+"""GPU 용으로 바꾸기 전에 ONNX 모델의 마지막 좌표 계산을 뺀다. 뺀 계산은 ai-server/jetson/trt_session.py 의 to_boxes 가 한다.
 
-사용법: python deploy/cut_onnx.py best.onnx cut.onnx   (onnx 가 필요하다)
+사용법: python deploy/jetson/cut_onnx.py best.onnx cut.onnx   (onnx 가 필요하다)
 """
 import sys
 

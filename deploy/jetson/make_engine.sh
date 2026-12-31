@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # [내 PC] 서비스 모델을 Jetson GPU 용 파일로 바꾼다. 모델이나 Jetson 의 TensorRT 버전을 바꿨을 때만 실행한다.
-# 사용법: bash deploy/make_engine.sh <best.onnx>   (ONNX 파일은 deploy/export_onnx.py 로 만든다)
+# 사용법: bash deploy/jetson/make_engine.sh <best.onnx>   (ONNX 파일은 deploy/jetson/export_onnx.py 로 만든다)
 # 준비물: ~/.config/kimchi/target 의 JETSON_HOST, onnx 가 설치된 Python (PYTHON=경로 로 바꿀 수 있다)
 # 약 2분 걸리고, 그동안 Jetson 의 검사가 느려진다.
 
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 ONNX="${1:?ONNX 파일을 입력하세요}"
 TARGET=ai/subject8/models/final/service_single_jetson.engine
 # shellcheck source=/dev/null
@@ -20,7 +20,7 @@ OPTIONS="--fp16 --builderOptimizationLevel=0"
 OPTIONS+=" --minShapes=${SHAPE}1280x2240 --optShapes=${SHAPE}1344x2240 --maxShapes=${SHAPE}1600x2240 --shapes=${SHAPE}1344x2240 --duration=5"
 
 CUT="$(mktemp --suffix=.onnx)"
-"${PYTHON:-python3}" deploy/cut_onnx.py "$ONNX" "$CUT"
+"${PYTHON:-python3}" deploy/jetson/cut_onnx.py "$ONNX" "$CUT"
 DIR="$(ssh "${SSH_OPTIONS[@]}" "$HOST" 'mktemp -d ~/kimchi_engine.XXXXXX')"
 trap 'ssh "${SSH_OPTIONS[@]}" "$HOST" "rm -rf $DIR"; rm -f "$CUT"' EXIT
 scp "${SSH_OPTIONS[@]}" "$CUT" "$HOST:$DIR/best.onnx"

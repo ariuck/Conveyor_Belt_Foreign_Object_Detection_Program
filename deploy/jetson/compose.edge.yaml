@@ -1,11 +1,11 @@
 # Jetson 이 없을 때 PC 에서 Jetson 과 같은 코드 · 같은 모델 파일(exp268 ONNX)로 추론하는 선택 설정. PC 에서는 CPU 로 돈다.
-# 사용: .env 에 COMPOSE_FILE=compose.yaml:compose.override.yaml:compose.edge.yaml 을 넣고 AI_SERVER_URL 을 비운 뒤 docker compose up -d --build
+# 사용: .env 에 COMPOSE_FILE=compose.yaml:compose.override.yaml:deploy/jetson/compose.edge.yaml 을 넣고 AI_SERVER_URL 을 비운 뒤 docker compose up -d --build
 services:
   ai-server:
     image: kimchi-ai-jetson:pc
     build: !override
       context: .
-      dockerfile: deploy/Dockerfile.jetson
+      dockerfile: deploy/jetson/Dockerfile.jetson
     environment: !override
       AI_WEIGHT_PATH: /app/models/best.onnx
     env_file: ci/ai.env.example

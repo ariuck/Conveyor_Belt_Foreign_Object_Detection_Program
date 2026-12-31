@@ -51,16 +51,16 @@ flowchart LR
 | --- | --- | --- |
 | 쓰는 때 | 여러 사람이 인터넷으로 접속해 볼 때 | 라인 옆에서 찍고 바로 판정할 때 (공장 안 네트워크만 사용) |
 | 사진 | 카메라 PC 촬영 (인터넷 · HTTPS) · 파일 올리기 | 카메라 PC 촬영 (공장 안 네트워크) · 파일 올리기 |
-| 화면 · 판정 · DB | EC2 (`compose.yaml` + `compose.ec2.yaml`) | 공장 PC (`compose.yaml` + `compose.override.yaml`) |
+| 화면 · 판정 · DB | EC2 (`compose.yaml` + `deploy/ec2/compose.ec2.yaml`) | 공장 PC (`compose.yaml` + `compose.override.yaml`) |
 | AI 추론 | 같은 EC2 의 `ai-server` | Jetson 의 `ai-server` (`.env` 의 `AI_SERVER_URL` 로 연결) |
 | 결과 표시 | 웹 화면 · Raspberry Pi 신호등 (인터넷 · HTTPS) | 웹 화면 · Raspberry Pi 신호등 |
 | 모니터링 (Grafana) | 같은 EC2 에서 함께 실행 (SSH 로 연결해서 봄) | 공장 PC 에서 함께 실행 |
 | 설치 방법 | [docs/12 2-5](docs/12_서비스배포및운영보고서.md) | [docs/11](docs/11_EdgeAI및장비연동보고서.md) |
-| 확인한 것 | ✅ 실제 EC2 에서 설치 · 검사 · 새 버전 교체 · 자동 종료 · 껐다 켠 뒤 복구 | ✅ 실물 Jetson · Raspberry Pi 로 배추 사진 검사, 다흥 카메라로 인쇄 사진 10장 검사 |
-| 남은 것 | ⏳ 실제 EC2 에서 카메라 촬영 검사 · 신호등 · 모니터링 (PC 에서 같은 구성으로 확인) | ⏳ 실제 배추 · 움직이는 컨베이어. 공장 PC 의 웹은 아직 그 PC 에서만 열리는 시연용 설정 |
+| 확인한 것 | ✅ 실제 EC2 에서 설치 · 검사 · 새 버전 교체 · 자동 종료 · 껐다 켠 뒤 복구 · 모니터링 | ✅ 실물 Jetson · Raspberry Pi 로 배추 사진 검사, 다흥 카메라로 인쇄 사진 10장 검사 |
+| 남은 것 | ⏳ 실제 EC2 에서 카메라 촬영 검사 · 신호등 (PC 에서 같은 구성으로 확인) | ⏳ 실제 배추 · 움직이는 컨베이어. 공장 PC 의 웹은 아직 그 PC 에서만 열리는 시연용 설정 |
 
 - **같은 것:** 화면, API, 판정 기준, DB 구조, 모델(`exp268`). 그래서 브랜치를 나누지 않고 `main` 하나로 관리합니다.
-- **다른 것:** 컨테이너 설정과 AI 이미지뿐입니다. 어떤 파일이 어느 버전 것인지는 [deploy/README.md](deploy/README.md) 에 있습니다.
+- **다른 것:** 컨테이너 설정과 AI 이미지뿐입니다. 배포 파일은 [`deploy/`](deploy/README.md) 에서 `ec2/`(서버) · `jetson/`(공장) · `common/`(공용) 폴더로 나눴습니다.
 - 개발할 때는 두 버전 모두 설치하지 않고 PC 한 대에서 실행합니다 (7장).
 
 ---
@@ -125,8 +125,6 @@ group_3/
 ├── compose.yaml                         # postgres · redis · ai-server · django · worker · beat (6개 컨테이너)
 ├── compose.override.yaml                # prometheus · grafana 추가 (자동 병합, 총 8개)
 ├── compose.gpu.yaml                     # (선택) AI 서버를 NVIDIA GPU 로 실행
-├── compose.edge.yaml                    # (선택) Jetson 이 없을 때 PC 에서 Jetson 과 같은 모델로 실행
-├── compose.ec2.yaml                     # 서버 버전(EC2) 운영용 (Gunicorn · Caddy, deploy/service.sh 가 사용) — docs/12 2-5
 ├── .env.example                         # Docker 환경변수 예시 (.env 는 Git 제외)
 ├── docs/                                # 설계 · 명세 · 검증 · 보고서 (안내: docs/README.md)
 │   ├── 00_전체연결가이드.md ~ 17_문제해결과정.md
@@ -145,11 +143,14 @@ group_3/
 │       └── static/kimchi/               # css/common.css · dashboard.css, js/api.js · auth.js · inspection.js · history.js · handover.js · review.js · dashboard.js · users.js
 ├── ai-server/                           # FastAPI AI 추론 서버 (:8001)
 │   ├── main.py                          # GET /health, POST /predict (YOLO11s exp050 · imgsz 2240 · conf 0.25, GPU: ens_soup3 · 선택: 최종 모델 ens_v11_2 + OpenCV)
-│   ├── onnx_detector.py                 # Jetson 용 ONNX 추론 (AI_WEIGHT_PATH 가 .onnx 일 때)
-│   ├── image_validation.py, metrics.py, Dockerfile, requirements.txt (Jetson 은 requirements-onnx.txt), test_*.py
+│   ├── image_validation.py, metrics.py, Dockerfile, requirements.txt, test_*.py
+│   ├── jetson/                          # Jetson 에서만 쓰는 추론 코드 (ONNX · TensorRT, AI_WEIGHT_PATH 가 .onnx 일 때)
 │   └── models/best.pt                   # ai/subject8/models/final/final_best.pt 복사본 (Git 제외)
 ├── edge/                                # 장비 프로그램: 카메라 PC 촬영(win_camera.py) · 한 번에 켜기(start_camera.py)는 두 버전 공용, Raspberry Pi 웹 신호등(signal_light.py) — docs/11
-├── deploy/                              # 두 버전의 배포 파일. 어느 버전 것인지는 deploy/README.md
+├── deploy/                              # 두 버전의 배포 파일 (파일별 설명: deploy/README.md)
+│   ├── ec2/                             # 서버 버전(EC2) 전용: service.sh, compose.ec2.yaml, Dockerfile.ai, caddy/ — docs/12 2-5
+│   ├── jetson/                          # 공장 버전(Jetson) 전용: Dockerfile.jetson, 모델 변환, compose.edge.yaml — docs/11 2장
+│   └── common/                          # 두 버전 공용: 신호등 보내기 · 켜기, AI 서버만 배포
 ├── ci/                                  # 배포한 AI 서버의 추론 검사(probe.py)
 ├── .github/workflows/                   # 자동 검사: ci.yml(코드), ai-ci.yml(이미지), service-ci.yml(전체 서비스) — docs/12 3장
 ├── k8s-monitoring/                      # Kubernetes 배포 설정 12개 (00-namespace ~ 11-hpa), GPU 선택 설정 gpu/, AI 이미지 Dockerfile.ai
@@ -284,7 +285,7 @@ docker compose -f compose.yaml exec django python manage.py createsuperuser  # �
 ```
 - **접속 주소**: Django `http://127.0.0.1:8000/login/` · FastAPI 상태 `http://127.0.0.1:8001/health`
 - **GPU 추론 (NVIDIA GPU 가 있을 때, 약 10배 빠름)**: `.env` 에 `COMPOSE_FILE=compose.yaml:compose.override.yaml:compose.gpu.yaml` 을 넣으면 `docker compose up -d` 만으로 AI 서버가 GPU 로 켜집니다 (Windows 터미널에서 실행하면 `:` 대신 `;`). 확인: `docker compose exec ai-server python -c "import torch; print(torch.cuda.is_available())"` 가 `True`. `-f` 로 파일을 직접 지정하면 이 설정은 무시됩니다.
-- **Jetson 없이 같은 모델로 시험**: `.env` 에 `COMPOSE_FILE=compose.yaml:compose.override.yaml:compose.edge.yaml` 을 넣고 `AI_SERVER_URL` 을 비우면, PC 가 Jetson 과 같은 코드 · 같은 모델(`exp268`)로 추론합니다. PC 에서는 CPU 로 돕니다.
+- **Jetson 없이 같은 모델로 시험**: `.env` 에 `COMPOSE_FILE=compose.yaml:compose.override.yaml:deploy/jetson/compose.edge.yaml` 을 넣고 `AI_SERVER_URL` 을 비우면, PC 가 Jetson 과 같은 코드 · 같은 모델(`exp268`)로 추론합니다. PC 에서는 CPU 로 돕니다.
 - **데이터 보존**: DB(`postgres_data`), 업로드 이미지(`media_data`, `django`·`worker` 공용), Lakehouse(`lakehouse_data`)는 영속 볼륨에 저장됩니다. `docker compose down`은 데이터를 유지하며, 볼륨까지 삭제하려면 `docker compose down -v`를 사용합니다.
 - **대시보드 자동 갱신**: `beat` 가 30초마다 확인해 바뀐 검사 결과가 있으면 Data Mart 를 다시 집계하고, 열려 있는 대시보드는 10초 안에 새 숫자로 바뀝니다. 간격은 `.env` 의 `MART_REFRESH_SECONDS` 로 바꾸고, `0` 이면 끕니다.
 - **업무용 DB 계정**: PostgreSQL 최초 기동 시 `drf/scripts/docker_init_postgres.sh`가 비-슈퍼유저 계정(`POSTGRES_USER`)을 자동 생성합니다.
@@ -344,25 +345,25 @@ Insomnia 또는 Postman 에서 [`docs/api_collection/kimchi_api.postman_collecti
 
 | 버전 | 하려는 일 | 명령 | 자세한 방법 |
 | --- | --- | --- | --- |
-| **서버 (EC2)** | 전체 서비스 설치 | EC2 에서 `bash deploy/service.sh setup` | [docs/12 2-5](docs/12_서비스배포및운영보고서.md) |
-| | 새 버전으로 교체 | EC2 에서 `bash deploy/service.sh update` | [docs/12 2-5](docs/12_서비스배포및운영보고서.md) |
+| **서버 (EC2)** | 전체 서비스 설치 | EC2 에서 `bash deploy/ec2/service.sh setup` | [docs/12 2-5](docs/12_서비스배포및운영보고서.md) |
+| | 새 버전으로 교체 | EC2 에서 `bash deploy/ec2/service.sh update` | [docs/12 2-5](docs/12_서비스배포및운영보고서.md) |
 | | 카메라 연결 (카메라 PC) | `edge/.env` 의 `SERVER` 에 `https://` 주소를 적고 `python edge/start_camera.py` | [docs/11 2-5](docs/11_EdgeAI및장비연동보고서.md) |
-| | 신호등 켜기 → `http://127.0.0.1:18080` | `SERVER=https://주소 bash deploy/run_light.sh` | [docs/11 3-2](docs/11_EdgeAI및장비연동보고서.md) |
+| | 신호등 켜기 → `http://127.0.0.1:18080` | `SERVER=https://주소 bash deploy/common/run_light.sh` | [docs/11 3-2](docs/11_EdgeAI및장비연동보고서.md) |
 | | 모니터링 보기 → `http://127.0.0.1:13000` | PC 에서 SSH 로 연결 | [docs/12 2-5](docs/12_서비스배포및운영보고서.md) |
-| **공장 (Jetson)** | AI 서버를 Jetson 에 배포 | `bash deploy/send.sh <TAG> jetson`, 계속 자동으로 배포하려면 `bash deploy/watch.sh jetson` (자동은 실물 확인 전) | [docs/12 2-6](docs/12_서비스배포및운영보고서.md) |
+| **공장 (Jetson)** | AI 서버를 Jetson 에 배포 | `bash deploy/common/send.sh <TAG> jetson`, 계속 자동으로 배포하려면 `bash deploy/common/watch.sh jetson` (자동은 실물 확인 전) | [docs/12 2-6](docs/12_서비스배포및운영보고서.md) |
 | | 공장 PC 를 Jetson 에 연결 | `.env` 에 `AI_SERVER_URL=http://<jetson-ip>:8001` 을 적고 `docker compose up -d django worker` | [docs/11 2-4](docs/11_EdgeAI및장비연동보고서.md) |
 | | 카메라 촬영 검사 (카메라 PC) | `python edge/win_camera.py --server http://127.0.0.1:8000 --device LINE1-CAM01 --user <카메라 계정>` | [docs/11 2-5](docs/11_EdgeAI및장비연동보고서.md) |
 | | 자동 검사 · 실시간 영상 한 번에 켜기 (카메라 PC) → `http://127.0.0.1:8080` | `edge/.env` 를 적고 `python edge/start_camera.py` | [docs/11 2-5](docs/11_EdgeAI및장비연동보고서.md) |
-| | 신호등 프로그램 보내기 (처음 · 코드가 바뀐 때) | `bash deploy/send_light.sh` | [docs/11 3-2](docs/11_EdgeAI및장비연동보고서.md) |
-| | 신호등 켜기 → `http://127.0.0.1:18080` | `bash deploy/run_light.sh` | [docs/11 3-2](docs/11_EdgeAI및장비연동보고서.md) |
-| 그 밖 | AI 서버만 EC2 에 배포 (실제 배포 전) | `bash deploy/watch.sh ec2` | [docs/12 2-6](docs/12_서비스배포및운영보고서.md) |
+| | 신호등 프로그램 보내기 (처음 · 코드가 바뀐 때) | `bash deploy/common/send_light.sh` | [docs/11 3-2](docs/11_EdgeAI및장비연동보고서.md) |
+| | 신호등 켜기 → `http://127.0.0.1:18080` | `bash deploy/common/run_light.sh` | [docs/11 3-2](docs/11_EdgeAI및장비연동보고서.md) |
+| 그 밖 | AI 서버만 EC2 에 배포 (실제 배포 전) | `bash deploy/common/watch.sh ec2` | [docs/12 2-6](docs/12_서비스배포및운영보고서.md) |
 
 - 카메라가 없으면 카메라 명령에 `--image <사진 파일>` 을 붙여 연습할 수 있습니다.
 - `watch.sh` 는 켜 둔 동안 `main` 에서 새로 통과한 이미지만 배포합니다. `main` 에 합치는 것만으로는 장비가 바뀌지 않습니다.
 
 ---
 
-> **Compose 실행 범위:** ④ · ⑤ 의 Django 컨테이너는 개발 서버(`runserver --insecure`)를 쓰는 로컬 통합·시연용이고 포트도 `127.0.0.1`에만 바인딩됩니다. 인터넷에 공개하지 말고, 서버에 올릴 때는 운영용 구성(`compose.ec2.yaml`, [docs/12 2-5](docs/12_서비스배포및운영보고서.md))을 씁니다.
+> **Compose 실행 범위:** ④ · ⑤ 의 Django 컨테이너는 개발 서버(`runserver --insecure`)를 쓰는 로컬 통합·시연용이고 포트도 `127.0.0.1`에만 바인딩됩니다. 인터넷에 공개하지 말고, 서버에 올릴 때는 운영용 구성(`deploy/ec2/compose.ec2.yaml`, [docs/12 2-5](docs/12_서비스배포및운영보고서.md))을 씁니다.
 
 ## 8. 설계 문서 링크 (`docs/`)
 

@@ -1,5 +1,5 @@
 # AI 서버 이미지를 만들고 실제 추론까지 검사한다. main 에서 통과한 이미지만 배포 파일(Artifact)로 보관한다.
-# 코드 단위 테스트는 ci.yml 이 맡는다. EC2 · Jetson 배포는 내 PC 의 deploy/watch.sh 가 이어받는다.
+# 코드 단위 테스트는 ci.yml 이 맡는다. EC2 · Jetson 배포는 내 PC 의 deploy/common/watch.sh 가 이어받는다.
 name: AI 이미지 CI
 
 # 이미지에 들어가는 파일이나 배포 파일이 바뀐 경우에만 실행
@@ -67,7 +67,7 @@ jobs:
 
       # 이미지 이름 · Dockerfile · 메모리 제한은 배포할 때와 같은 파일에서 읽는다
       - name: 장비 설정 읽기
-        run: grep -E '^[A-Z_]+=' "deploy/${{ matrix.device }}.env" >> "$GITHUB_ENV"
+        run: grep -E '^[A-Z_]+=' "deploy/${{ matrix.device }}/${{ matrix.device }}.env" >> "$GITHUB_ENV"
 
       - name: CPU 전용 AI 이미지 생성
         run: |

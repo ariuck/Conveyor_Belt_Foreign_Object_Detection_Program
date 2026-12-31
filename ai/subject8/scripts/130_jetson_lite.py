@@ -3,9 +3,9 @@
     .venv/bin/python scripts/130_jetson_lite.py size [모델 ...]   크기별 Val 예측 저장 (data/yolo_v10_cache/lite_*.pkl, GPU)
     .venv/bin/python scripts/130_jetson_lite.py table            표 → reports/jetson_lite_val.csv
     .venv/bin/python scripts/130_jetson_lite.py train exp380     작은 입력에 맞춰 이어 학습 (TRAIN 표, GPU)
-    .venv/bin/python scripts/130_jetson_lite.py int8 모델 크기     ONNX · INT8 로 바꿔 실제 추론 코드(ai-server/onnx_detector.py)로 채점 → reports/jetson_lite_int8.csv (CPU)
+    .venv/bin/python scripts/130_jetson_lite.py int8 모델 크기     ONNX · INT8 로 바꿔 실제 추론 코드(ai-server/jetson/onnx_detector.py)로 채점 → reports/jetson_lite_int8.csv (CPU)
     .venv/bin/python scripts/130_jetson_lite.py speed            변환한 파일의 추론 시간. 다른 작업이 없을 때 잰다 (CPU 6스레드)
-int8 · speed 에는 onnx==1.24.0 과 ai-server/requirements-onnx.txt 가 더 필요하다.
+int8 · speed 에는 onnx==1.24.0 과 ai-server/jetson/requirements-onnx.txt 가 더 필요하다.
 
 채택 기준 (학습 전에 정함): INT8 로 바꾼 뒤 지금 Jetson 모델(exp050 · 2240 · ONNX)과 비교해
   ① 이물 5종 mAP50-95 하락 0.5%p 이내 ② 서비스 기준 0.25 에서 찾은 이물 감소 5개 이내.
@@ -105,11 +105,11 @@ def make_int8(name, imgsz):
     import onnx
     from onnxruntime.quantization import CalibrationDataReader, QuantFormat, QuantType, quantize_static
     from onnxruntime.quantization.shape_inference import quant_pre_process
-    from onnx_detector import fit_to_input
+    from jetson.onnx_detector import fit_to_input
     from ultralytics import YOLO
     fp32, int8 = files(name, imgsz)
     with tempfile.TemporaryDirectory() as tmp:
-        if not fp32.exists():      # deploy/export_onnx.py 와 같은 설정
+        if not fp32.exists():      # deploy/jetson/export_onnx.py 와 같은 설정
             pt = shutil.copy(weight(name), f"{tmp}/{name}.pt")
             shutil.move(YOLO(pt).export(format="onnx", imgsz=2240, dynamic=True, simplify=False, opset=20, device="cpu"), fp32)
         if int8.exists():
@@ -133,7 +133,7 @@ def make_int8(name, imgsz):
 def int8(name, imgsz, split="val", threads=5):
     import onnxruntime as ort
     sys.path.insert(0, str(B.ROOT.parents[1] / "ai-server"))
-    from onnx_detector import OnnxDetector
+    from jetson.onnx_detector import OnnxDetector
     make_int8(name, imgsz)
     for kind, f in zip(("fp32", "int8"), files(name, imgsz)):
         out = B.CACHE / f"onnx_{split}_{name}_{imgsz}_{kind}.pkl"
