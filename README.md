@@ -42,7 +42,7 @@ flowchart LR
         E1["화면 · 판정 · DB"] --> A1["AI 추론<br/>PyTorch"]
     end
     subgraph FV["공장 버전 · 공장 안 네트워크"]
-        C2["카메라 PC<br/>촬영"] --> P2["공장 PC<br/>화면 · 판정 · DB"] --> J2["Jetson<br/>AI 추론 (ONNX)"]
+        C2["카메라 PC<br/>촬영"] --> P2["공장 PC<br/>화면 · 판정 · DB"] --> J2["Jetson<br/>AI 추론 (TensorRT / ONNX)"]
         P2 --> L2["Raspberry Pi<br/>신호등"]
     end
 ```
@@ -56,7 +56,7 @@ flowchart LR
 | 결과 표시 | 웹 화면 · Raspberry Pi 신호등 (인터넷 · HTTPS) | 웹 화면 · Raspberry Pi 신호등 |
 | 모니터링 (Grafana) | 같은 EC2 에서 함께 실행 (SSH 로 연결해서 봄) | 공장 PC 에서 함께 실행 |
 | 설치 방법 | [docs/12 2-5](docs/12_서비스배포및운영보고서.md) | [docs/11](docs/11_EdgeAI및장비연동보고서.md) |
-| 확인한 것 | ✅ 실제 EC2 에서 설치 · 검사 · 새 버전 교체 · 자동 종료 · 껐다 켠 뒤 복구 | ✅ 실물 Jetson · Raspberry Pi 로 배추 사진 검사, 다흥 카메라로 인쇄 사진 10장 검사 |
+| 확인한 것 | ✅ 실제 EC2 에서 설치 · 검사 · 새 버전 교체 · 자동 종료 · 껐다 켠 뒤 복구 | ✅ 실물 Jetson(TensorRT GPU) · Raspberry Pi 연동, 다흥 카메라 인쇄 사진 10장 검사, 대시보드 자동 반영(`71 → 72건`) |
 | 남은 것 | ⏳ 실제 EC2 에서 카메라 촬영 검사 · 신호등 · 모니터링 (PC 에서 같은 구성으로 확인) | ⏳ 실제 배추 · 움직이는 컨베이어. 공장 PC 의 웹은 아직 그 PC 에서만 열리는 시연용 설정 |
 
 - **같은 것:** 화면, API, 판정 기준, DB 구조, 모델(`exp268`). 그래서 브랜치를 나누지 않고 `main` 하나로 관리합니다.
@@ -91,7 +91,7 @@ flowchart LR
 | 운영 DB | 로컬 WSL 검증: PostgreSQL 18.7 · Compose: `postgres:17-alpine` · 앱 DB `kimchi_db` · psycopg 3.3.2 (SQLite3는 로컬 테스트용) |
 | 데이터 / 분석 | Pandas 3.1, PyArrow 22 (Parquet Lakehouse · Data Mart) |
 | 프론트엔드 | Django Templates, HTML5, CSS3, Vanilla JS (`fetch`), Chart.js |
-| 장비 | 카메라 PC(Windows · 다흥 Galaxy SDK · Pillow), Jetson(ONNX Runtime), Raspberry Pi 4(Python 기본 기능만 사용) |
+| 장비 | 카메라 PC(Windows · 다흥 Galaxy SDK · Pillow), Jetson(TensorRT GPU / ONNX Runtime), Raspberry Pi 4(Python 기본 기능만 사용) |
 | 모니터링 | Prometheus 3.5.0, Grafana 12.1.1, Discord 알림 |
 | 배포 / 자동 검사 | Docker Compose, Kubernetes(Minikube), GitHub Actions |
 
@@ -106,7 +106,7 @@ flowchart LR
     DRF -->|"Job(PENDING) 저장 후<br/>job_id 등록"| MQ[("Redis<br/>작업 큐")]
     MQ --> WK["Celery Worker (drf/kimchi/tasks.py)<br/>services.execute_inspection()"]
     WK <-->|"상태 RUNNING → SUCCESS/FAILED<br/>결과 저장"| DB
-    WK -->|"내부 HTTP POST /predict (:8001)<br/>X-Job-ID"| AI["FastAPI AI 서빙 (ai-server/main.py)<br/>PC: YOLO best.pt / Jetson: ONNX<br/>OpenCV 품질 지표"]
+    WK -->|"내부 HTTP POST /predict (:8001)<br/>X-Job-ID"| AI["FastAPI AI 서빙 (ai-server/main.py)<br/>PC: YOLO best.pt / Jetson: TensorRT · ONNX<br/>OpenCV 품질 지표"]
     CAM["카메라 PC<br/>edge/win_camera.py"] -->|"촬영 요청 조회 · 사진 업로드"| DRF
     PI["Raspberry Pi 웹 신호등<br/>edge/signal_light.py"] -->|"1초마다 최근 결과 조회 (I-08)"| DRF
     DB -->|"Bronze → Silver → Gold<br/>Celery Beat 가 30초마다 확인"| LH["Lakehouse · Data Mart<br/>(Parquet / JSON)"]
@@ -145,7 +145,8 @@ group_3/
 │       └── static/kimchi/               # css/common.css · dashboard.css, js/api.js · auth.js · inspection.js · history.js · handover.js · review.js · dashboard.js · users.js
 ├── ai-server/                           # FastAPI AI 추론 서버 (:8001)
 │   ├── main.py                          # GET /health, POST /predict (YOLO11s exp050 · imgsz 2240 · conf 0.25, GPU: ens_soup3 · 선택: 최종 모델 ens_v11_2 + OpenCV)
-│   ├── onnx_detector.py                 # Jetson 용 ONNX 추론 (AI_WEIGHT_PATH 가 .onnx 일 때)
+│   ├── onnx_detector.py                 # Jetson 용 ONNX · TensorRT 추론 (AI_WEIGHT_PATH 가 .onnx 일 때, TensorRT 는 AI_ENGINE_PATH 로 전달)
+│   ├── trt_session.py                   # Jetson GPU TensorRT 실행기 (없으면 ONNX Runtime CPU 자동 폴백)
 │   ├── image_validation.py, metrics.py, Dockerfile, requirements.txt (Jetson 은 requirements-onnx.txt), test_*.py
 │   └── models/best.pt                   # ai/subject8/models/final/final_best.pt 복사본 (Git 제외)
 ├── edge/                                # 장비 프로그램: 카메라 PC 촬영(win_camera.py) · 한 번에 켜기(start_camera.py)는 두 버전 공용, Raspberry Pi 웹 신호등(signal_light.py) — docs/11
@@ -178,9 +179,17 @@ group_3/
 | `SCR-07` | 사용자 관리 · 관리 화면 | `/users/`, `/admin/` | 관리자 전용 |
 | `SCR-08` | 판정 검토 | `/review/` | 관리자 전용 |
 
+### 실물 장비 구성 및 시연 영상
+
+![실물 하드웨어 구성 — 다흥 USB 카메라 · 조명 후드 · 컨베이어 벨트](docs/images/edge/hardware_conveyor_camera.png)
+
+- **전체 검사 시연 영상 (2분 31초 — 다흥 카메라 · Jetson · 신호등):** [docs/images/edge/camera_inspection_demo.mp4](docs/images/edge/camera_inspection_demo.mp4)
+- **실물 컨베이어 · 다흥 카메라 동작 영상 (10초, 인쇄 샘플 이송 · 연결 확인용):** [docs/images/edge/conveyor_camera_demo.mp4](docs/images/edge/conveyor_camera_demo.mp4)
+- **실물 검사 결과 · 웹 신호등 · 대시보드 자동 반영(`71건 → 72건`):** [docs/11 EdgeAI및장비연동보고서](docs/11_EdgeAI및장비연동보고서.md)
+
 ---
 
-## 7. 프로젝트 실행 방법 (Redis + 터미널 3개: FastAPI `:8001` · Django `:8000` · Celery Worker)
+## 7. 프로젝트 실행 방법 (Redis + 터미널 3~4개: FastAPI `:8001` · Django `:8000` · Celery Worker · 선택: Celery Beat)
 
 ### ⓪ PostgreSQL 준비 (처음 한 번)
 ```bash
@@ -225,7 +234,7 @@ uvicorn main:app --host 127.0.0.1 --port 8001
 cd ai-server && AI_ENSEMBLE_CONFIG=../ai/subject8/configs/best_model_v11_2.yaml uvicorn main:app --host 127.0.0.1 --port 8001
 ```
 - 사진 한 장 약 2초(RTX 3060), 동시 4장이면 마지막 사진이 약 8초(한 장씩 처리하므로 계산한 값)다 (Django 제한 10초 안). `/health` 의 `model_version` 이 `ens_v11_2` 이면 켜진 것이다.
-- 결과에 모델 이름이 남으려면 DB 에 모델이 등록돼 있어야 한다. `migrate` 가 `exp050` · `exp268` · `ens_v8` · `ens_soup3` · `ens_v11_2` 를 등록한다. 관리 화면(`/admin/kimchi/aimodel/`)에서 쓰는 모델을 사용 버전으로 전환하면 "활성 모델과 다름" 경고가 사라진다.
+- 결과에 모델 이름이 남으려면 DB 에 모델이 등록돼 있어야 한다. `migrate` 가 `exp050` · `exp268` · `ens_v8` · `ens_soup3` · `ens_v11_2` (5개)를 등록한다. 관리 화면(`/admin/kimchi/aimodel/`)에서 쓰는 모델을 사용 버전으로 전환하면 "활성 모델과 다름" 경고가 사라진다.
 - 라인 판정에는 이 모델 대신 `ens_soup3` 를 쓴다: `AI_ENSEMBLE_CONFIG=../ai/subject8/configs/service_soup3.yaml` (사진 한 장 0.23초). Docker Compose 는 CPU 면 `exp050`, GPU 설정(`compose.gpu.yaml`)을 켜면 `ens_soup3`, Jetson · EC2 이미지는 `exp268` 을 쓴다. 고른 이유는 [docs/15](docs/15_이물검출성능정리.md).
 
 ### ② Django 운영 웹·API 서버 실행 (`drf/` — 포트 `8000`)
@@ -249,6 +258,7 @@ cd drf
 # 가상환경 활성화 후 (requirements.txt 에 celery · redis 포함)
 celery -A mysite worker -l info -c 4   # 동시 처리 4개 — 동시 검사가 많을 때 2개보다 마지막 결과가 빨랐다 (docs/06 1-5 ⑧)
 # 'kimchi-worker ready.' 가 보이면 준비됨. 검사 버튼 → Django 202 → 이 터미널에 event=task.start / task.done 로그
+# (선택) 로컬에서 대시보드 30초 자동 집계까지 켤 때 새 터미널: celery -A mysite beat -l info
 ```
 - **Worker 가 꺼져 있으면** 검사는 `PENDING`(화면: 검사 대기 중)으로 남았다가 Worker 를 켜면 처리된다. **Redis 가 꺼져 있으면** 검사 접수가 `503` 으로 거절되고 Job 은 `FAILED(QUEUE_ERROR)`.
 - 같은 검사는 `job_id` 로 Django · Worker · FastAPI 세 터미널 로그를 이어 볼 수 있다 (`event=job.created` → `task.start` → `fastapi.request` → `predict.done` → `db.save.done` → `task.done`).
@@ -278,7 +288,7 @@ python -c "import secrets; print(secrets.token_urlsafe(50))"  # JWT_SIGNING_KEY
 # 모든 하위 도메인이 HTTPS 전용일 때만 DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS=1을 검토합니다.
 # HSTS preload는 preload 정책과 도메인 준비를 검증한 경우에만 DJANGO_SECURE_HSTS_PRELOAD=1로 선택합니다.
 docker compose -f compose.yaml up --build -d              # 기본 6개 서비스만 기동
-docker compose -f compose.yaml ps                         # postgres · redis (healthy), django · worker · ai-server 확인
+docker compose -f compose.yaml ps                         # postgres · redis (healthy), django · worker · beat · ai-server 확인
 docker compose -f compose.yaml exec django python manage.py migrate    # 최초 1회: PostgreSQL 마이그레이션 및 기준 데이터 시드
 docker compose -f compose.yaml exec django python manage.py createsuperuser  # 최초 1회: 관리자 계정 생성
 ```
@@ -313,7 +323,7 @@ python3 scripts/load_test_monitoring.py --username <관리자> --password <비�
   | D 오류 | `--count 30 --concurrency 4 --wait-seconds 180 --error-rate 0.3` |
 
   실제 사진으로 보내려면 `--image <사진 파일 또는 폴더>` 를 붙입니다. 없으면 무늬 이미지를 보냅니다.
-- **Discord 알림**: `.env` 에 `DISCORD_WEBHOOK_URL` 을 넣고 기동하면 `ai_delay` 1분 평균 `> 1s` 규칙이 자동 등록되어 Discord 로 Firing · Resolved 가 전송됩니다 (결과 · 캡처: [docs/10 2-1](docs/10_시스템모니터링및최적화보고서.md))
+- **Discord 알림**: `.env` 에 `DISCORD_WEBHOOK_URL` 을 넣고 기동하면 AI 추론 지연(`ai_delay > 1s`) 1개와 검사 파이프라인 알림 4개(실패율 · AI 서버 재시도 · 결과 지연 · 큐 적체), 총 **5개 규칙**이 자동 등록되어 Discord 로 Firing · Resolved 가 전송됩니다 (상세 · 캡처: [docs/10 2-1 · 2-2](docs/10_시스템모니터링및최적화보고서.md))
 
 ### ⑥ Kubernetes 실행 (Minikube, 선택)
 Compose 와 같은 8개 서비스를 PC 안의 Kubernetes 에서 실행합니다. `minikube` · `kubectl` 과 ④ · ⑤ 에서 만든 `.env` · 이미지(`docker compose build`)가 필요하고, 클러스터에 CPU 14코어 · 메모리 8GiB 를 씁니다 (PC 가 작으면 `scripts/start_k8s.sh` 의 `--cpus` 와 `05-ai.yaml` 의 CPU 값을 함께 줄입니다).
@@ -376,3 +386,16 @@ Insomnia 또는 Postman 에서 [`docs/api_collection/kimchi_api.postman_collecti
 | AI 모델 | [08 AI모델개발계획및설계서](docs/08_AI모델개발계획및설계서.md) · [09 AI실험및성능개선보고서](docs/09_AI실험및성능개선보고서.md) · [15 이물검출성능정리](docs/15_이물검출성능정리.md) · [17 문제해결과정](docs/17_문제해결과정.md) |
 | 운영 · 장비 · 배포 | [10 시스템모니터링및최적화보고서](docs/10_시스템모니터링및최적화보고서.md) · [11 EdgeAI및장비연동보고서](docs/11_EdgeAI및장비연동보고서.md) · [12 서비스배포및운영보고서](docs/12_서비스배포및운영보고서.md) · [16 복합장애시나리오_자동확장비교](docs/16_복합장애시나리오_자동확장비교.md) |
 | 확장 계획 | [13 스마트팩토리확장계획서](docs/13_스마트팩토리확장계획서.md) · [14 스마트팩토리운영시나리오](docs/14_스마트팩토리운영시나리오.md) |
+
+---
+
+## 9. 팀원별 역할 및 개인 기여도
+
+| 팀원 | 주요 담당 | 직접 구현 및 주요 성과 |
+| --- | --- | --- |
+| **강동연** (`ariuck`) | 팀장 · 모니터링 · Edge 연동 | Prometheus·Grafana 운영 알림 규칙 및 표준 로그 체계 정립, 실물 Jetson 첫 배포·연동, 다흥카메라 실시간 화면(`edge/live_view.py`)·원클릭 실행(`start_camera.py`), 운영 검증 스크립트 |
+| **지혜성** (`Hyesung`) | AI 고도화 · TensorRT · 장비 통합 | AI 모델 v9~v11 고도화 및 라벨 정제, Jetson GPU(TensorRT) 추론 전환(`trt_session.py`), 다흥카메라 실물 10장 검사·신호등 연동, Celery Beat 대시보드 자동 반영, 검사/신호등 UI 개선 및 산출물 현행화 |
+| **김석범** (`tjrqja021206-a11y`) | AWS EC2 · CI/CD · 백엔드 운영 · AI 실험 | AWS EC2 운영 배포(`compose.ec2.yaml`, `deploy/service.sh`), GitHub Actions CI/CD 자동 빌드·추론 검사·배포 파이프라인, 사용자 관리 화면(`users.html`), 인수인계 DB 집계 최적화, `v6` 이물 합성 실험(`exp200~202`) |
+| **손상우** (`sonsw4010-cmyk`) | 초기 웹·AI 서빙 · AI 실험(`v6~v8`) · K8s/Edge 검증 | 초기 DB/화면/규약 설계, Django 화면 6종(`SCR-01~05, 08`)·FastAPI `ai-server` 초기 구현 및 연동 테스트(53 tests), PostgreSQL 커넥션 풀 최적화(`CONN_MAX_AGE=60`), `08·09` AI 설계·실험 보고서 작성, `v6` 소형 갈변 보호·`box=10` 파인튜닝(`exp160~169`) 및 Model Soup(`soup2_v6_cp3`)으로 Val 104장 mAP50-95 단일 0.7875 · WBF 0.8036 달성, K8s 장애복구·HPA 검증 및 Raspberry Pi·Jetson 연동 |
+| **김동훈** (`ccbb1296`) | 모니터링 · K8s 복합장애 · AI 실험 | 모니터링 시나리오(`S1~S5`) 재현 측정, Kubernetes 복합 장애 및 HPA 끔/켬 비교 검증(`16_복합장애시나리오`), `v6` 갈변 개선 실험(`exp061, 075~078, 120`), 쿼리 최적화 |
+| **이후영** (`Hu250506`) | 백엔드 개선 · AI P2 검증 · 문서 체계 | 검사 이력 페이지네이션·인수인계 동시 수정 버그 해결, `v6` P2 아키텍처 실험(`exp069~071, 140`), CI/CD 초안 및 최종 산출물 문서 구조 정리 |
