@@ -147,6 +147,17 @@ CELERY_WORKER_PREFETCH_MULTIPLIER = 1         # 추론은 오래 걸리므로 Wo
 CELERY_TASK_ALWAYS_EAGER = TESTING            # 테스트: Redis · Worker 없이 apply_async 가 바로 실행됨
 CELERY_TASK_EAGER_PROPAGATES = TESTING
 
+# 자동 집계: Celery Beat 가 이 간격(초)마다 확인하고, 바뀐 검사 결과가 있을 때만 Data Mart 를 다시 만든다. 0 이면 끈다.
+MART_REFRESH_SECONDS = int(os.environ.get('MART_REFRESH_SECONDS', '30'))
+CELERY_BEAT_SCHEDULE = {
+    'refresh-marts': {
+        'task': 'kimchi.refresh_marts_auto',
+        'schedule': MART_REFRESH_SECONDS,
+        # Worker 가 바빠 제때 실행하지 못한 확인은 버린다. 쌓아 두면 나중에 같은 확인을 여러 번 한다
+        'options': {'expires': MART_REFRESH_SECONDS},
+    },
+} if MART_REFRESH_SECONDS > 0 else {}
+
 # 카메라 촬영 요청 보관 (kimchi/captures.py). Django 가 여러 개여도 같은 요청을 보도록 Redis 에 둔다.
 # 기본 캐시는 그대로 둔다. Redis 없이 도는 동기 모드 · 테스트에서는 메모리를 쓴다.
 CACHES = {

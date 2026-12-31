@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Kubernetes(Minikube) 로 7개 서비스를 켜고 PC 포트에 연결한다.
+# Kubernetes(Minikube) 로 8개 서비스를 켜고 PC 포트에 연결한다.
 #   ./scripts/start_k8s.sh          클러스터 시작 → 배포 → 포트 연결 (처음 · 매일 같은 명령)
 #   ./scripts/start_k8s.sh stop     포트 연결 해제 → 클러스터 정지 (데이터 유지)
 #   ./scripts/start_k8s.sh gpu      AI 서버를 GPU 로 실행 (NVIDIA GPU 필요). 정지는 gpu stop
@@ -108,15 +108,15 @@ k apply -f "$DIR/07-django.yaml" -f "$DIR/08-worker.yaml" -f "$DIR/09-prometheus
 [ -n "$running" ] || updated=()
 for image in "${updated[@]}"; do
   case $image in
-    kimchi-backend:*) k rollout restart deployment/django deployment/worker ;;
+    kimchi-backend:*) k rollout restart deployment/django deployment/worker deployment/beat ;;
     kimchi-ai:*) k rollout restart deployment/ai-server ;;
   esac
 done
-for name in ai-server django worker prometheus grafana; do
+for name in ai-server django worker beat prometheus grafana; do
   k rollout status "deployment/$name" --timeout=600s
 done
 # 다시 켠 직후에는 rollout 이 예전 상태로 성공이라 답한다. Pod 가 실제로 준비됐는지 한 번 더 기다린다 (Django 약 2분)
-k wait --for=condition=Ready pod -l 'app in (postgres,redis,ai-server,django,worker,prometheus,grafana)' --timeout=300s
+k wait --for=condition=Ready pod -l 'app in (postgres,redis,ai-server,django,worker,beat,prometheus,grafana)' --timeout=300s
 
 echo "== 5. 포트 연결"
 stop_forwards
