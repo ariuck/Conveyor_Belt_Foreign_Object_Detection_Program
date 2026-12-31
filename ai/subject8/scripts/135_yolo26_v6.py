@@ -25,13 +25,19 @@ CONTROL = ["exp066_v6_s_imgsz2240_aug_seed123", "exp067_v6_s_imgsz2240_aug_seed7
            "exp077_v6_s_imgsz2240_aug_seed1", "exp078_v6_s_imgsz2240_aug_seed2"]
 
 
+def weight(name):
+    """학습한 폴더에 없으면 저장소에 올린 가중치를 쓴다"""
+    run = ROOT / f"runs/{name}/weights/best.pt"
+    return run if run.is_file() else ROOT / f"models/history/kimchi_v6/{name}.pt"
+
+
 def train(keys):
     from src.train_detector import train_detector
     if not Path(START).is_file():
         sys.exit(f"{START} 가 없습니다. Ultralytics assets v8.4.0 에서 받아 ai/subject8/ 에 두세요.")
     for k in keys:
         name, seed = RUNS[k]
-        if (ROOT / f"runs/{name}/weights/best.pt").is_file():
+        if weight(name).is_file():
             print("이미 있음:", name)
             continue
         train_detector(START, "configs/dataset_v6.yaml", epochs=50, imgsz=2240, batch=2, seed=seed, project=str(ROOT / "runs"), name=name,
@@ -52,7 +58,7 @@ def predict(B, name):
     if old:
         return pickle.load(open(old[0], "rb"))["pred"]
     from src.ensemble import EnsembleDetector
-    det = EnsembleDetector([ROOT / f"runs/{name}/weights/best.pt"], 2240, ["none"])
+    det = EnsembleDetector([weight(name)], 2240, ["none"])
     out = {("val", p.stem): det.predict_raw(cv2.imread(str(p))) for p in B.photos("val")}
     pickle.dump({"pred": out}, open(B.CACHE / f"val_{name}.pkl", "wb"))
     return out
@@ -63,7 +69,7 @@ def val():
     import numpy as np
     B = load("m131", "131_rescore_all_models.py").B
     ap, G, rows = B.load_ap(), {k: v for k, v in B.truth().items() if k[0] == "val"}, []
-    done = [n for n, _ in RUNS.values() if (ROOT / f"runs/{n}/weights/best.pt").is_file()]
+    done = [n for n, _ in RUNS.values() if weight(n).is_file()]
     for name in CONTROL + done:
         P = {k: tuple(map(np.asarray, v)) for k, v in predict(B, name).items() if k[0] == "val"}
         A = {}
