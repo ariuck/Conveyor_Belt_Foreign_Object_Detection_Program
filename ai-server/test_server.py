@@ -4,7 +4,7 @@ import numpy as np
 from fastapi.testclient import TestClient
 from unittest.mock import patch
 
-from main import app, state
+from main import app, quality_metrics, state
 from image_validation import ImageDimensionsTooLarge
 
 
@@ -37,6 +37,12 @@ def run_tests():
             f"[PASS] POST /predict (valid) -> detections={len(p['detections'])}, "
             f"inference_ms={p['details']['inference_ms']}, brightness={p['details']['mean_brightness']}"
         )
+
+        # 옆으로만 흐려진 사진: blur_score 는 기준(50)을 넘어도 motion_score 는 기준(12) 아래
+        stripes = np.random.default_rng(0).integers(90, 170, (700, 1280), dtype=np.uint8)
+        sharp, moved = (quality_metrics(cv2.cvtColor(g, cv2.COLOR_GRAY2BGR)) for g in (stripes, cv2.blur(stripes, (61, 1))))
+        assert sharp[2] > 12 and moved[1] >= 50 and moved[2] < 12, (sharp, moved)
+        print(f"[PASS] motion_score 정지 {sharp[2]} · 움직임 {moved[2]}")
 
         # 3. /predict 손상된 파일 -> 400 오류 확인
         r_bad = client.post("/predict", files={"file": ("broken.txt", b"not-an-image", "text/plain")})

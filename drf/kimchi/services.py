@@ -40,12 +40,15 @@ def evaluate_detections(raw_detections, rule, classes_by_id, details=None):
     quality_reasons = []
     mean_brightness = details.get("mean_brightness")
     blur_score = details.get("blur_score")
+    motion_score = details.get("motion_score")   # 예전 AI 서버는 보내지 않는다
     if mean_brightness is not None and float(mean_brightness) < 30:
         quality_reasons.append(f"IMAGE_TOO_DARK: 조명 어두움 (mean_brightness={mean_brightness})")
     if mean_brightness is not None and float(mean_brightness) > 225:
         quality_reasons.append(f"IMAGE_TOO_BRIGHT: 빛 반사/과노출 (mean_brightness={mean_brightness})")
     if blur_score is not None and float(blur_score) < 50:
         quality_reasons.append(f"IMAGE_BLURRY: 초점 흐림 (blur_score={blur_score})")
+    elif motion_score is not None and float(motion_score) < 12:
+        quality_reasons.append(f"IMAGE_BLURRY: 움직임 흐림 (motion_score={motion_score})")
 
     storable = [d for d in raw_detections if float(d["confidence"]) >= STORE_THRESHOLD]
     if storable:

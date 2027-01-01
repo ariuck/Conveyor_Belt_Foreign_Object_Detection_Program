@@ -30,6 +30,8 @@ SERVER_TIMEOUT = 3
 LOGIN_RETRY_SECONDS = 10    # 로그인은 1분에 10번까지만 받아 주므로 천천히 다시 시도한다
 SLOW_JOB_SECONDS = 60       # 검사 화면이 결과를 기다리는 시간과 같다
 MAX_BODY = 1000             # 버튼 요청은 몇십 글자면 충분하다
+FINISHED = ("SUCCESS", "FAILED")
+SEEN = 50                   # 서버가 한 번에 주는 검사(10건)보다 넉넉하면 된다
 STALE_SECONDS = 15          # 조회가 이만큼 멈추면 이전 불을 믿지 않는다
 
 
@@ -42,6 +44,8 @@ class SignalLight:
         self.connected = False
         self.old_id = None        # 연결하기 전에 이미 끝난 검사. 새 결과로 보이지 않게 건너뛴다
         self.current_id = None
+        self.seen = []            # 결과를 이미 본 검사
+        self.results = []         # 벨트 규칙에 아직 넘기지 않은 앞선 검사의 결과
         self.started = 0.0
         self.show("START", "Django 연결 중")
 
@@ -53,11 +57,29 @@ class SignalLight:
             print(time.strftime("%H:%M:%S"), status, state["job_id"] or "-", detail, flush=True)
         self.state, self.updated = state, time.monotonic()
 
+    def catch_up(self, job):
+        """지난 조회 뒤에 끝난 앞선 검사를 오래된 것부터 보여 준다. 최근 1건만 보면 1초 안에 지나간 불량을 놓친다."""
+        for old in reversed(job.get("before", [])):        # 예전 서버는 before 를 보내지 않는다
+            if old["status"] in FINISHED and old["job_id"] not in self.seen:
+                self.seen.append(old["job_id"])
+                if self.connected:                         # 연결하기 전에 끝난 검사는 새 결과가 아니다
+                    self.show(*classify(old), {"device_id": job["device_id"], **old})
+                    self.results.append(self.state)
+        if job["status"] in FINISHED and job["job_id"] not in self.seen:
+            self.seen.append(job["job_id"])
+        del self.seen[:-SEEN]
+
+    def take_results(self):
+        results, self.results = self.results, []
+        return results
+
     def on_job(self, job):
+        if job:
+            self.catch_up(job)
         job_id = job["job_id"] if job else None
         if not self.connected:
             self.connected = True
-            finished = job and job["status"] in ("SUCCESS", "FAILED")
+            finished = job and job["status"] in FINISHED
             self.old_id = job_id if finished and job_id != self.current_id else None
         if job is None or job_id == self.old_id:
             self.show("WAITING", "새 검사 기다리는 중")
@@ -95,6 +117,8 @@ def watch(server, light, line, device):
             light.on_error("Django 연결 실패, 네트워크(SSH · 인터넷)와 서버 확인 필요")
         except (ValueError, KeyError, TypeError) as exc:
             light.on_error(f"응답 형식 오류: {type(exc).__name__}")
+        for result in light.take_results():
+            line.update(result)
         line.update(light.read())      # 화면을 아무도 보지 않아도 불량이 나오면 멈춘다
         time.sleep(wait)
 

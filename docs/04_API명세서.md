@@ -89,6 +89,7 @@
   - `/media/` 주소로 직접 열지 않고 권한을 확인하는 이 API 로만 제공한다. 사진이 아닌 확장자로 저장된 파일은 `application/octet-stream` 으로 보낸다.
   - `<img src>` 는 JWT 헤더를 붙이지 못하므로 화면은 `apiFetch(url, { asBlob: true })` 로 받아 캔버스에 그린다.
 - **`I-08` `GET /api/v1/jobs/latest/?device_id=LINE1-CAM01`**: 이 장치에서 가장 최근에 접수한 검사 작업 1건 (`200 OK`). 아직 검사가 없으면 `204`. 검사 중이거나 작업 실패면 `decision` 은 `null` 이다.
+  - `before`: 바로 앞의 검사 최대 9건 (`job_id` · `status` · `decision` · `created_at`, 새 검사부터). 1초 안에 검사 2건이 끝나면 최근 1건만으로는 앞의 불량을 놓치므로 함께 준다.
   - 오류: 없는 장치 `404`, 담당 라인 아님 `403 NOT_ASSIGNED_LINE`.
   - Raspberry Pi 의 `edge/signal_light.py` 가 1초마다 호출한다. 표시 규칙은 [11](11_EdgeAI및장비연동보고서.md) 3-1 에 있다.
 
@@ -220,7 +221,8 @@
       "image_height": 1080,
       "inference_ms": 42.5,
       "mean_brightness": 128.4,
-      "blur_score": 145.2
+      "blur_score": 145.2,
+      "motion_score": 29.2
     }
   }
   ```
@@ -230,6 +232,7 @@
   - `bbox`: 원본 이미지 대비 정규화 좌표 `[x1, y1, x2, y2]` (`0.0 ~ 1.0`)
   - `mean_brightness`: 원본 흑백 평균 (`0 ~ 255`)
   - `blur_score`: **가로 1280 으로 줄인 흑백 이미지**의 Laplacian 분산. 원본(4848×2704)에서 계산하면 선명한 사진도 24 ~ 29 로 낮게 나와 판정 기준에 모두 걸리므로, 해상도와 무관하게 같은 기준을 쓰도록 축소 후 계산한다 (Validation 104장: 선명 125 ~ 167, 인공 흐림 3.6 ~ 34.5).
+  - `motion_score`: 같은 크기의 흑백 이미지에서 가로 방향과 세로 방향의 선명함을 따로 재서 작은 쪽. 벨트가 움직이며 찍힌 사진은 한 방향만 흐려져 `blur_score` 를 통과하므로 따로 잰다 (Validation 104장: 정지 23 ~ 38, 옆으로 9px 이상 움직이면 모두 12 미만, [11](11_EdgeAI및장비연동보고서.md) 2-7).
 - **오류 기준**:
   - `400 Bad Request`: 이미지 파일 누락·손상·지원하지 않는 형식 (Django는 `FAILED` 또는 오류 안내 처리, 절대 `OK`로 저장하지 않음)
   - `403 Forbidden`: `AI_ALLOW_EXPERIMENT_OPTIONS=0` 상태에서 실험 헤더(`X-Experiment-Delay-Ms` · `X-Experiment-Force-Error`) 전달

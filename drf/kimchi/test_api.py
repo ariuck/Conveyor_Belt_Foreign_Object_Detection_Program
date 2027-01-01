@@ -515,6 +515,17 @@ class LineAndInspectionAPITest(APITestCase):
         self.assertEqual(r_unk5.data["event"]["decision"], "UNKNOWN")
         self.assertTrue(any(r.startswith("IMAGE_BLURRY:") for r in r_unk5.data["event"]["reasons"]))
 
+        # 움직이며 찍힌 사진: blur_score 는 통과해도 판정보류. 기준(12) 이상이면 정상
+        for motion_score, decision in ((6.5, "UNKNOWN"), (12.0, "OK")):
+            r_move = self.client.post(
+                "/api/v1/inspections/",
+                {"device_id": "LINE1-CAM01", "input_ref": "frames/move.jpg", "detections": [],
+                 "details": {"blur_score": 90.0, "motion_score": motion_score}},
+                format="json",
+            )
+            self.assertEqual(r_move.data["event"]["decision"], decision)
+            self.assertEqual(any("움직임 흐림" in r for r in r_move.data["event"]["reasons"]), decision == "UNKNOWN")
+
         # I-01: FAILED 시뮬레이션
         r_fail = self.client.post(
             "/api/v1/inspections/",

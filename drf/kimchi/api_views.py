@@ -537,15 +537,20 @@ class JobDetailView(APIView):
 
 
 class LatestJobView(APIView):
-    """I-08 장치의 가장 최근 검사 1건 (신호등이 1초마다 조회). 검사한 적이 없으면 204"""
+    """I-08 장치의 가장 최근 검사 1건과 그 앞의 검사들 (신호등이 1초마다 조회). 검사한 적이 없으면 204
+
+    앞의 검사도 주는 이유: 1초 안에 검사 2건이 끝나면 최근 1건만으로는 앞의 불량을 놓친다.
+    """
 
     permission_classes = [IsAuthenticated]
+    BEFORE = 9
 
     def get(self, request):
         device = get_object_or_404(Device, device_id=request.query_params.get("device_id", ""))
         if not has_device_access(request.user, device.id):
             return not_assigned_response()
-        job = InspectionJob.objects.filter(device=device).select_related("event").order_by("-created_at", "-id").first()
+        jobs = InspectionJob.objects.filter(device=device).select_related("event").order_by("-created_at", "-id")
+        job, *before = list(jobs[:1 + self.BEFORE]) or [None]
         if job is None:
             return Response(status=status.HTTP_204_NO_CONTENT)
         event = getattr(job, "event", None)
@@ -557,6 +562,12 @@ class LatestJobView(APIView):
             "predicted_label": event.predicted_label if event else None,
             "error_message": job.error_message,
             "created_at": job.created_at,
+            "before": [{
+                "job_id": str(j.id),
+                "status": j.status,
+                "decision": j.event.decision if hasattr(j, "event") else None,
+                "created_at": j.created_at,
+            } for j in before],
         })
 
 
