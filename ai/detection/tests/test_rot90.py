@@ -29,8 +29,11 @@ class Rot90Test(unittest.TestCase):
 
     def test_about_half_are_turned(self):
         random.seed(0)
-        turned = sum(Rot90()(label(0, 0, 20, 60))["img"][0, 30, 0] == 0 for _ in range(400))
-        self.assertTrue(150 < 400 - turned < 250 or 150 < turned < 250)
+        turned = 0
+        for _ in range(400):
+            x0, y0, x1, y1 = Rot90()(label(0, 0, 20, 60))["instances"].bboxes[0]
+            turned += x1 - x0 > y1 - y0      # 세로로 긴 물체가 가로로 길어지면 돌아간 것
+        self.assertTrue(150 < turned < 250, turned)
 
     def test_only_square_images_are_turned(self):
         out = Rot90(1.0)(label(10, 20, 30, 40, size=(200, 300)))
