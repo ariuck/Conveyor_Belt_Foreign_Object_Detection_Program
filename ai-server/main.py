@@ -56,14 +56,20 @@ QUALITY_WIDTH = 1280
 
 
 def quality_metrics(img):
-    """이미지 품질 지표 (mean_brightness: 원본 흑백 평균, blur_score: 가로 1280 축소 후 Laplacian 분산)."""
+    """이미지 품질 지표 (mean_brightness: 원본 흑백 평균, blur_score: 가로 1280 축소 후 Laplacian 분산).
+
+    motion_score: 가로 방향과 세로 방향의 선명함을 따로 재서 작은 쪽. 벨트가 움직이며 찍힌 사진은 한 방향만 흐려져
+    blur_score 로는 걸러지지 않는다 (docs/11 2-7).
+    """
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     mean_brightness = round(cv2.mean(gray)[0], 2)
     h, w = gray.shape[:2]
     if w > QUALITY_WIDTH:
         gray = cv2.resize(gray, (QUALITY_WIDTH, round(h * QUALITY_WIDTH / w)), interpolation=cv2.INTER_AREA)
     blur_score = round(float(cv2.Laplacian(gray, cv2.CV_64F).var()), 2)
-    return mean_brightness, blur_score
+    lines = gray.astype(np.float32)
+    motion_score = round(min(float(np.diff(lines, 2, axis=axis).var()) for axis in (0, 1)), 2)
+    return mean_brightness, blur_score, motion_score
 
 # 학습 기준 클래스 ID·이름 유지 (임의 변경 금지)
 CLASS_NAMES = {
@@ -252,7 +258,7 @@ def predict(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     height, width = img.shape[:2]
-    mean_brightness, blur_score = quality_metrics(img)
+    mean_brightness, blur_score, motion_score = quality_metrics(img)
 
     # 요청에 지연값이 있으면 그 값을, 없으면 서버 전체 설정값을 쓴다.
     delay_s = SIMULATE_DELAY_SECONDS if x_experiment_delay_ms is None else x_experiment_delay_ms / 1000.0
@@ -312,5 +318,6 @@ def predict(
             "inference_ms": inference_ms,
             "mean_brightness": mean_brightness,
             "blur_score": blur_score,
+            "motion_score": motion_score,
         },
     }

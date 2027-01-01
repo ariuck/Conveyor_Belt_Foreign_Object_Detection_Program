@@ -48,6 +48,19 @@ class LatestJobTest(APITestCase):
         data = self.get().json()
         self.assertEqual((data["job_id"], data["status"], data["decision"]), (str(job.id), "SUCCESS", "NG"))
 
+    def test_earlier_jobs_follow_newest_first(self):
+        now = timezone.now()
+        jobs = [InspectionJob.objects.create(device=self.device, input_ref=f"{i}.jpg", created_at=now + timedelta(seconds=i))
+                for i in range(12)]
+        with patch("kimchi.services.call_fastapi_predict", return_value=NG_RESULT):
+            execute_inspection(device=self.device, input_ref="10.jpg", user=self.user, job=jobs[10], image_bytes=b"x")
+        InspectionJob.objects.create(device=self.other_device, input_ref="other.jpg", created_at=now)
+        with self.assertNumQueries(4):      # 계정 · 장치 · 담당 라인 · 검사. 앞의 검사 수만큼 늘지 않는다
+            data = self.get().json()
+        self.assertEqual(data["job_id"], str(jobs[11].id))
+        self.assertEqual([j["job_id"] for j in data["before"]], [str(j.id) for j in jobs[10:1:-1]])
+        self.assertEqual([(j["status"], j["decision"]) for j in data["before"][:2]], [("SUCCESS", "NG"), ("PENDING", None)])
+
     def test_access(self):
         self.assertEqual(self.get(self.other_device).json()["code"], "NOT_ASSIGNED_LINE")
         self.assertEqual(self.light.get(URL).status_code, 404)

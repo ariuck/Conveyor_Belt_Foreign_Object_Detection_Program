@@ -92,6 +92,58 @@ class SignalLightTest(QuietTest):
             self.assertEqual(self.status(), "ERROR")
 
 
+class CatchUpTest(QuietTest):
+    """1초 조회 사이에 검사가 2건 이상 끝나도 앞의 불량으로 벨트가 멈춰야 한다."""
+
+    def setUp(self):
+        super().setUp()
+        self.light, self.line = SignalLight(), Line()
+
+    def poll(self, newest, *before):
+        """watch() 가 한 번 조회할 때 하는 일. before 는 새 검사부터"""
+        server = MagicMock()
+        server.call.return_value = newest and {**newest, "before": list(before)}
+        with patch.object(signal_light.time, "sleep", side_effect=StopIteration), self.assertRaises(StopIteration):
+            signal_light.watch(server, self.light, self.line, "LINE1-CAM01")
+
+    def start(self):
+        self.poll(job("old", "SUCCESS", "OK"), job("older", "SUCCESS", "NG"))
+        self.line.act("start")
+        self.assertEqual((self.line.state, sum(self.line.counts.values())), ("RUN", 0))    # 켜기 전 검사는 세지 않는다
+
+    def test_defect_between_polls_stops_belt_once(self):
+        self.start()
+        now = job("b", "SUCCESS", "OK"), job("a", "SUCCESS", "NG"), job("old", "SUCCESS", "OK")
+        self.poll(*now)
+        self.assertEqual((self.line.state, self.light.read()["job_id"]), ("STOP_QUALITY", "b"))
+        self.line.act("start")
+        self.poll(*now)
+        self.assertEqual((self.line.state, self.line.counts["NG"], self.line.counts["OK"]), ("RUN", 1, 1))
+
+    def test_slow_defect_finishing_after_newer_job(self):
+        self.start()
+        self.poll(job("b", "SUCCESS", "OK"), job("a", "RUNNING"))
+        self.assertEqual(self.line.state, "RUN")
+        self.poll(job("b", "SUCCESS", "OK"), job("a", "SUCCESS", "NG"))
+        self.assertEqual((self.line.state, self.line.counts["OK"]), ("STOP_QUALITY", 1))
+
+    def test_failed_inspection_between_polls_stops_belt(self):
+        self.start()
+        self.poll(job("b", "RUNNING"), job("a", "FAILED"))
+        self.assertEqual(self.line.state, "STOP_FAULT")
+
+    def test_held_light_moves_on_to_missed_result(self):
+        self.light = live_view.HeldLight()
+        self.start()
+        self.poll(job("c", "RUNNING"), job("b", "SUCCESS", "OK"), job("a", "SUCCESS", "NG"))
+        self.assertEqual((self.light.read()["job_id"], self.line.state), ("b", "STOP_QUALITY"))
+
+    def test_old_server_without_before(self):
+        self.light.on_job(None)
+        self.light.on_job(job("a", "SUCCESS", "NG"))
+        self.assertEqual((self.light.read()["status"], self.light.take_results()), ("NG", []))
+
+
 class LineTest(QuietTest):
     """컨베이어 화면. 한 번 멈추면 이유가 없어지고 사람이 해제해야 다시 움직인다."""
 

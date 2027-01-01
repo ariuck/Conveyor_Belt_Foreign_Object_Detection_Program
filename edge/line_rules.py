@@ -51,11 +51,13 @@ class Line:
                 return
             if status not in RESULTS:
                 return
-            if self.recent and self.recent[0]["job_id"] == job_id:
-                if self.recent[0]["status"] == status:
+            known = next((r for r in self.recent if r["job_id"] == job_id), None)
+            if known:
+                if known["status"] == status:
                     return
                 # 60초를 넘겨 오류로 표시한 검사가 뒤늦게 끝났다. 두 번 세지 않는다
-                self.counts[self.recent.popleft()["status"]] -= 1
+                self.recent.remove(known)
+                self.counts[known["status"]] -= 1
             self.counts[status] += 1
             self.recent.appendleft({"job_id": job_id, "status": status, "at": time.strftime("%H:%M:%S")})
             if status == "NG":

@@ -94,8 +94,6 @@ class ConstraintTest(TestCase):
             HandoverNote.objects.create(date=date(2026, 12, 3), shift="DAY", device=self.device, note="dup", written_by=user)
 
 
-TMP = tempfile.mkdtemp(prefix="lakehouse-kimchi-")
-
 # Data Mart 설계서의 컬럼 이름
 MART_COLUMNS = {
     "mart_shift": ["date", "shift", "task", "ok_count", "ng_count", "unknown_count", "total_count",
@@ -107,12 +105,13 @@ MART_COLUMNS = {
 }
 
 
-@override_settings(LAKEHOUSE_DIR=TMP)
 class LakehouseTestCase(TestCase):
     @classmethod
-    def tearDownClass(cls):
-        super().tearDownClass()
-        shutil.rmtree(TMP, ignore_errors=True)
+    def setUpClass(cls):
+        folder = tempfile.mkdtemp(prefix="lakehouse-kimchi-")      # 클래스마다 따로 둬야 나눠 돌릴 때(--parallel) 서로 지우지 않는다
+        cls.addClassCleanup(shutil.rmtree, folder, ignore_errors=True)
+        cls.enterClassContext(override_settings(LAKEHOUSE_DIR=folder))
+        super().setUpClass()
 
     def admin_get(self, path, **params):
         if not getattr(self, "_admin", None):
