@@ -33,6 +33,9 @@ class OnlineSynth:
         f = str(label["im_file"])
         return "yolo_v6_normal" not in f and Path(f).stem not in self.skip and not (np.asarray(label["cls"]) == BROWNING).any()
 
+    def classes(self, rng):
+        return "0", rng.choice(self.others)
+
     def __call__(self, label, rng=random):
         if not self.eligible(label) or rng.random() >= self.prob:
             return label
@@ -66,7 +69,7 @@ class OnlineSynth:
                 taken.append((mx, my, pw / 2 + 40 * r, ph / 2 + 40 * r))
                 break
         if self.objs:
-            for c in ("0", rng.choice(self.others)):
+            for c in self.classes(rng):
                 p, a = synth_v6.vary(*rng.choice(self.objs[c]), rng)
                 nw, nh = max(2, round(a.shape[1] * r)), max(2, round(a.shape[0] * r))
                 p, a = cv2.resize(p, (nw, nh), interpolation=cv2.INTER_AREA), cv2.resize(a, (nw, nh), interpolation=cv2.INTER_AREA)

@@ -30,13 +30,13 @@ s.loader.exec_module(g)
 cv, OUT, ORDER, KEY = g.cv, g.OUT, (2, 3, 1, 4, 5), "이물 4종 mAP50-95"
 
 
-def compare(k, boot=0):
-    """k 조의 (대조군, 90도 회전) 점수와, 사진을 다시 뽑은 점수"""
+def compare(k, boot=0, new="rot90_"):
+    """k 조의 (대조군, 새 학습) 점수와, 사진을 다시 뽑은 점수"""
     m = g.load("m130", "130_jetson_lite.py")
     B, ap = m.B, m.B.load_ap()
     T = {a[1]: v for a, v in B.truth().items()}
     out = []
-    for f in ("pred", "rot90_"):
+    for f in ("pred", new):
         P = {n: tuple(map(np.asarray, v)) for n, v in pickle.load(open(OUT / f"{f}{k}.pkl", "rb")).items()}
         G = {n: T[n] if n in T else cv.truth(n) for n in P}
         r, D = cv.measure(B, ap, P, G), []
@@ -78,16 +78,16 @@ def train():
             return
 
 
-def score():
+def score(new="rot90_", title="90도 회전", save="rot90_groups.csv"):
     rows, S = [], []
     for k in sorted(ORDER):
-        if (OUT / f"rot90_{k}.pkl").exists():
-            (a, sa), (b, sb) = compare(k, 1000)
-            rows += [{"조": k, "학습": "대조군", **a}, {"조": k, "학습": "90도 회전", **b}]
+        if (OUT / f"{new}{k}.pkl").exists():
+            (a, sa), (b, sb) = compare(k, 1000, new)
+            rows += [{"조": k, "학습": "대조군", **a}, {"조": k, "학습": title, **b}]
             S.append(sb - sa)
     for r in rows:
         print(*r.values(), sep=" | ")
-    with open(ROOT / "reports/rot90_groups.csv", "w", encoding="utf-8-sig", newline="") as h:
+    with open(ROOT / "reports" / save, "w", encoding="utf-8-sig", newline="") as h:
         w = csv.DictWriter(h, rows[0], lineterminator="\n")
         w.writeheader(), w.writerows(rows)
     a, b = rows[::2], rows[1::2]

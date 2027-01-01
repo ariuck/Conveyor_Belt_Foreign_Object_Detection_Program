@@ -138,7 +138,8 @@
 | Exp 20 | 처음 보는 묶음에서 이름 · 틀린 표시 줄이기 세 가지 (`scripts/144_unseen_groups.py`) | 완료. 뒤집기만 통과 |
 | Exp 21 | 뒤집기를 지금 쓰는 모델에 넣어 공식 Val 로 확인 (`scripts/146_flip_service.py`) | 완료, 쓰지 않음 |
 | `exp404` ~ `exp408` | 학습 사진을 90도씩 돌리기. 대조군은 `exp397` ~ `exp401` (`scripts/145_rot90_groups.py`) | 완료, 쓰지 않음 |
-| `exp409` 부터 · Exp 22 부터 | 비어 있음 | – |
+| `exp409` ~ `exp413` | 다른 촬영 묶음의 이물을 오려 붙여 학습. 대조군은 `exp397` ~ `exp401` (`scripts/147_cross_paste_groups.py`) | 학습 중 |
+| `exp414` 부터 · Exp 22 부터 | 비어 있음 | – |
 
 ## 6. 남은 일
 
