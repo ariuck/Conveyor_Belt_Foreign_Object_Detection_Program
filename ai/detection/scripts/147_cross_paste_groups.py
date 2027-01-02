@@ -8,6 +8,8 @@
   ① 2조 · 3조부터 학습한다. 두 조가 모두 낮아지면 나머지는 학습하지 않는다
   ② 채택 기준은 scripts/145 와 같다: 5개 조 평균 +0.5%p 이상 · 낮아진 조 1개 이하 · 찾은 이물 2,993개 이상 · 틀린 표시 325곳 이하 · 사진을 다시 뽑아 90% 이상에서 높음
   ③ 통과하면 같은 방법으로 서비스용 모델을 새로 학습해 공식 Val 로 다시 확인한다
+결과: 평균 78.62 → 81.05%, 다시 뽑아도 높은 비율 100%, 찾은 이물 2,998 → 3,015개, 틀린 표시 325 → 310곳. 1조 · 5조가 1.0 · 1.3%p 낮아져 (1개 이하) ② 미달.
+     한 번씩만 학습한 비교라 seed 를 바꿔 대조군과 함께 다시 학습한다 (scripts/148)
 """
 import contextlib
 import importlib.util
@@ -65,28 +67,39 @@ def paste_training(synth):
         det.DetectionTrainer.build_dataset = old
 
 
-def train():
+def fit(name, k, save, seed, synth=None):
+    """k 조를 빼고 학습한 뒤 k 조의 예측을 저장한다. synth 가 없으면 대조군"""
     import cv2
     import torch
     from src.ensemble import EnsembleDetector
     from src.train_detector import train_detector
+    if save.exists():
+        return
+    if not (ROOT / f"runs/{name}/done.txt").exists():
+        with paste_training(synth) if synth else contextlib.nullcontext():
+            train_detector("yolo11s.pt", str(cv.build(k) / "data.yaml"), epochs=50, imgsz=2240, batch=2, seed=seed, project=str(ROOT / "runs"), name=name,
+                           hsv_v=0.6, flipud=0.5, plots=False)
+        (ROOT / f"runs/{name}/done.txt").write_text("50 epoch\n")
+    torch.cuda.empty_cache()
+    det = EnsembleDetector([ROOT / f"runs/{name}/weights/last.pt"], 2240, ["none"])
+    pickle.dump({p.stem: det.predict_raw(cv2.imread(str(p))) for p in sorted((OUT / f"fold{k}/images/val").glob("*.jpg"))}, open(save, "wb"))
+    del det
+    torch.cuda.empty_cache()
+
+
+def report(name, k, new, old="pred"):
+    """한 조의 결과를 한 줄로 찍고, 낮아졌으면 True"""
+    a, b = (r for r, _ in m145.compare(k, new=new, old=old))
+    print(f"끝: {name} | 이물 4종 {a[KEY]:.4f} → {b[KEY]:.4f} | 찾음 {a['찾음']} → {b['찾음']} | 이름 {a['이름까지 맞음']} → {b['이름까지 맞음']} | 틀린 표시 {a['틀린 표시']} → {b['틀린 표시']}", flush=True)
+    return b[KEY] < a[KEY]
+
+
+def train():
     low = 0
     for i, k in enumerate(ORDER):
-        name, save = f"exp{408 + k}_v10_cv{k}_paste_seed123", OUT / f"paste_{k}.pkl"
-        if not save.exists():
-            if not (ROOT / f"runs/{name}/done.txt").exists():
-                with paste_training(paster(k)):
-                    train_detector("yolo11s.pt", str(cv.build(k) / "data.yaml"), epochs=50, imgsz=2240, batch=2, seed=123, project=str(ROOT / "runs"), name=name,
-                                   hsv_v=0.6, flipud=0.5, plots=False)
-                (ROOT / f"runs/{name}/done.txt").write_text("50 epoch\n")
-            torch.cuda.empty_cache()
-            det = EnsembleDetector([ROOT / f"runs/{name}/weights/last.pt"], 2240, ["none"])
-            pickle.dump({p.stem: det.predict_raw(cv2.imread(str(p))) for p in sorted((OUT / f"fold{k}/images/val").glob("*.jpg"))}, open(save, "wb"))
-            del det
-            torch.cuda.empty_cache()
-        a, b = (r for r, _ in m145.compare(k, new="paste_"))
-        low += b[KEY] < a[KEY]
-        print(f"끝: {name} | 이물 4종 {a[KEY]:.4f} → {b[KEY]:.4f} | 찾음 {a['찾음']} → {b['찾음']} | 이름 {a['이름까지 맞음']} → {b['이름까지 맞음']} | 틀린 표시 {a['틀린 표시']} → {b['틀린 표시']}", flush=True)
+        name = f"exp{408 + k}_v10_cv{k}_paste_seed123"
+        fit(name, k, OUT / f"paste_{k}.pkl", 123, paster(k))
+        low += report(name, k, "paste_")
         if i == 1 and low == 2:
             print("2조 · 3조가 모두 낮아져 멈춘다 (정한 것 ①)")
             return

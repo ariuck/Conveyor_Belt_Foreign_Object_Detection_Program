@@ -30,13 +30,13 @@ s.loader.exec_module(g)
 cv, OUT, ORDER, KEY = g.cv, g.OUT, (2, 3, 1, 4, 5), "이물 4종 mAP50-95"
 
 
-def compare(k, boot=0, new="rot90_"):
+def compare(k, boot=0, new="rot90_", old="pred"):
     """k 조의 (대조군, 새 학습) 점수와, 사진을 다시 뽑은 점수"""
     m = g.load("m130", "130_jetson_lite.py")
     B, ap = m.B, m.B.load_ap()
     T = {a[1]: v for a, v in B.truth().items()}
     out = []
-    for f in ("pred", new):
+    for f in (old, new):
         P = {n: tuple(map(np.asarray, v)) for n, v in pickle.load(open(OUT / f"{f}{k}.pkl", "rb")).items()}
         G = {n: T[n] if n in T else cv.truth(n) for n in P}
         r, D = cv.measure(B, ap, P, G), []
@@ -78,11 +78,11 @@ def train():
             return
 
 
-def score(new="rot90_", title="90도 회전", save="rot90_groups.csv"):
+def score(new="rot90_", title="90도 회전", save="rot90_groups.csv", old="pred"):
     rows, S = [], []
     for k in sorted(ORDER):
         if (OUT / f"{new}{k}.pkl").exists():
-            (a, sa), (b, sb) = compare(k, 1000, new)
+            (a, sa), (b, sb) = compare(k, 1000, new, old)
             rows += [{"조": k, "학습": "대조군", **a}, {"조": k, "학습": title, **b}]
             S.append(sb - sa)
     for r in rows:
@@ -95,7 +95,7 @@ def score(new="rot90_", title="90도 회전", save="rot90_groups.csv"):
     print(f"평균 {np.mean([r[KEY] for r in a]):.4f} → {np.mean([r[KEY] for r in b]):.4f} · 낮아진 조 {sum(x < 0 for x in d)} · 다시 뽑아도 높은 비율 {(np.mean(S, 0) > 0).mean():.1%}")
     print(*(f"{z} {tot(a, z)} → {tot(b, z)}" for z in ("찾음", "이름까지 맞음", "틀린 표시")), sep=" · ")
     if len(a) == cv.K:
-        print("기준:", "통과" if np.mean(d) >= .005 and sum(x < 0 for x in d) <= 1 and tot(b, "찾음") >= 2993 and tot(b, "틀린 표시") <= 325 and (np.mean(S, 0) > 0).mean() >= .9 else "미달")
+        print("기준:", "통과" if np.mean(d) >= .005 and sum(x < 0 for x in d) <= 1 and tot(b, "찾음") >= tot(a, "찾음") - 5 and tot(b, "틀린 표시") <= tot(a, "틀린 표시") and (np.mean(S, 0) > 0).mean() >= .9 else "미달")
 
 
 if __name__ == "__main__":
